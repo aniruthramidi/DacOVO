@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from .parser import parse_email
 from .cities import search_cities, CITIES
+from . import ship24
 
 app = FastAPI(title="Trackly API")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
@@ -26,7 +27,8 @@ class EmailIn(BaseModel):
 @app.get("/api/health")
 def health():
     return {"ok": True, "service": "trackly-backend",
-            "gmailConfigured": bool(os.environ.get("GOOGLE_CLIENT_ID"))}
+            "gmailConfigured": bool(os.environ.get("GOOGLE_CLIENT_ID")),
+            "ship24Configured": ship24.configured()}
 
 @app.get("/api/cities")
 def cities(q: str = "", limit: int = 20):
@@ -97,3 +99,43 @@ def gmail_sync():
     # TODO: list messages q="shipped OR tracking OR delivered", fetch each,
     # run parse_email(), insert new parcels, return count.
     raise HTTPException(501, "Gmail sync stub: connect Gmail first (see README)")
+
+
+# --- Ship24 live tracking (key only in backend/.env: SHIP24_API_KEY) ---
+class Ship24TrackIn(BaseModel):
+    trackingNumber: str
+    courierCode: str | None = None
+    courier: str | None = None
+
+def _ship24(fn):
+    try:
+        return fn()
+    except ship24.Ship24Error as e:
+        raise HTTPException(e.status, e.message)
+
+@app.get("/api/ship24/status")
+def ship24_status():
+    return ship24.status()
+
+@app.get("/api/ship24/couriers")
+def ship24_couriers():
+    return {"couriers": _ship24(lambda: ship24.list_couriers())}
+
+@app.post("/api/ship24/track")
+def ship24_track(payload: Ship24TrackIn):
+    if len(payload.trackingNumber.strip()) < 5:
+        raise HTTPException(422, "trackingNumber too short (Ship24 needs 5-50 chars)")
+    return _ship24(lambda: ship24.track(payload.trackingNumber,
+                                         payload.courierCode, payload.courier))
+
+@app.get("/api/ship24/track/{tracking_number}")
+def ship24_refresh(tracking_number: str):
+    # Refresh: search existing tracker results; create first if not found.
+    def go():
+        try:
+            return ship24.get_results_by_number(tracking_number)
+        except ship24.Ship24Error as e:
+            if e.status == 404:
+                return ship24.track(tracking_number)
+            raise
+    return _ship24(go)

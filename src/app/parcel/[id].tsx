@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { etaFor, loadParcels, Parcel, routeSummary, saveParcels,
+import { applyShip24, etaFor, loadParcels, Parcel, routeSummary, saveParcels,
   STATUS_COLOR, STATUS_LABEL, STATUS_PROGRESS } from "@/lib/parcels";
+import { NOT_CONFIGURED_MSG, ship24Refresh } from "@/lib/backend";
 import { distanceKm, findCity } from "@/lib/cities";
 import ParcelMap from "@/components/ParcelMap";
 import { ThemeColors, useTheme } from "@/lib/theme";
@@ -11,6 +12,8 @@ import { ThemeColors, useTheme } from "@/lib/theme";
 export default function Detail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [p, setP] = useState<Parcel | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [liveMsg, setLiveMsg] = useState("");
   const router = useRouter();
   const { colors } = useTheme();
   const s = useMemo(() => makeStyles(colors), [colors]);
@@ -21,6 +24,21 @@ export default function Detail() {
       duration: 800, useNativeDriver: false }).start();
   }, [anim, p]);
   if (!p) return <View style={s.wrap}><Text style={s.sub}>Parcel not found.</Text></View>;
+  async function refresh() {
+    if (!p || p.source === "demo") { setLiveMsg("Demo parcel — add a real tracking ID to get live Ship24 status."); return; }
+    setRefreshing(true); setLiveMsg("");
+    const live = await ship24Refresh(p.trackingId);
+    setRefreshing(false);
+    if (live.ok) {
+      const updated = applyShip24(p, live.result);
+      const all = await loadParcels();
+      await saveParcels(all.map((x) => (x.id === id ? updated : x)));
+      setP(updated);
+      setLiveMsg(live.result.note ?? "Live status updated via Ship24.");
+    } else {
+      setLiveMsg(live.notConfigured ? NOT_CONFIGURED_MSG : live.message);
+    }
+  }
   async function remove() {
     const all = await loadParcels();
     await saveParcels(all.filter((x) => x.id !== id)); router.back();
@@ -56,6 +74,24 @@ export default function Detail() {
         </View>
       )}
 
+      <Pressable style={({ pressed }) => [s.refresh, pressed && { opacity: 0.7 }]}
+        onPress={refresh} disabled={refreshing}>
+        <Ionicons name="refresh" size={18} color={colors.onAccent} />
+        <Text style={s.refreshT}>{refreshing ? "Refreshing…" : "Refresh live status (Ship24)"}</Text>
+      </Pressable>
+      {!!liveMsg && <Text style={s.note}>{liveMsg}</Text>}
+      {!!p.liveEvents?.length && (
+        <>
+          <Text style={s.section}>Live updates</Text>
+          <View style={s.card}>
+            {p.liveEvents.map((e, i) => (
+              <View key={`${e.status}-${i}`} style={{ paddingBottom: i < p.liveEvents!.length - 1 ? 16 : 0 }}>
+                <Text style={s.stepT}>{e.status}</Text>
+                {!!e.detail && <Text style={s.sub}>{e.detail}</Text>}
+              </View>))}
+          </View>
+        </>
+      )}
       <Text style={s.section}>Journey</Text>
       <View style={s.card}>
         {p.timeline.map((t, i) => (
@@ -70,7 +106,7 @@ export default function Detail() {
             </View>
           </View>))}
       </View>
-      <Text style={s.note}>Map shows city-level route. Live courier status updates need the tracking API of each courier — see README limitations.</Text>
+      <Text style={s.note}>Map shows city-level route. Live status comes from Ship24 through your backend — tap Refresh above.</Text>
       <Pressable style={({ pressed }) => [s.remove, pressed && { opacity: 0.7 }]} onPress={remove}>
         <Text style={s.removeT}>Remove parcel</Text>
       </Pressable>
@@ -96,6 +132,9 @@ function makeStyles(c: ThemeColors) { return StyleSheet.create({
   line: { position: "absolute", left: 9, top: 24, bottom: 0, width: 2, backgroundColor: c.border },
   lineOn: { backgroundColor: c.accent }, stepT: { color: c.text, fontWeight: "700", fontSize: 16 },
   dim: { color: c.placeholder }, note: { color: c.textMuted, marginTop: 16, lineHeight: 20 },
+  refresh: { flexDirection: "row", gap: 8, backgroundColor: c.accent, borderRadius: 16,
+    padding: 16, alignItems: "center", justifyContent: "center", marginTop: 20 },
+  refreshT: { color: c.onAccent, fontWeight: "800" },
   remove: { borderWidth: 1, borderColor: c.dangerBorder, backgroundColor: c.surface, borderRadius: 16, padding: 16, alignItems: "center", marginTop: 20 },
   removeT: { color: c.danger, fontWeight: "700" },
 }); }

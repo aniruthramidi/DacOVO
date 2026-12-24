@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
-import { COURIERS, etaFor, loadParcels, makeTimeline, Parcel, saveParcels } from "@/lib/parcels";
+import { applyShip24, COURIERS, etaFor, loadParcels, makeTimeline, Parcel, saveParcels } from "@/lib/parcels";
+import { NOT_CONFIGURED_MSG, ship24Track } from "@/lib/backend";
 import CityPicker from "@/components/CityPicker";
 import { ThemeColors, useTheme } from "@/lib/theme";
 
@@ -13,6 +14,7 @@ export default function Add() {
   const [destinationCity, setDestinationCity] = useState("");
   const [currentCity, setCurrentCity] = useState("");
   const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
   const router = useRouter();
   const { colors } = useTheme();
   const s = useMemo(() => makeStyles(colors), [colors]);
@@ -30,8 +32,14 @@ export default function Add() {
       item: item.trim() || `${courier} parcel`, status: "shipped", source: "manual",
       eta: "Checking…", ...route, timeline: makeTimeline("shipped", route) };
     parcel.eta = etaFor(parcel);
-    parcels.unshift(parcel);
-    await saveParcels(parcels); router.back();
+    setBusy(true);
+    const live = await ship24Track(parcel.trackingId, courier);
+    setBusy(false);
+    const final = live.ok ? applyShip24(parcel, live.result) : parcel;
+    parcels.unshift(final);
+    await saveParcels(parcels);
+    if (!live.ok) setErr(live.notConfigured ? NOT_CONFIGURED_MSG : live.message);
+    router.back();
   }
   return (
     <ScrollView style={s.wrap} contentContainerStyle={{ paddingBottom: 40 }}>
@@ -55,7 +63,9 @@ export default function Add() {
       <CityPicker label="Currently in (optional)" value={currentCity}
         onChange={setCurrentCity} placeholder="Select current city" />
       {!!err && <Text style={s.err}>{err}</Text>}
-      <Pressable style={s.btn} onPress={save}><Text style={s.btnT}>Track parcel</Text></Pressable>
+      <Text style={s.note}>Live status via Ship24 (through your backend) is fetched automatically when configured.</Text>
+      <Pressable style={s.btn} onPress={save} disabled={busy}>
+        <Text style={s.btnT}>{busy ? "Checking live status…" : "Track parcel"}</Text></Pressable>
     </ScrollView>
   );
 }
@@ -67,7 +77,7 @@ function makeStyles(c: ThemeColors) { return StyleSheet.create({
   chip: { borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 10 },
   chipOn: { backgroundColor: c.accent, borderColor: c.accent },
   chipT: { color: c.textSecondary, fontWeight: "600" }, chipTOn: { color: c.onAccent },
-  err: { color: c.danger, marginTop: 16 },
+  err: { color: c.danger, marginTop: 16 }, note: { color: c.textMuted, marginTop: 20, lineHeight: 20 },
   btn: { backgroundColor: c.accent, borderRadius: 16, padding: 18, alignItems: "center", marginTop: 28 },
   btnT: { color: c.onAccent, fontWeight: "800", fontSize: 16 },
 }); }

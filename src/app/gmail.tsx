@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { BACKEND_URL } from "@/lib/parcels";
+import { getBackendUrl } from "@/lib/backend";
 import { ThemeColors, useTheme } from "@/lib/theme";
 
 export default function Gmail() {
@@ -9,11 +9,11 @@ export default function Gmail() {
   const s = useMemo(() => makeStyles(colors), [colors]);
   async function connect() {
     try {
-      const r = await fetch(`${BACKEND_URL}/api/gmail/auth/start`);
+      const r = await fetch(`${await getBackendUrl()}/api/gmail/auth/start`);
       const data = await r.json();
       if (r.ok && data.authUrl) { await Linking.openURL(data.authUrl); setMsg("Finish Google sign-in in the browser, then come back."); }
-      else setMsg(data.detail ?? "Backend not reachable. Start it first (see README) and set BACKEND_URL to your Mac's IP.");
-    } catch { setMsg("Backend not reachable. Start it first (see README) and set BACKEND_URL in src/lib/parcels.ts to your Mac's LAN IP."); }
+      else setMsg(data.detail ?? "Backend not reachable. Start it first (see README) and set Backend URL in Settings to your Mac's IP.");
+    } catch { setMsg("Backend not reachable. Start it first (see README) and set Backend URL in Settings to your Mac's LAN IP."); }
   }
   return (
     <ScrollView style={s.wrap}>

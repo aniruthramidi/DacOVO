@@ -52,9 +52,36 @@ uvicorn app.main:app --reload --port 8000
 Check: open http://localhost:8000/api/health → `{"ok": true, ...}`
 Tests: `python -m pytest -q`
 
-For the phone to reach the backend, set `BACKEND_URL` in
-`src/lib/parcels.ts` to your Mac's LAN IP, e.g. `http://192.168.1.5:8000`
-(find it with `ipconfig getifaddr en0`).
+For the phone to reach the backend, set **Settings → Backend URL** in the
+app to your Mac's LAN IP, e.g. `http://192.168.1.5:8000`
+(find it with `ipconfig getifaddr en0`). Default is `http://localhost:8000`
+(simulator/web only). Also run uvicorn with `--host 0.0.0.0` so the phone
+can connect: `uvicorn app.main:app --reload --host 0.0.0.0 --port 8000`.
+
+## Live tracking with Ship24
+
+Real courier status/events via [Ship24](https://docs.ship24.com/)
+(hundreds of couriers incl. Indian ones). The API key stays on the
+backend only — never in the app, never in chat/GitHub.
+
+1. Sign up at https://www.ship24.com → subscribe to the **free plan**
+   (docs: "free plan available" for integration/testing).
+2. Get your key: https://dashboard.ship24.com/integrations/api-keys
+   (a Default key is created after subscribing).
+3. On your Mac: `cp backend/.env.example backend/.env`, then edit
+   `backend/.env` and set `SHIP24_API_KEY=<your key>`.
+4. Restart backend (with `--host 0.0.0.0`), in the app set
+   **Settings → Backend URL** to `http://<Mac LAN IP>:8000`.
+5. Settings → Ship24 should say "Connected". Add a parcel (live status
+   fetched automatically) or open a parcel → **Refresh live status**.
+   Test without a real parcel using Ship24 sample numbers, e.g.
+   `SHIP24_SAMPLE_OUT_FOR_DELIVERY_000` / `SHIP24_SAMPLE_DELIVERED_000`.
+
+Backend endpoints: `GET /api/ship24/status`,
+`POST /api/ship24/track {trackingNumber, courier?}`,
+`GET /api/ship24/track/{trackingNumber}`, `GET /api/ship24/couriers`.
+Without a key they return 503 with setup instructions and the app shows
+an honest banner; manual tracking keeps working.
 
 ## Connect Gmail (auto-add) — Google Cloud setup
 
@@ -81,16 +108,17 @@ Myntra / Meesho / Delhivery / Blue Dart / DTDC / Ekart emails).
 - `POST /api/parse-email` `{subject, body, sender}` → tracking info
 - `GET/POST /api/parcels`, `PATCH/DELETE /api/parcels/{id}` (SQLite)
 - `GET /api/gmail/auth/start`, `GET /api/gmail/auth/callback`, `POST /api/gmail/sync` (stubs)
+- `GET /api/ship24/status`, `POST /api/ship24/track`, `GET /api/ship24/track/{trackingNumber}`, `GET /api/ship24/couriers`
 
 ## Honest limitations
 
 - **Google verification:** `gmail.readonly` is a restricted scope. Testing
   with your own/test users works now; publishing to Play Store/App Store
   needs Google's security assessment (can take weeks, may cost money).
-- **Courier live status:** no free universal tracking API. Each courier
-  needs its own API access (Delhivery/Blue Dart etc. usually require a
-  business account) or an aggregator like AfterShip/17TRACK (paid).
-  MVP status comes from email + manual entry; timelines are illustrative.
+- **Courier live status:** via Ship24 (free plan for testing; paid plans
+  per shipment after that). Needs the backend running with
+  `SHIP24_API_KEY` in `backend/.env`; without it, status comes from
+  email + manual entry and timelines are illustrative.
 - **Email parsing is pattern-based:** new sender formats can break it;
   add a sample email + test in `backend/tests/test_parser.py` per fix.
 - Parcels are stored on-device (AsyncStorage) in the app and SQLite in the
@@ -100,6 +128,6 @@ Myntra / Meesho / Delhivery / Blue Dart / DTDC / Ekart emails).
 ## Next steps
 
 1. Finish Gmail token exchange + sync in the backend.
-2. Pick a tracking aggregator or first courier API for live status.
+2. Ship24 live tracking is in — get the free key and test with a real parcel.
 3. Accounts + Supabase sync, push notifications.
 4. App icon, EAS builds for Play Store / App Store.

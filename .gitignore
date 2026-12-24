@@ -5,3 +5,4 @@ backend/parcels.db
 __pycache__/
 .pytest_cache/
 dist/
+backend/.venv/

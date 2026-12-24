@@ -11,9 +11,16 @@ from . import ship24, tracking
 
 app = FastAPI(title="Trackly API")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
-DB = os.environ.get("PARCELTRACK_DB", os.path.join(os.path.dirname(__file__), "..", "parcels.db"))
+# Cloud Run: only /tmp is reliably writable (K_SERVICE is set there);
+# Dockerfile also sets PARCELTRACK_DB=/tmp/parcels.db. Ephemeral either way.
+_default_db = ("/tmp/parcels.db" if os.environ.get("K_SERVICE")
+               else os.path.join(os.path.dirname(__file__), "..", "parcels.db"))
+DB = os.environ.get("PARCELTRACK_DB", _default_db)
 
 def db():
+    parent = os.path.dirname(os.path.abspath(DB))
+    if parent:
+        os.makedirs(parent, exist_ok=True)
     conn = sqlite3.connect(DB); conn.row_factory = sqlite3.Row
     conn.execute("""CREATE TABLE IF NOT EXISTS parcels(
         id TEXT PRIMARY KEY, tracking_id TEXT, courier TEXT, item TEXT,

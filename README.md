@@ -124,6 +124,64 @@ listing messages matching shipping senders, and running each through
 `backend/app/parser.py` (already tested against sample Amazon / Flipkart /
 Myntra / Meesho / Delhivery / Blue Dart / DTDC / Ekart emails).
 
+## Host backend on Google Cloud Run
+
+`backend/Dockerfile` is ready (python slim, uvicorn on `$PORT`, default
+8080; SQLite in `/tmp` — writable but ephemeral, resets on cold start).
+
+**Billing account required:** Cloud Run needs a billing account linked to
+the project (free tier covers light use, but a card must be on file):
+console.cloud.google.com → Billing → link account to project
+`trackly-518713`.
+
+Install gcloud CLI (https://cloud.google.com/sdk/docs/install), then from
+the repo root:
+
+```bash
+gcloud auth login
+gcloud config set project trackly-518713
+gcloud services enable run.googleapis.com cloudbuild.googleapis.com \
+  artifactregistry.googleapis.com secretmanager.googleapis.com
+```
+
+Store the Google client secret in Secret Manager (recommended — never in
+git/chat), then deploy:
+
+```bash
+printf '%s' 'PASTE_CLIENT_SECRET_HERE' | \
+  gcloud secrets create google-client-secret --data-file=-
+
+gcloud run deploy trackly-backend --source backend \
+  --region asia-south1 --allow-unauthenticated \
+  --project trackly-518713 \
+  --set-env-vars GOOGLE_CLIENT_ID=YOUR_CLIENT_ID \
+  --set-secrets GOOGLE_CLIENT_SECRET=google-client-secret:latest
+```
+
+Quick alternative without Secret Manager (secret visible in service
+config — testing only): replace `--set-secrets ...` with
+`--set-env-vars GOOGLE_CLIENT_ID=...,GOOGLE_CLIENT_SECRET=...`.
+Optional tracking keys the same way: `TRACE_API_KEY`, `SHIP24_API_KEY`,
+`LASTSCANNED_API_KEY` (ShipTrack needs no key).
+
+Deploy prints the service URL, e.g.
+`https://trackly-backend-xxxx-el.a.run.app`. Then:
+
+1. Check: open `https://<cloud-run-url>/api/health` → `{"ok": true, ...}`
+2. Google Cloud Console → Credentials → Trackly Backend OAuth client →
+   add Authorized redirect URI:
+   `https://<cloud-run-url>/api/gmail/auth/callback`
+3. Set the same on the service and redeploy env only:
+
+   ```bash
+   gcloud run services update trackly-backend --region asia-south1 \
+     --project trackly-518713 \
+     --update-env-vars GOOGLE_REDIRECT_URI=https://<cloud-run-url>/api/gmail/auth/callback
+   ```
+
+4. In the app: **Settings → Backend URL** =
+   `https://<cloud-run-url>` (no trailing slash needed).
+
 ## API
 
 - `GET /api/health`

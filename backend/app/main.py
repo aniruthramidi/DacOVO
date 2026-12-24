@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from .parser import parse_email
 from .cities import search_cities, CITIES
-from . import ship24
+from . import ship24, tracking
 
 app = FastAPI(title="Trackly API")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
@@ -28,7 +28,8 @@ class EmailIn(BaseModel):
 def health():
     return {"ok": True, "service": "trackly-backend",
             "gmailConfigured": bool(os.environ.get("GOOGLE_CLIENT_ID")),
-            "ship24Configured": ship24.configured()}
+            "ship24Configured": ship24.configured(),
+            "tracking": tracking.status()}
 
 @app.get("/api/cities")
 def cities(q: str = "", limit: int = 20):
@@ -139,3 +140,37 @@ def ship24_refresh(tracking_number: str):
                 return ship24.track(tracking_number)
             raise
     return _ship24(go)
+
+
+# --- Unified live tracking: Trace -> Ship24 -> LastScanned fallback ---
+# Keys only in backend/.env: TRACE_API_KEY / SHIP24_API_KEY /
+# LASTSCANNED_API_KEY. Order via TRACKING_PROVIDERS. Old /api/ship24/*
+# routes above keep working.
+class TrackingTrackIn(BaseModel):
+    trackingNumber: str
+    courierCode: str | None = None
+    courier: str | None = None
+    provider: str | None = None
+
+def _tracking(fn):
+    try:
+        return fn()
+    except tracking.TrackingError as e:
+        raise HTTPException(e.status, e.message)
+
+@app.get("/api/tracking/status")
+def tracking_status():
+    return tracking.status()
+
+@app.post("/api/tracking/track")
+def tracking_track(payload: TrackingTrackIn):
+    if len(payload.trackingNumber.strip()) < 5:
+        raise HTTPException(422, "trackingNumber too short (needs 5+ chars)")
+    return _tracking(lambda: tracking.track(
+        payload.trackingNumber, payload.courierCode, payload.courier,
+        payload.provider))
+
+@app.get("/api/tracking/track/{tracking_number}")
+def tracking_refresh(tracking_number: str, courier: str | None = None):
+    return _tracking(lambda: tracking.track(tracking_number,
+                                             courier_name=courier))

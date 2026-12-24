@@ -36,7 +36,7 @@ const ITEMS: Item[] = [
   { label: "Home", icon: "home-outline", href: "/" },
   { label: "Add parcel", icon: "add-circle-outline", href: "/add" },
   { label: "Connect Gmail", sub: "Account linking · auto-add from email", icon: "mail-outline", href: "/gmail" },
-  { label: "Settings", sub: "Dark mode, Ship24 & backend", icon: "settings-outline", href: "/settings" },
+  { label: "Settings", sub: "Dark mode, tracking & backend", icon: "settings-outline", href: "/settings" },
 ];
 
 export function DrawerProvider({ children }: { children: ReactNode }) {

@@ -20,31 +20,32 @@ export async function setBackendUrl(url: string): Promise<string> {
   return clean;
 }
 
-export interface Ship24Event {
+export interface TrackingEvent {
   status: string | null; datetime: string | null; location: string | null;
   city: string | null; milestone: string | null;
 }
-export interface Ship24Result {
+export interface TrackingResult {
+  provider?: string;
   trackerId: string | null; trackingNumber?: string;
   status: Status; milestone: string; eta: string | null;
   courier: string | null; currentCity: string | null;
   originCity: string | null; destinationCity: string | null;
-  events: Ship24Event[]; note?: string;
+  events: TrackingEvent[]; note?: string;
 }
-export type Ship24Outcome =
-  | { ok: true; result: Ship24Result }
+export type TrackingOutcome =
+  | { ok: true; result: TrackingResult }
   | { ok: false; notConfigured: boolean; message: string };
 
-async function call(path: string, init?: RequestInit): Promise<Ship24Outcome> {
+async function call(path: string, init?: RequestInit): Promise<TrackingOutcome> {
   try {
     const base = await getBackendUrl();
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 25000);
+    const timer = setTimeout(() => ctrl.abort(), 70000);
     const r = await fetch(`${base}${path}`, { ...init, signal: ctrl.signal,
       headers: { "Content-Type": "application/json" } });
     clearTimeout(timer);
     const data = await r.json().catch(() => ({}));
-    if (r.ok) return { ok: true, result: data as Ship24Result };
+    if (r.ok) return { ok: true, result: data as TrackingResult };
     const message = data.detail ?? `Backend error ${r.status}`;
     return { ok: false, notConfigured: r.status === 503, message };
   } catch {
@@ -53,20 +54,33 @@ async function call(path: string, init?: RequestInit): Promise<Ship24Outcome> {
   }
 }
 
-export function ship24Track(trackingNumber: string, courier: string) {
-  return call("/api/ship24/track", { method: "POST",
+/** Unified live tracking: ShipTrack (no key) -> Trace -> Ship24 ->
+ * LastScanned, first success wins (backend decides). */
+export function trackingTrack(trackingNumber: string, courier: string) {
+  return call("/api/tracking/track", { method: "POST",
     body: JSON.stringify({ trackingNumber, courier }) });
 }
-export function ship24Refresh(trackingNumber: string) {
-  return call(`/api/ship24/track/${encodeURIComponent(trackingNumber)}`);
+export function trackingRefresh(trackingNumber: string, courier?: string) {
+  const q = courier ? `?courier=${encodeURIComponent(courier)}` : "";
+  return call(`/api/tracking/track/${encodeURIComponent(trackingNumber)}${q}`);
 }
-export async function ship24Status(): Promise<{ configured: boolean; reason: string | null } | null> {
+export interface ProviderStatus {
+  provider: string; label: string; configured: boolean;
+  freeAllowance: string; env: string | null; signupUrl: string;
+}
+export async function trackingStatus(): Promise<
+  { providers: ProviderStatus[]; anyConfigured: boolean } | null> {
   try {
     const base = await getBackendUrl();
-    const r = await fetch(`${base}/api/ship24/status`);
+    const r = await fetch(`${base}/api/tracking/status`);
     if (!r.ok) return null;
     return await r.json();
   } catch { return null; }
 }
 export const NOT_CONFIGURED_MSG =
-  "Live tracking off: add SHIP24_API_KEY to backend/.env (free plan at ship24.com), restart backend. Never paste the key in the app or chat.";
+  "Live tracking off: pick a ShipTrack courier (Delhivery, Blue Dart, DTDC, Ekart, India Post, Amazon…), or add TRACE_API_KEY / SHIP24_API_KEY / LASTSCANNED_API_KEY to backend/.env (all free tiers). Never paste keys in the app or chat.";
+// Back-compat aliases
+export type Ship24Result = TrackingResult;
+export type Ship24Outcome = TrackingOutcome;
+export const ship24Track = trackingTrack;
+export const ship24Refresh = trackingRefresh;

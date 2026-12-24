@@ -58,30 +58,52 @@ app to your Mac's LAN IP, e.g. `http://192.168.1.5:8000`
 (simulator/web only). Also run uvicorn with `--host 0.0.0.0` so the phone
 can connect: `uvicorn app.main:app --reload --host 0.0.0.0 --port 8000`.
 
-## Live tracking with Ship24
+## Live tracking (4 free providers, fallback chain)
 
-Real courier status/events via [Ship24](https://docs.ship24.com/)
-(hundreds of couriers incl. Indian ones). The API key stays on the
-backend only — never in the app, never in chat/GitHub.
+Real courier status/events through your backend, tried in order —
+first success wins (change order with `TRACKING_PROVIDERS` in
+`backend/.env`). Keys stay on the backend only — never in the app,
+never in chat/GitHub.
 
-1. Sign up at https://www.ship24.com → subscribe to the **free plan**
-   (docs: "free plan available" for integration/testing).
-2. Get your key: https://dashboard.ship24.com/integrations/api-keys
-   (a Default key is created after subscribing).
-3. On your Mac: `cp backend/.env.example backend/.env`, then edit
-   `backend/.env` and set `SHIP24_API_KEY=<your key>`.
-4. Restart backend (with `--host 0.0.0.0`), in the app set
-   **Settings → Backend URL** to `http://<Mac LAN IP>:8000`.
-5. Settings → Ship24 should say "Connected". Add a parcel (live status
-   fetched automatically) or open a parcel → **Refresh live status**.
-   Test without a real parcel using Ship24 sample numbers, e.g.
-   `SHIP24_SAMPLE_OUT_FOR_DELIVERY_000` / `SHIP24_SAMPLE_DELIVERED_000`.
+| Provider | Free allowance | Key |
+|---|---|---|
+| **ShipTrack** | Free, no key (Indian couriers) | none |
+| **Trace API** | 200 lookups/month | `TRACE_API_KEY` |
+| **Ship24** | 10 shipments/month or 100 calls/month (by plan) | `SHIP24_API_KEY` |
+| **LastScanned** | 3 tracking numbers/day | `LASTSCANNED_API_KEY` |
 
-Backend endpoints: `GET /api/ship24/status`,
-`POST /api/ship24/track {trackingNumber, courier?}`,
-`GET /api/ship24/track/{trackingNumber}`, `GET /api/ship24/couriers`.
-Without a key they return 503 with setup instructions and the app shows
-an honest banner; manual tracking keeps working.
+1. **ShipTrack (works immediately, no signup):** public API of
+   [Aswincloud/shiptrack](https://github.com/Aswincloud/shiptrack)
+   (MIT — thanks!). Covers Blue Dart, Delhivery, DTDC, Ekart,
+   India Post, Amazon Shipping, Shiprocket, ST Courier, Professional
+   Couriers, Franch Express, AKR, Shree Maruti. Just pick the right
+   courier when adding the parcel. Optional `SHIPTRACK_BASE_URL` to
+   self-host, `SHIPTRACK_ENABLED=false` to disable.
+2. **Trace API:** sign up at https://traceapi.dev/signup, copy the
+   `trc_live_...` key from the dashboard API keys page →
+   `TRACE_API_KEY=` in `backend/.env`.
+3. **Ship24:** sign up at https://www.ship24.com (free plan), key at
+   https://dashboard.ship24.com/integrations/api-keys →
+   `SHIP24_API_KEY=`. Test numbers: `SHIP24_SAMPLE_OUT_FOR_DELIVERY_000`.
+4. **LastScanned:** free account at
+   https://app.lastscanned.com/login?via=api, key (`lsk_live_...`)
+   in the dashboard → `LASTSCANNED_API_KEY=`.
+
+Setup: `cp backend/.env.example backend/.env`, fill any keys you have
+(none needed for ShipTrack), restart backend with `--host 0.0.0.0`,
+in the app set **Settings → Backend URL** to
+`http://<Mac LAN IP>:8000`. Settings → Live tracking providers shows
+each provider connected/off + its free limit. Add a parcel (live
+status fetched automatically) or open a parcel → **Refresh live
+status**; the result says which provider answered.
+
+Backend endpoints: `GET /api/tracking/status`,
+`POST /api/tracking/track {trackingNumber, courier?, provider?}`,
+`GET /api/tracking/track/{trackingNumber}?courier=Delhivery`.
+Legacy Ship24-only routes still work: `GET /api/ship24/status`,
+`POST /api/ship24/track`, `GET /api/ship24/track/{trackingNumber}`,
+`GET /api/ship24/couriers`. With no provider able to answer, the app
+shows an honest banner; manual tracking keeps working.
 
 ## Connect Gmail (auto-add) — Google Cloud setup
 
@@ -108,16 +130,19 @@ Myntra / Meesho / Delhivery / Blue Dart / DTDC / Ekart emails).
 - `POST /api/parse-email` `{subject, body, sender}` → tracking info
 - `GET/POST /api/parcels`, `PATCH/DELETE /api/parcels/{id}` (SQLite)
 - `GET /api/gmail/auth/start`, `GET /api/gmail/auth/callback`, `POST /api/gmail/sync` (stubs)
-- `GET /api/ship24/status`, `POST /api/ship24/track`, `GET /api/ship24/track/{trackingNumber}`, `GET /api/ship24/couriers`
+- `GET /api/tracking/status`, `POST /api/tracking/track`, `GET /api/tracking/track/{n}` (ShipTrack→Trace→Ship24→LastScanned)
+- `GET /api/ship24/status`, `POST /api/ship24/track`, `GET /api/ship24/track/{trackingNumber}`, `GET /api/ship24/couriers` (legacy)
 
 ## Honest limitations
 
 - **Google verification:** `gmail.readonly` is a restricted scope. Testing
   with your own/test users works now; publishing to Play Store/App Store
   needs Google's security assessment (can take weeks, may cost money).
-- **Courier live status:** via Ship24 (free plan for testing; paid plans
-  per shipment after that). Needs the backend running with
-  `SHIP24_API_KEY` in `backend/.env`; without it, status comes from
+- **Courier live status:** ShipTrack (free/no-key, Indian couriers)
+  first, then Trace / Ship24 / LastScanned free tiers (keys in
+  `backend/.env`). Needs the backend running; free allowances are
+  small (see table above), and ShipTrack only answers when the
+  selected courier matches. Without any provider, status comes from
   email + manual entry and timelines are illustrative.
 - **Email parsing is pattern-based:** new sender formats can break it;
   add a sample email + test in `backend/tests/test_parser.py` per fix.
@@ -128,6 +153,6 @@ Myntra / Meesho / Delhivery / Blue Dart / DTDC / Ekart emails).
 ## Next steps
 
 1. Finish Gmail token exchange + sync in the backend.
-2. Ship24 live tracking is in — get the free key and test with a real parcel.
+2. Live tracking is in (ShipTrack no-key + 3 free key providers) — test with a real parcel; add free keys for more coverage.
 3. Accounts + Supabase sync, push notifications.
 4. App icon, EAS builds for Play Store / App Store.

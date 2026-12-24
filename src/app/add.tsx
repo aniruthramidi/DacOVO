@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
 import { applyShip24, COURIERS, etaFor, loadParcels, makeTimeline, Parcel, saveParcels } from "@/lib/parcels";
-import { NOT_CONFIGURED_MSG, ship24Track } from "@/lib/backend";
+import { NOT_CONFIGURED_MSG, trackingTrack } from "@/lib/backend";
 import CityPicker from "@/components/CityPicker";
 import { ThemeColors, useTheme } from "@/lib/theme";
 
@@ -33,7 +33,7 @@ export default function Add() {
       eta: "Checking…", ...route, timeline: makeTimeline("shipped", route) };
     parcel.eta = etaFor(parcel);
     setBusy(true);
-    const live = await ship24Track(parcel.trackingId, courier);
+    const live = await trackingTrack(parcel.trackingId, courier);
     setBusy(false);
     const final = live.ok ? applyShip24(parcel, live.result) : parcel;
     parcels.unshift(final);
@@ -63,7 +63,7 @@ export default function Add() {
       <CityPicker label="Currently in (optional)" value={currentCity}
         onChange={setCurrentCity} placeholder="Select current city" />
       {!!err && <Text style={s.err}>{err}</Text>}
-      <Text style={s.note}>Live status via Ship24 (through your backend) is fetched automatically when configured.</Text>
+      <Text style={s.note}>Live status (ShipTrack free/no-key first, then Trace/Ship24/LastScanned) is fetched automatically through your backend.</Text>
       <Pressable style={s.btn} onPress={save} disabled={busy}>
         <Text style={s.btnT}>{busy ? "Checking live status…" : "Track parcel"}</Text></Pressable>
     </ScrollView>

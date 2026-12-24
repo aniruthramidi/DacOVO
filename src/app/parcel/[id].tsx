@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { applyShip24, etaFor, loadParcels, Parcel, routeSummary, saveParcels,
   STATUS_COLOR, STATUS_LABEL, STATUS_PROGRESS } from "@/lib/parcels";
-import { NOT_CONFIGURED_MSG, ship24Refresh } from "@/lib/backend";
+import { NOT_CONFIGURED_MSG, trackingRefresh } from "@/lib/backend";
 import { distanceKm, findCity } from "@/lib/cities";
 import ParcelMap from "@/components/ParcelMap";
 import { ThemeColors, useTheme } from "@/lib/theme";
@@ -25,16 +25,16 @@ export default function Detail() {
   }, [anim, p]);
   if (!p) return <View style={s.wrap}><Text style={s.sub}>Parcel not found.</Text></View>;
   async function refresh() {
-    if (!p || p.source === "demo") { setLiveMsg("Demo parcel — add a real tracking ID to get live Ship24 status."); return; }
+    if (!p || p.source === "demo") { setLiveMsg("Demo parcel — add a real tracking ID to get live status."); return; }
     setRefreshing(true); setLiveMsg("");
-    const live = await ship24Refresh(p.trackingId);
+    const live = await trackingRefresh(p.trackingId, p.courier);
     setRefreshing(false);
     if (live.ok) {
       const updated = applyShip24(p, live.result);
       const all = await loadParcels();
       await saveParcels(all.map((x) => (x.id === id ? updated : x)));
       setP(updated);
-      setLiveMsg(live.result.note ?? "Live status updated via Ship24.");
+      setLiveMsg(live.result.note ?? `Live status updated via ${live.result.provider ?? "tracking"}.`);
     } else {
       setLiveMsg(live.notConfigured ? NOT_CONFIGURED_MSG : live.message);
     }
@@ -77,7 +77,7 @@ export default function Detail() {
       <Pressable style={({ pressed }) => [s.refresh, pressed && { opacity: 0.7 }]}
         onPress={refresh} disabled={refreshing}>
         <Ionicons name="refresh" size={18} color={colors.onAccent} />
-        <Text style={s.refreshT}>{refreshing ? "Refreshing…" : "Refresh live status (Ship24)"}</Text>
+        <Text style={s.refreshT}>{refreshing ? "Refreshing…" : "Refresh live status"}</Text>
       </Pressable>
       {!!liveMsg && <Text style={s.note}>{liveMsg}</Text>}
       {!!p.liveEvents?.length && (
@@ -106,7 +106,7 @@ export default function Detail() {
             </View>
           </View>))}
       </View>
-      <Text style={s.note}>Map shows city-level route. Live status comes from Ship24 through your backend — tap Refresh above.</Text>
+      <Text style={s.note}>Map shows city-level route. Live status comes via your backend (ShipTrack → Trace → Ship24 → LastScanned) — tap Refresh above.</Text>
       <Pressable style={({ pressed }) => [s.remove, pressed && { opacity: 0.7 }]} onPress={remove}>
         <Text style={s.removeT}>Remove parcel</Text>
       </Pressable>

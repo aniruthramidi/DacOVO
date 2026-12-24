@@ -4,7 +4,7 @@ import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import Constants from "expo-constants";
 import { ThemeColors, ThemePreference, useTheme } from "@/lib/theme";
-import { getBackendUrl, NOT_CONFIGURED_MSG, setBackendUrl, ship24Status } from "@/lib/backend";
+import { getBackendUrl, NOT_CONFIGURED_MSG, ProviderStatus, setBackendUrl, trackingStatus } from "@/lib/backend";
 
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
 const OPTIONS: { value: ThemePreference; label: string; sub: string; icon: IconName }[] = [
@@ -19,18 +19,17 @@ export default function Settings() {
   const s = useMemo(() => makeStyles(colors), [colors]);
   const version = Constants.expoConfig?.version ?? "1.0.0";
   const [backendUrl, setBackendUrlInput] = useState("");
-  const [ship24, setShip24] = useState<string>("Checking…");
   useEffect(() => { getBackendUrl().then(setBackendUrlInput); }, []);
-  async function checkShip24() {
-    const st = await ship24Status();
-    setShip24(st === null ? "Backend not reachable — start it and check the URL below."
-      : st.configured ? "Connected — live tracking on ✅" : NOT_CONFIGURED_MSG);
+  const [providers, setProviders] = useState<ProviderStatus[] | null>(null);
+  const [checked, setChecked] = useState(false);
+  async function checkTracking() {
+    const st = await trackingStatus();
+    setProviders(st?.providers ?? null); setChecked(true);
   }
   useEffect(() => {
     let alive = true;
-    ship24Status().then((st) => { if (alive) setShip24(
-      st === null ? "Backend not reachable — start it and check the URL below."
-        : st.configured ? "Connected — live tracking on ✅" : NOT_CONFIGURED_MSG); });
+    trackingStatus().then((st) => { if (alive) {
+      setProviders(st?.providers ?? null); setChecked(true); } });
     return () => { alive = false; };
   }, []);
 
@@ -76,20 +75,39 @@ export default function Settings() {
         </Pressable>
       </View>
 
-      <Text style={s.section}>Live tracking (Ship24)</Text>
+      <Text style={s.section}>Live tracking providers</Text>
       <View style={s.card}>
-        <View style={s.row}>
-          <View style={s.iconBox}>
-            <Ionicons name="navigate-outline" size={20} color={colors.textSecondary} />
+        {!checked ? (
+          <View style={s.row}><Text style={s.rowSub}>Checking…</Text></View>
+        ) : providers === null ? (
+          <View style={s.row}>
+            <Text style={s.rowSub}>Backend not reachable — start it and check the URL below.</Text>
           </View>
-          <View style={{ flex: 1 }}>
-            <Text style={s.rowLabel}>Ship24</Text>
-            <Text style={s.rowSub}>{ship24}</Text>
+        ) : providers.map((p, i) => (
+          <View key={p.provider} style={[s.row, i > 0 && s.rowBorder]}>
+            <View style={[s.iconBox, p.configured && s.iconBoxOn]}>
+              <Ionicons name="navigate-outline" size={20}
+                color={p.configured ? colors.onAccent : colors.textSecondary} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={s.rowLabel}>{p.label}</Text>
+              <Text style={s.rowSub}>
+                {p.configured
+                  ? (p.env ? "Connected ✅" : "Connected — no key needed ✅")
+                  : `Off — add ${p.env} to backend/.env`}
+                {" · Free: "}{p.freeAllowance}
+              </Text>
+            </View>
+            {i === 0 && (
+              <Pressable onPress={checkTracking} hitSlop={10}>
+                <Ionicons name="refresh" size={20} color={colors.accentIcon} />
+              </Pressable>)}
           </View>
-          <Pressable onPress={checkShip24} hitSlop={10}>
-            <Ionicons name="refresh" size={20} color={colors.accentIcon} />
-          </Pressable>
-        </View>
+        ))}
+        {checked && providers !== null && !providers.some((p) => p.configured) && (
+          <View style={[s.row, s.rowBorder]}>
+            <Text style={s.rowSub}>{NOT_CONFIGURED_MSG}</Text>
+          </View>)}
         <View style={[s.row, s.rowBorder]}>
           <View style={{ flex: 1 }}>
             <Text style={s.rowLabel}>Backend URL</Text>
@@ -98,12 +116,12 @@ export default function Settings() {
               autoCapitalize="none" autoCorrect={false} keyboardType="url"
               placeholder="http://192.168.1.5:8000" placeholderTextColor={colors.placeholder} />
             <Pressable style={s.saveBtn} onPress={async () => {
-              setBackendUrlInput(await setBackendUrl(backendUrl)); checkShip24();
+              setBackendUrlInput(await setBackendUrl(backendUrl)); checkTracking();
             }}><Text style={s.saveBtnT}>Save backend URL</Text></Pressable>
           </View>
         </View>
       </View>
-      <Text style={s.note}>The Ship24 API key lives only in backend/.env on your Mac — never in the app.</Text>
+      <Text style={s.note}>Tried in order: ShipTrack (free, no key) → Trace → Ship24 → LastScanned. API keys live only in backend/.env on your Mac — never in the app.</Text>
 
       <Text style={s.section}>About</Text>
       <View style={s.card}>

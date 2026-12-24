@@ -11,7 +11,9 @@ export interface Parcel {
   liveUpdatedAt?: string;
 }
 export const COURIERS = ["Delhivery", "Blue Dart", "DTDC", "Ekart", "India Post",
-  "Amazon", "Flipkart", "Xpressbees", "Shadowfax", "Other"];
+  "Amazon", "Flipkart", "Shiprocket", "ST Courier", "Professional Couriers",
+  "Franch Express", "AKR Express", "Shree Maruti", "Xpressbees", "Shadowfax",
+  "Other"];
 export const STATUS_LABEL: Record<Status, string> = {
   ordered: "Ordered", shipped: "Shipped", out_for_delivery: "Out for delivery", delivered: "Delivered", exception: "Needs attention" };
 export const STATUS_COLOR: Record<Status, string> = {
@@ -120,3 +122,5 @@ export function applyShip24(p: Parcel, r: {
     timeline: makeTimeline(r.status, route) };
   return merged;
 }
+
+export const applyTracking = applyShip24;

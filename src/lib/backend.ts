@@ -2,24 +2,31 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { Status } from "./parcels";
 
 /** Backend base URL, editable in Settings (persisted).
- * Default is the live Vercel backend; for local dev set your Mac's
- * LAN IP in Settings, e.g. http://192.168.1.5:8000. */
+ * Default is the live Vercel backend. Any stored local address
+ * (localhost / 127.0.0.1, any port or trailing slash) is migrated
+ * to it automatically — phones cannot reach a laptop that way. */
 export const DEFAULT_BACKEND_URL = "https://trackly-beta-three.vercel.app";
-const OLD_DEFAULT_BACKEND_URL = "http://localhost:8000";
+function isLocalUrl(url: string): boolean {
+  const host = url.trim().toLowerCase()
+    .replace(/^https?:\/\//, "").split(/[\/:?#]/)[0].replace(/^\[|\]$/g, "");
+  return host === "localhost" || host === "127.0.0.1" || host === "::1" || host === "0.0.0.0";
+}
+function normalize(url: string): string {
+  const clean = url.trim().replace(/\/+$/, "");
+  return !clean || isLocalUrl(clean) ? DEFAULT_BACKEND_URL : clean;
+}
 const KEY = "trackly.backendUrl.v1";
 let cached: string | null = null;
 
 export async function getBackendUrl(): Promise<string> {
   if (cached) return cached;
   const stored = await AsyncStorage.getItem(KEY);
-  if (!stored || stored === OLD_DEFAULT_BACKEND_URL) {
-    cached = DEFAULT_BACKEND_URL;
-    if (stored) await AsyncStorage.setItem(KEY, cached);
-  } else cached = stored;
+  cached = normalize(stored ?? "");
+  if (stored !== cached) await AsyncStorage.setItem(KEY, cached);
   return cached;
 }
 export async function setBackendUrl(url: string): Promise<string> {
-  const clean = url.trim().replace(/\/+$/, "") || DEFAULT_BACKEND_URL;
+  const clean = normalize(url);
   cached = clean;
   await AsyncStorage.setItem(KEY, clean);
   return clean;
@@ -83,7 +90,7 @@ export async function trackingStatus(): Promise<
   } catch { return null; }
 }
 export const NOT_CONFIGURED_MSG =
-  "Live tracking off: pick a ShipTrack courier (Delhivery, Blue Dart, DTDC, Ekart, India Post, Amazon…), or add TRACE_API_KEY / SHIP24_API_KEY / LASTSCANNED_API_KEY to backend/.env (all free tiers). Never paste keys in the app or chat.";
+  "Live tracking off: pick a ShipTrack courier (Delhivery, Blue Dart, DTDC, Ekart, India Post, Amazon…), or add TRACE_API_KEY / SHIP24_API_KEY / LASTSCANNED_API_KEY in Vercel env vars (all free tiers). Never paste keys in the app or chat.";
 // Back-compat aliases
 export type Ship24Result = TrackingResult;
 export type Ship24Outcome = TrackingOutcome;

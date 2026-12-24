@@ -92,13 +92,13 @@ def delete_parcel(pid: str):
     return {"deleted": pid}
 
 # --- Gmail OAuth stubs: wire real flow once Google Cloud credentials exist ---
-# Env: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI (backend/.env, never in app)
+# Env: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI (Vercel env, never in app)
 @app.get("/api/gmail/auth/start")
 def gmail_start():
     cid = os.environ.get("GOOGLE_CLIENT_ID")
     if not cid:
-        raise HTTPException(503, "Gmail not configured: set GOOGLE_CLIENT_ID/SECRET in backend/.env (see README)")
-    redirect = os.environ.get("GOOGLE_REDIRECT_URI", "http://localhost:8000/api/gmail/auth/callback")
+        raise HTTPException(503, "Gmail not configured: set GOOGLE_CLIENT_ID/SECRET in backend env vars")
+    redirect = os.environ.get("GOOGLE_REDIRECT_URI") or "https://trackly-beta-three.vercel.app/api/gmail/auth/callback"
     scope = "https://www.googleapis.com/auth/gmail.readonly"
     return {"authUrl": "https://accounts.google.com/o/oauth2/v2/auth"
             f"?client_id={cid}&redirect_uri={redirect}&response_type=code"

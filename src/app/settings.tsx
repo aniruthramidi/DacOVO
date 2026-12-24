@@ -4,7 +4,7 @@ import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import Constants from "expo-constants";
 import { ThemeColors, ThemePreference, useTheme } from "@/lib/theme";
-import { getBackendUrl, NOT_CONFIGURED_MSG, ProviderStatus, setBackendUrl, trackingStatus } from "@/lib/backend";
+import { DEFAULT_BACKEND_URL, getBackendUrl, NOT_CONFIGURED_MSG, ProviderStatus, setBackendUrl, trackingStatus } from "@/lib/backend";
 
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
 const OPTIONS: { value: ThemePreference; label: string; sub: string; icon: IconName }[] = [
@@ -81,7 +81,7 @@ export default function Settings() {
           <View style={s.row}><Text style={s.rowSub}>Checking…</Text></View>
         ) : providers === null ? (
           <View style={s.row}>
-            <Text style={s.rowSub}>Backend not reachable — start it and check the URL below.</Text>
+            <Text style={s.rowSub}>Backend not reachable — check your connection and the URL below.</Text>
           </View>
         ) : providers.map((p, i) => (
           <View key={p.provider} style={[s.row, i > 0 && s.rowBorder]}>
@@ -94,7 +94,7 @@ export default function Settings() {
               <Text style={s.rowSub}>
                 {p.configured
                   ? (p.env ? "Connected ✅" : "Connected — no key needed ✅")
-                  : `Off — add ${p.env} to backend/.env`}
+                  : `Off — add ${p.env} in Vercel env vars`}
                 {" · Free: "}{p.freeAllowance}
               </Text>
             </View>
@@ -111,17 +111,17 @@ export default function Settings() {
         <View style={[s.row, s.rowBorder]}>
           <View style={{ flex: 1 }}>
             <Text style={s.rowLabel}>Backend URL</Text>
-            <Text style={s.rowSub}>On your phone use your Mac LAN IP, e.g. http://192.168.1.5:8000</Text>
+            <Text style={s.rowSub}>Live backend — no setup needed. Only change this if you host your own.</Text>
             <TextInput style={s.input} value={backendUrl} onChangeText={setBackendUrlInput}
               autoCapitalize="none" autoCorrect={false} keyboardType="url"
-              placeholder="http://192.168.1.5:8000" placeholderTextColor={colors.placeholder} />
+              placeholder={DEFAULT_BACKEND_URL} placeholderTextColor={colors.placeholder} />
             <Pressable style={s.saveBtn} onPress={async () => {
               setBackendUrlInput(await setBackendUrl(backendUrl)); checkTracking();
             }}><Text style={s.saveBtnT}>Save backend URL</Text></Pressable>
           </View>
         </View>
       </View>
-      <Text style={s.note}>Tried in order: ShipTrack (free, no key) → Trace → Ship24 → LastScanned. API keys live only in backend/.env on your Mac — never in the app.</Text>
+      <Text style={s.note}>Tried in order: ShipTrack (free, no key) → Trace → Ship24 → LastScanned. API keys live only in the backend (Vercel env vars) — never in the app.</Text>
 
       <Text style={s.section}>About</Text>
       <View style={s.card}>

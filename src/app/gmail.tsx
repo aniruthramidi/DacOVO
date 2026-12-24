@@ -12,8 +12,8 @@ export default function Gmail() {
       const r = await fetch(`${await getBackendUrl()}/api/gmail/auth/start`);
       const data = await r.json();
       if (r.ok && data.authUrl) { await Linking.openURL(data.authUrl); setMsg("Finish Google sign-in in the browser, then come back."); }
-      else setMsg(data.detail ?? "Backend not reachable. Start it first (see README) and set Backend URL in Settings to your Mac's IP.");
-    } catch { setMsg("Backend not reachable. Start it first (see README) and set Backend URL in Settings to your Mac's LAN IP."); }
+      else setMsg(data.detail ?? "Backend not reachable. Check your connection and Backend URL in Settings.");
+    } catch { setMsg("Backend not reachable. Check your connection and Backend URL in Settings."); }
   }
   return (
     <ScrollView style={s.wrap}>
@@ -28,8 +28,8 @@ export default function Gmail() {
       </View>
       <Pressable style={s.btn} onPress={connect}><Text style={s.btnT}>Connect Gmail</Text></Pressable>
       {!!msg && <Text style={s.msg}>{msg}</Text>}
-      <Text style={s.note}>Setup needed first: create Google Cloud credentials and put them in
-        backend/.env — exact steps in the README. No secrets ever go in the app.</Text>
+      <Text style={s.note}>Google credentials live only in the backend (Vercel env vars).
+        No secrets ever go in the app.</Text>
     </ScrollView>
   );
 }

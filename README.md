@@ -50,15 +50,12 @@ pip install -r requirements.txt -r requirements-dev.txt
 uvicorn app.main:app --reload --port 8000
 ```
 
-Check: open http://localhost:8000/api/health → `{"ok": true, ...}`
 Tests: `python -m pytest -q`
 
-Default Backend URL is the live backend
-`https://trackly-beta-three.vercel.app` — no setup needed. For local
-dev, set **Settings → Backend URL** to your Mac's LAN IP, e.g.
-`http://192.168.1.5:8000` (find it with `ipconfig getifaddr en0`), and
-run uvicorn with `--host 0.0.0.0` so the phone
-can connect: `uvicorn app.main:app --reload --host 0.0.0.0 --port 8000`.
+You normally do not need to run this: the app's default Backend URL is
+the live backend `https://trackly-beta-three.vercel.app` — no setup
+needed. Any old local Backend URL saved in the app is migrated to the
+live backend automatically.
 
 ## Live tracking (4 free providers, fallback chain)
 
@@ -91,10 +88,9 @@ never in chat/GitHub.
    https://app.lastscanned.com/login?via=api, key (`lsk_live_...`)
    in the dashboard → `LASTSCANNED_API_KEY=`.
 
-Setup: `cp backend/.env.example backend/.env`, fill any keys you have
-(none needed for ShipTrack), restart backend with `--host 0.0.0.0`,
-in the app set **Settings → Backend URL** to
-`http://<Mac LAN IP>:8000`. Settings → Live tracking providers shows
+Setup: add any keys you have (none needed for ShipTrack) in Vercel →
+Project → Settings → Environment Variables, then redeploy.
+Settings → Live tracking providers shows
 each provider connected/off + its free limit. Add a parcel (live
 status fetched automatically) or open a parcel → **Refresh live
 status**; the result says which provider answered.
@@ -114,10 +110,10 @@ shows an honest banner; manual tracking keeps working.
 3. OAuth consent screen → External → add your own email as a **test user**
    (works immediately for testing; public launch needs Google verification).
 4. Credentials → Create OAuth client ID → **Web application**.
-   Authorized redirect URI: `http://localhost:8000/api/gmail/auth/callback`
-5. Copy `backend/.env.example` to `backend/.env`, paste client ID + secret
-   there only. **Never put secrets in the app or commit `.env`.**
-6. Restart backend, open the app → ☰ menu → Connect Gmail.
+   Authorized redirect URI: `https://trackly-beta-three.vercel.app/api/gmail/auth/callback`
+5. Put client ID + secret in Vercel env vars only.
+   **Never put secrets in the app or commit them.**
+6. Redeploy, open the app → ☰ menu → Connect Gmail.
 
 Current state: auth start returns the real Google consent URL; callback token
 exchange and inbox sync are stubs (`/api/gmail/auth/callback`, `/api/gmail/sync`)
@@ -139,8 +135,8 @@ resets on cold start until a real DB is added).
    leave auto-detected / Other. No build command needed.
 3. Environment Variables (add before first deploy):
    - `GOOGLE_CLIENT_ID` = your Trackly OAuth client ID
-   - `GOOGLE_CLIENT_SECRET` = your client secret (only here + local
-     `.env`, never in git/chat/app)
+   - `GOOGLE_CLIENT_SECRET` = your client secret (only here,
+     never in git/chat/app)
    - Optional: `TRACE_API_KEY`, `SHIP24_API_KEY`, `LASTSCANNED_API_KEY`
      (ShipTrack needs no key)
 4. **Deploy.** Live URL: `https://trackly-beta-three.vercel.app`.
@@ -153,7 +149,7 @@ resets on cold start until a real DB is added).
    `GOOGLE_REDIRECT_URI=https://<your-url>/api/gmail/auth/callback`
    → Deployments → **Redeploy** (env changes need a redeploy).
 7. In the app the default Backend URL is already
-   `https://trackly-beta-three.vercel.app` (old localhost default
+   `https://trackly-beta-three.vercel.app` (any old local default
    auto-migrates).
 
 Every push to GitHub `main` auto-redeploys after that.

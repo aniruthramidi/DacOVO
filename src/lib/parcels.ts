@@ -138,11 +138,13 @@ export function makeTimeline(status: Status, route: RouteCities = {}) {
 
 export function routeSummary(p: Parcel): string | null {
   const o = findCity(p.originCity), d = findCity(p.destinationCity);
-  if (o && d) return `${o.name} → ${d.name} · ${distanceKm(o, d)} km`;
-  if (o && p.currentCity) return `${o.name} → ${p.currentCity}`;
-  if (p.currentCity) return `Now in ${p.currentCity}`;
+  const current = findCity(p.currentCity)?.name ?? p.currentCity;
+  if (o && d && o.name !== d.name) return `${o.name} → ${d.name} · ${distanceKm(o, d)} km`;
+  if (o && current && o.name !== current) return `${o.name} → ${current}`;
+  // Single scan so far (origin = current), destination not shared yet.
+  if (o) return `${o.name} → …`;
+  if (current) return `Now in ${current}`;
   if (d) return `To ${d.name}`;
-  if (o) return `From ${o.name}`;
   return null;
 }
 
@@ -150,7 +152,11 @@ export function etaFor(p: Parcel): string {
   if (p.status === "delivered") return "Delivered";
   if (p.status === "out_for_delivery") return "Today";
   if (p.expectedDelivery) return p.expectedDelivery;
-  return etaEstimate(findCity(p.currentCity ?? p.originCity), findCity(p.destinationCity)) ?? p.eta;
+  const estimate = etaEstimate(
+    findCity(p.currentCity ?? p.originCity), findCity(p.destinationCity));
+  if (estimate) return estimate;
+  // No courier ETA yet (incl. legacy "Checking…" placeholders).
+  return p.eta && !/checking/i.test(p.eta) ? p.eta : "ETA updating";
 }
 
 /** Mark delivered by hand. Sticky: refresh/Gmail keep it delivered. */
@@ -300,7 +306,9 @@ export function routePointsFromEvents(
   originCity?: string | null,
 ): RoutePoint[] {
   const withCity = events.flatMap((e) => {
-    const city = findCity(e.city ?? undefined)
+    // e.city may be missing for facility strings the backend could not
+    // parse ("Mumbai_Nerul_C (Maharashtra)") — parse the raw location too.
+    const city = findCity(e.city ?? undefined) ?? findCity(e.location ?? undefined)
       ?? (e.lat != null && e.lng != null && e.city
         ? { name: e.city, state: "", lat: e.lat, lng: e.lng } : undefined);
     return city ? [{ e, city }] : [];
@@ -340,17 +348,22 @@ export function applyShip24(p: Parcel, r: {
     city?: string | null; lat?: number | null; lng?: number | null;
     milestone?: string | null }[];
 }): Parcel {
+  const journey = r.routePoints?.length ? r.routePoints
+    : routePointsFromEvents(r.events, r.originCity);
+  // Single scan: origin = current = that scan city, even if the service
+  // response left the city fields empty.
   const route = {
-    originCity: r.originCity ?? p.originCity,
-    destinationCity: r.destinationCity ?? p.destinationCity,
-    currentCity: r.currentCity ?? p.currentCity,
+    originCity: findCity(r.originCity)?.name ?? journey[0]?.city ?? p.originCity,
+    destinationCity: findCity(r.destinationCity)?.name
+      ?? r.destinationCity ?? p.destinationCity,
+    currentCity: findCity(r.currentCity)?.name
+      ?? journey[journey.length - 1]?.city ?? p.currentCity,
   };
   const status: Status = p.manualDelivered ? "delivered" : r.status;
   const eta = status === "delivered" ? "Delivered"
     : r.eta ? new Date(r.eta).toLocaleDateString("en-IN",
-        { day: "numeric", month: "short" }) : p.eta;
-  const journey = r.routePoints?.length ? r.routePoints
-    : routePointsFromEvents(r.events, r.originCity);
+        { day: "numeric", month: "short" })
+    : p.eta && !/checking/i.test(p.eta) ? p.eta : "ETA updating";
   const merged: Parcel = { ...p, ...route, status, eta,
     routePoints: journey.length ? journey : p.routePoints,
     ship24TrackerId: r.trackerId ?? p.ship24TrackerId,

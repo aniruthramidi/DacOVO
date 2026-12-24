@@ -24,8 +24,11 @@ export default function Detail() {
       const found = all.find((x) => x.id === id) ?? null;
       setP(found);
       // Auto-fetch origin/current/destination from the shipping partner.
+      // Missing cities always refetch on open, even if recently updated.
+      const citiesMissing = !!found && (!found.originCity || !found.currentCity
+        || !found.routePoints?.length);
       if (found && autoRefreshed.current !== found.id
-          && (found.status !== "delivered" || !found.routePoints?.length)) {
+          && (citiesMissing || found.status !== "delivered")) {
         autoRefreshed.current = found.id;
         const live = await trackingRefresh(found.trackingId, found.courier);
         if (live.ok) {
@@ -79,8 +82,19 @@ export default function Detail() {
           router.back();
         } }]);
   }
-  const origin = findCity(p.originCity), dest = findCity(p.destinationCity);
-  const km = origin && dest ? distanceKm(origin, dest) : null;
+  // Stored parcels may have live events but no parsed cities (facility
+  // strings like "Mumbai_Nerul_C (Maharashtra)") — derive for display.
+  const eventCities = (p.liveEvents ?? [])
+    .map((e) => findCity(e.detail)).filter(Boolean);
+  const origin = findCity(p.originCity)
+    ?? findCity(p.routePoints?.[0]?.city) ?? eventCities[eventCities.length - 1];
+  const current = findCity(p.currentCity)
+    ?? findCity(p.routePoints?.[p.routePoints.length - 1]?.city) ?? eventCities[0];
+  const dest = findCity(p.destinationCity);
+  const km = origin && dest && origin.name !== dest.name
+    ? distanceKm(origin, dest) : null;
+  const display: Parcel = { ...p, originCity: origin?.name ?? p.originCity,
+    currentCity: current?.name ?? p.currentCity };
   return (
     <ScrollView style={s.wrap} contentContainerStyle={{ paddingBottom: 48 }}>
       <View style={s.headerRow}>
@@ -97,7 +111,7 @@ export default function Detail() {
       </View>
       <View style={s.statusRow}>
         <Text style={[s.status, { color: statusColor(p.status, scheme) }]}>{STATUS_LABEL[p.status]}</Text>
-        <Text style={s.eta}><Ionicons name="time-outline" size={14} color={colors.textMuted} /> ETA {etaFor(p)}</Text>
+        <Text style={s.eta}><Ionicons name="time-outline" size={14} color={colors.textMuted} /> {etaFor(display).startsWith("ETA") || etaFor(display) === "Delivered" || etaFor(display) === "Today" ? etaFor(display) : `ETA ${etaFor(display)}`}</Text>
       </View>
       <View style={s.track}>
         <Animated.View style={[s.fill, { backgroundColor: statusColor(p.status, scheme),
@@ -107,13 +121,13 @@ export default function Detail() {
       <View style={s.routeCard}>
         <Ionicons name="navigate-outline" size={20} color={colors.accentIcon} />
         <View style={{ flex: 1 }}>
-          <Text style={s.routeT}>{routeSummary(p) ?? "Route updating from courier"}</Text>
-          <Text style={s.sub}>Origin: {p.originCity ?? "updating from courier"}</Text>
+          <Text style={s.routeT}>{routeSummary(display) ?? "Route updating from courier"}</Text>
+          <Text style={s.sub}>Origin: {origin?.name ?? "updating from courier"}</Text>
           <Text style={s.sub}>
-            {p.currentCity ? `Currently in ${p.currentCity}` : "Current city: updating from courier"}
+            {current ? `Currently in ${current.name}` : "Current city: updating from courier"}
             {km ? ` · ${km} km total` : ""}
           </Text>
-          <Text style={s.sub}>Destination: {p.destinationCity ?? "updating from courier"}</Text>
+          <Text style={s.sub}>Destination: {dest?.name ?? p.destinationCity ?? "courier will update"}</Text>
         </View>
       </View>
 

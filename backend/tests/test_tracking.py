@@ -285,3 +285,28 @@ def test_route_points_origin_prepended_and_ship24():
              "location": "Pune", "courierCode": "delhivery"}]})
     assert [p["city"] for p in r["routePoints"]] == ["Pune", "Hyderabad"]
     assert r["destinationCity"] == "Hyderabad"
+
+
+def test_mumbai_nerul_facility_single_event():
+    # Screenshot bug: 'Mumbai_Nerul_C (Maharashtra)' parsed to no city,
+    # so origin/current/destination all showed "updating from courier".
+    from app.cities import find_cities_in_text
+    assert [c["name"] for c in find_cities_in_text(
+        "Mumbai_Nerul_C (Maharashtra)")] == ["Mumbai"]
+    assert [c["name"] for c in find_cities_in_text("Nerul DC")] == ["Mumbai"]
+    assert [c["name"] for c in find_cities_in_text(
+        "Navi_Mumbai-HUB")] == ["Mumbai"]
+    assert find_cities_in_text("Delhivery") == []  # not Delhi
+    r = tracking.normalize_shiptrack({
+        "carrier": "delhivery", "trackingNumber": "27722210630921",
+        "status": "pending",
+        "events": [{"timestamp": "2026-12-24T16:47:00", "status": "pending",
+                    "location": "Mumbai_Nerul_C (Maharashtra)",
+                    "description": "Shipment not ready for pickup"}]},
+        "delhivery")
+    assert r["status"] == "ordered"
+    assert r["originCity"] == "Mumbai" and r["currentCity"] == "Mumbai"
+    assert r["destinationCity"] is None  # courier has not shared it yet
+    assert [p["city"] for p in r["routePoints"]] == ["Mumbai"]
+    assert r["events"][0]["city"] == "Mumbai"
+    assert r["events"][0]["lat"] == 19.076

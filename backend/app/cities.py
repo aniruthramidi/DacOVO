@@ -49,7 +49,20 @@ CITIES = [
 ALIASES = {"bangalore": "Bengaluru", "bombay": "Mumbai", "madras": "Chennai",
            "calcutta": "Kolkata", "new delhi": "Delhi", "vizag": "Visakhapatnam",
            "trivandrum": "Thiruvananthapuram", "cochin": "Kochi", "mysore": "Mysuru",
-           "gurgaon": "Gurugram", "mangalore": "Mangaluru"}
+           "gurgaon": "Gurugram", "mangalore": "Mangaluru",
+           # Courier facility / suburb names -> their city.
+           "navi mumbai": "Mumbai", "nerul": "Mumbai", "vashi": "Mumbai",
+           "belapur": "Mumbai", "kharghar": "Mumbai", "panvel": "Mumbai",
+           "thane": "Mumbai", "andheri": "Mumbai", "bandra": "Mumbai",
+           "borivali": "Mumbai", "dadar": "Mumbai", "kurla": "Mumbai",
+           "powai": "Mumbai", "bhiwandi": "Mumbai", "kalyan": "Mumbai",
+           "whitefield": "Bengaluru", "electronic city": "Bengaluru",
+           "hinjewadi": "Pune", "wakad": "Pune", "pimpri": "Pune",
+           "salt lake": "Kolkata", "anna nagar": "Chennai",
+           "velachery": "Chennai", "gachibowli": "Hyderabad",
+           "hitech city": "Hyderabad", "secunderabad": "Hyderabad",
+           "greater noida": "Noida", "faridabad": "Delhi",
+           "ghaziabad": "Delhi"}
 
 def search_cities(q: str = "", limit: int = 20) -> list[dict]:
     q = q.strip().lower()
@@ -59,17 +72,25 @@ def search_cities(q: str = "", limit: int = 20) -> list[dict]:
             or any(q in a and n == c["name"] for a, n in ALIASES.items())]
     return hits[:limit]
 
+def _normalize_location(text: str) -> str:
+    """Courier facility strings look like 'Mumbai_Nerul_C (Maharashtra)',
+    'BLR-HUB/DC', 'Chennai, Tamil Nadu'. Underscores are word characters,
+    so \\bMumbai\\b never matches Mumbai_Nerul_C — split on every
+    separator first, then match whole tokens/phrases. Facility suffixes
+    (C, HUB, DC, sort centre…) are simply unmatched tokens."""
+    return re.sub(r"[^a-z]+", " ", (text or "").lower()).strip()
+
+
 def find_cities_in_text(text: str) -> list[dict]:
     """Cities mentioned in text, in order of first appearance."""
-    low = text.lower()
+    low = " " + _normalize_location(text) + " "
     found = []
     for c in CITIES:
         names = [c["name"].lower()] + [a for a, n in ALIASES.items() if n == c["name"]]
-        hits = [m.start() for n in names
-                for m in [re.search(rf"\b{re.escape(n)}\b", low)] if m]
-        pos = min(hits, default=-1)
-        if pos >= 0:
-            found.append((pos, c))
+        hits = [low.find(" " + n + " ") for n in names]
+        hits = [h for h in hits if h >= 0]
+        if hits:
+            found.append((min(hits), c))
     return [c for _, c in sorted(found, key=lambda x: x[0])]
 
 def route_points(events: list, origin_text: str = "") -> list[dict]:

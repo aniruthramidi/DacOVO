@@ -45,15 +45,43 @@ export const CITIES: City[] = [
 
 const ALIASES: Record<string, string> = {
   bangalore: "Bengaluru", bombay: "Mumbai", madras: "Chennai", calcutta: "Kolkata",
-  newdelhi: "Delhi", vizag: "Visakhapatnam", trivandrum: "Thiruvananthapuram",
+  "new delhi": "Delhi", vizag: "Visakhapatnam", trivandrum: "Thiruvananthapuram",
   cochin: "Kochi", mysore: "Mysuru", gurgaon: "Gurugram", mangalore: "Mangaluru",
+  // Courier facility / suburb names -> their city.
+  "navi mumbai": "Mumbai", nerul: "Mumbai", vashi: "Mumbai",
+  belapur: "Mumbai", kharghar: "Mumbai", panvel: "Mumbai", thane: "Mumbai",
+  andheri: "Mumbai", bandra: "Mumbai", borivali: "Mumbai", dadar: "Mumbai",
+  kurla: "Mumbai", powai: "Mumbai", bhiwandi: "Mumbai", kalyan: "Mumbai",
+  whitefield: "Bengaluru", "electronic city": "Bengaluru",
+  hinjewadi: "Pune", wakad: "Pune", pimpri: "Pune",
+  "salt lake": "Kolkata", "anna nagar": "Chennai", velachery: "Chennai",
+  gachibowli: "Hyderabad", "hitech city": "Hyderabad",
+  secunderabad: "Hyderabad", "greater noida": "Noida",
+  faridabad: "Delhi", ghaziabad: "Delhi",
 };
 
+/**
+ * Find a known city anywhere in a courier location string. Facility names
+ * like "Mumbai_Nerul_C (Maharashtra)" or "BLR-HUB/DC" are split on
+ * _/-/comma/parens first, then whole tokens/phrases are matched
+ * (facility suffixes C/HUB/DC simply don't match). Earliest match wins.
+ */
 export function findCity(name?: string | null): City | undefined {
   if (!name) return undefined;
-  const key = name.trim().toLowerCase().replace(/[^a-z]/g, "");
-  return CITIES.find((c) => c.name.toLowerCase().replace(/[^a-z]/g, "") === key)
-    ?? CITIES.find((c) => c.name === ALIASES[key]);
+  const text = ` ${name.toLowerCase().replace(/[^a-z]+/g, " ").trim()} `;
+  let best: { pos: number; len: number; city: City } | undefined;
+  for (const city of CITIES) {
+    const names = [city.name.toLowerCase(),
+      ...Object.entries(ALIASES).filter(([, n]) => n === city.name).map(([a]) => a)];
+    for (const n of names) {
+      const pos = text.indexOf(` ${n} `);
+      if (pos >= 0 && (!best || pos < best.pos
+          || (pos === best.pos && n.length > best.len))) {
+        best = { pos, len: n.length, city };
+      }
+    }
+  }
+  return best?.city;
 }
 
 export function searchCities(q: string, limit = 8): City[] {

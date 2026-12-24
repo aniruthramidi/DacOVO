@@ -100,8 +100,10 @@ export default function Home() {
         ListEmptyComponent={(
           <View style={s.empty}>
             <Ionicons name="cube-outline" size={40} color={colors.borderStrong} />
-            <Text style={s.emptyT}>No parcels here yet</Text>
-            <Text style={s.meta}>Add one below, or open the menu (top-left) to connect Gmail and auto-add from email.</Text>
+            <Text style={s.emptyT}>{parcels.length === 0 ? "No parcels yet" : "Nothing in this filter"}</Text>
+            <Text style={[s.meta, s.emptyMeta]}>{parcels.length === 0
+              ? "Add one below, or open the menu (top-left) to connect Gmail and auto-add from email."
+              : "Try another filter above."}</Text>
           </View>
         )}
         renderItem={({ item: p }) => (
@@ -114,7 +116,7 @@ export default function Home() {
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={s.item} numberOfLines={1}>{p.item}</Text>
-                <Text style={s.meta}>{p.courier} · {p.trackingId}{p.source === "demo" ? " · DEMO" : ""}</Text>
+                <Text style={s.meta}>{p.courier} · {p.trackingId}</Text>
                 {!!routeSummary(p) && (
                   <Text style={s.route}><Ionicons name="location-outline" size={12} color={colors.accentIcon} /> {routeSummary(p)}</Text>
                 )}
@@ -174,6 +176,7 @@ function makeStyles(c: ThemeColors) { return StyleSheet.create({
   fill: { height: "100%", borderRadius: 3 },
   empty: { alignItems: "center", gap: 8, paddingVertical: 48, paddingHorizontal: 24 },
   emptyT: { color: c.text, fontWeight: "700", fontSize: 17 },
+  emptyMeta: { textAlign: "center", lineHeight: 19 },
   actions: { position: "absolute", left: 20, right: 20, bottom: 28, flexDirection: "row", gap: 12 },
   btn: { flex: 1, flexDirection: "row", gap: 6, backgroundColor: c.accent, borderRadius: 16,
     padding: 16, alignItems: "center", justifyContent: "center" },

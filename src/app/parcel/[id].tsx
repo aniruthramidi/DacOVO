@@ -25,7 +25,7 @@ export default function Detail() {
   }, [anim, p]);
   if (!p) return <View style={s.wrap}><Text style={s.sub}>Parcel not found.</Text></View>;
   async function refresh() {
-    if (!p || p.source === "demo") { setLiveMsg("Demo parcel — add a real tracking ID to get live status."); return; }
+    if (!p) return;
     setRefreshing(true); setLiveMsg("");
     const live = await trackingRefresh(p.trackingId, p.courier);
     setRefreshing(false);
@@ -48,7 +48,7 @@ export default function Detail() {
   return (
     <ScrollView style={s.wrap} contentContainerStyle={{ paddingBottom: 48 }}>
       <Text style={s.item}>{p.item}</Text>
-      <Text style={s.sub}>{p.courier} · {p.trackingId}{p.source === "demo" ? " · DEMO" : ""}</Text>
+      <Text style={s.sub}>{p.courier} · {p.trackingId}</Text>
       <View style={s.statusRow}>
         <Text style={[s.status, { color: STATUS_COLOR[p.status] }]}>{STATUS_LABEL[p.status]}</Text>
         <Text style={s.eta}><Ionicons name="time-outline" size={14} color={colors.textMuted} /> ETA {etaFor(p)}</Text>

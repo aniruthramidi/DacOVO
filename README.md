@@ -13,7 +13,8 @@ npx expo start
 ```
 
 Scan the QR with Expo Go (iPhone Camera / Android Expo Go app), same Wi-Fi.
-Demo parcels (labelled DEMO) show immediately so you can test the UI.
+The app starts empty — no sample parcels. (Any demo parcels saved by an
+older build are removed automatically on load; your own parcels are kept.)
 Add a parcel manually, tap it for the timeline, filter by status.
 
 ## Map + cities

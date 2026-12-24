@@ -4,7 +4,7 @@ import { distanceKm, etaEstimate, findCity } from "./cities";
 export type Status = "ordered" | "shipped" | "out_for_delivery" | "delivered" | "exception";
 export interface Parcel {
   id: string; trackingId: string; courier: string; item: string;
-  status: Status; source: "manual" | "email" | "demo"; eta: string;
+  status: Status; source: "manual" | "email"; eta: string;
   originCity?: string; destinationCity?: string; currentCity?: string;
   timeline: { label: string; detail: string; done: boolean }[];
   ship24TrackerId?: string; liveEvents?: { status: string; detail: string }[];
@@ -55,45 +55,29 @@ export function etaFor(p: Parcel): string {
   return etaEstimate(findCity(p.currentCity ?? p.originCity), findCity(p.destinationCity)) ?? p.eta;
 }
 
-function demo(id: string, trackingId: string, courier: string, item: string,
-  status: Status, route: Required<RouteCities>): Parcel {
-  const p: Parcel = { id, trackingId, courier, item, status, source: "demo",
-    eta: "", ...route, timeline: makeTimeline(status, route) };
-  p.eta = etaFor(p);
-  return p;
-}
+// IDs used by the removed sample parcels. Stored copies are purged on load;
+// user-added (manual/email) parcels are always kept.
+const LEGACY_DEMO_IDS = new Set(["demo1", "demo2", "demo3"]);
 
-export const DEMO: Parcel[] = [
-  demo("demo1", "TBA123456789012", "Amazon", "boAt Airdopes 141 (demo)", "out_for_delivery",
-    { originCity: "Bengaluru", destinationCity: "Chennai", currentCity: "Chennai" }),
-  demo("demo2", "2821234567890", "Delhivery", "Puma Running Shoes (demo)", "shipped",
-    { originCity: "Mumbai", destinationCity: "Delhi", currentCity: "Indore" }),
-  demo("demo3", "D12345678", "DTDC", "Phone case (demo)", "delivered",
-    { originCity: "Hyderabad", destinationCity: "Bengaluru", currentCity: "Bengaluru" }),
-];
-
-const DEMO_ROUTES: Record<string, Required<RouteCities>> = Object.fromEntries(
-  DEMO.map((d) => [d.id, { originCity: d.originCity!, destinationCity: d.destinationCity!,
-    currentCity: d.currentCity! }]));
-
-/** Fill in route cities for parcels saved before the map update. */
-function migrate(parcels: Parcel[]): Parcel[] {
-  return parcels.map((p) => {
-    const route = DEMO_ROUTES[p.id];
-    if (route && !p.originCity) {
-      const merged = { ...p, ...route };
-      return { ...merged, timeline: makeTimeline(p.status, route), eta: etaFor(merged) };
-    }
-    return p;
-  });
+function isLegacyDemoParcel(p: { id?: unknown; source?: unknown }): boolean {
+  return p.source === "demo" || (typeof p.id === "string" && LEGACY_DEMO_IDS.has(p.id));
 }
 
 export async function loadParcels(): Promise<Parcel[]> {
   const raw = await AsyncStorage.getItem(KEY);
-  if (!raw) { await saveParcels(DEMO); return DEMO; }
-  try { return migrate(JSON.parse(raw) as Parcel[]); } catch { return DEMO; }
+  if (!raw) return [];
+  try {
+    const stored = JSON.parse(raw) as Parcel[];
+    if (!Array.isArray(stored)) return [];
+    const parcels = stored.filter((parcel) => !isLegacyDemoParcel(parcel));
+    // Persist the purge so sample parcels never come back on later loads.
+    if (parcels.length !== stored.length) await saveParcels(parcels);
+    return parcels;
+  } catch { return []; }
 }
-export async function saveParcels(p: Parcel[]) { await AsyncStorage.setItem(KEY, JSON.stringify(p)); }
+export async function saveParcels(p: Parcel[]) {
+  await AsyncStorage.setItem(KEY, JSON.stringify(p.filter((parcel) => !isLegacyDemoParcel(parcel))));
+}
 
 /** Merge a Ship24 result (from src/lib/backend.ts) into a parcel. */
 export function applyShip24(p: Parcel, r: {

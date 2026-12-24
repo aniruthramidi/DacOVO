@@ -1,5 +1,5 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { AccessibilityInfo, useColorScheme, View } from "react-native";
+import { AccessibilityInfo, Platform, useColorScheme, View } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 export type ThemePreference = "light" | "dark" | "amoled" | "system";
@@ -144,14 +144,32 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [preference, setPreferenceState] = useState<ThemePreference>(DEFAULT_PREFERENCE);
   const [accent, setAccentState] = useState<AccentName>(DEFAULT_ACCENT);
   const [liquidGlass, setLiquidGlassState] = useState(false);
-  const [reduceTransparency, setReduceTransparency] = useState(false);
+  const [reduceTransparency, setReduceTransparency] = useState(() =>
+    Platform.OS === "web" && typeof window !== "undefined"
+      && !!window.matchMedia
+      && window.matchMedia("(prefers-reduced-transparency: reduce)").matches);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    AccessibilityInfo.isReduceTransparencyEnabled()
-      .then(setReduceTransparency).catch(() => {});
-    const sub = AccessibilityInfo.addEventListener(
-      "reduceTransparencyChanged", setReduceTransparency);
+    // react-native-web has no isReduceTransparencyEnabled (calling it
+    // crashes the whole app to a blank page); use the CSS media query.
+    let sub: { remove: () => void } | undefined;
+    if (Platform.OS === "web") {
+      if (typeof window !== "undefined" && window.matchMedia) {
+        const mq = window.matchMedia("(prefers-reduced-transparency: reduce)");
+        const onChange = (e: MediaQueryListEvent) =>
+          setReduceTransparency(e.matches);
+        mq.addEventListener?.("change", onChange);
+        sub = { remove: () => mq.removeEventListener?.("change", onChange) };
+      }
+    } else {
+      try {
+        AccessibilityInfo.isReduceTransparencyEnabled?.()
+          .then(setReduceTransparency).catch(() => {});
+        sub = AccessibilityInfo.addEventListener(
+          "reduceTransparencyChanged", setReduceTransparency);
+      } catch { /* unsupported: glass stays as user set it */ }
+    }
     Promise.all([AsyncStorage.getItem(KEY), AsyncStorage.getItem(ACCENT_KEY),
         AsyncStorage.getItem(GLASS_KEY)])
       .then(([raw, rawAccent, rawGlass]) => {
@@ -163,7 +181,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
           setAccentState(rawAccent as AccentName);
         }
       }).catch(() => {}).finally(() => setReady(true));
-    return () => sub.remove();
+    return () => sub?.remove();
   }, []);
 
   const setPreference = useCallback((pref: ThemePreference) => {

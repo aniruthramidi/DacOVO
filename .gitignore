@@ -1,0 +1,7 @@
+node_modules/
+.expo/
+backend/.env
+backend/parcels.db
+__pycache__/
+.pytest_cache/
+dist/

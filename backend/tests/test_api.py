@@ -1,0 +1,26 @@
+import os, sys, tempfile
+os.environ["PARCELTRACK_DB"] = tempfile.mktemp(suffix=".db")
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+from fastapi.testclient import TestClient
+from app.main import app
+c = TestClient(app)
+
+def test_health():
+    r = c.get("/api/health"); assert r.status_code == 200 and r.json()["ok"]
+
+def test_parse_email_endpoint():
+    r = c.post("/api/parse-email", json={"subject": "Shipped",
+        "body": "Tracking ID: TBA123456789012", "sender": "shipment-tracking@amazon.in"})
+    assert r.status_code == 200 and r.json()["courier"] == "Amazon"
+
+def test_parcel_crud():
+    r = c.post("/api/parcels", json={"tracking_id": "ABC123456", "courier": "DTDC", "item": "Shoes"})
+    assert r.status_code == 200; pid = r.json()["id"]
+    assert c.post("/api/parcels", json={"tracking_id": "ABC123456"}).status_code == 409
+    assert any(p["id"] == pid for p in c.get("/api/parcels").json())
+    r = c.patch(f"/api/parcels/{pid}", json={"tracking_id": "ABC123456", "status": "delivered"})
+    assert r.json()["status"] == "delivered"
+    assert c.delete(f"/api/parcels/{pid}").status_code == 200
+
+def test_gmail_not_configured():
+    assert c.get("/api/gmail/auth/start").status_code in (200, 503)

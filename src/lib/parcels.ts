@@ -9,6 +9,30 @@ export interface Parcel {
   timeline: { label: string; detail: string; done: boolean }[];
   ship24TrackerId?: string; liveEvents?: { status: string; detail: string }[];
   liveUpdatedAt?: string;
+  // Order details (from email, or typed in Add) so the user can
+  // recognise what is arriving. All optional / best-effort.
+  store?: string; orderId?: string; seller?: string; quantity?: number;
+  amount?: string; codAmount?: string; expectedDelivery?: string;
+  emailSubject?: string; emailDate?: string; productImageUrl?: string;
+}
+
+/** Generic placeholder names that a real product name should replace. */
+export function isGenericItem(item: string | undefined, courier?: string): boolean {
+  if (!item?.trim()) return true;
+  const name = item.trim().toLowerCase();
+  return name === "parcel from email" || name === "parcel" || name === "package"
+    || name.endsWith(" parcel") || (!!courier && name === `${courier.toLowerCase()} parcel`);
+}
+
+/** "Amazon · Order #403-… · Arriving 26 Dec" style recognition line. */
+export function orderSummary(p: Parcel): string | null {
+  const parts = [
+    p.store,
+    p.orderId ? `Order #${p.orderId}` : undefined,
+    p.expectedDelivery ? `Arriving ${p.expectedDelivery}` : undefined,
+    p.codAmount ? `COD ${p.codAmount}` : undefined,
+  ].filter(Boolean);
+  return parts.length ? parts.join(" · ") : null;
 }
 export const COURIERS = ["Delhivery", "Blue Dart", "DTDC", "Ekart", "India Post",
   "Amazon", "Flipkart", "Shiprocket", "ST Courier", "Professional Couriers",
@@ -113,7 +137,80 @@ export function routeSummary(p: Parcel): string | null {
 export function etaFor(p: Parcel): string {
   if (p.status === "delivered") return "Delivered";
   if (p.status === "out_for_delivery") return "Today";
+  if (p.expectedDelivery) return p.expectedDelivery;
   return etaEstimate(findCity(p.currentCity ?? p.originCity), findCity(p.destinationCity)) ?? p.eta;
+}
+
+/** Order details arriving from Gmail sync (snake_case backend payload). */
+export interface GmailOrderDetails {
+  tracking_id: string; courier: string; item: string | null;
+  status: Status;
+  origin_city: string | null; destination_city: string | null;
+  current_city: string | null;
+  store?: string | null; order_id?: string | null; seller?: string | null;
+  quantity?: number | null; amount?: string | null;
+  cod_amount?: string | null; expected_delivery?: string | null;
+  email_subject?: string | null; email_date?: string | null;
+  product_image_url?: string | null;
+}
+
+/**
+ * Merge a Gmail-synced parcel into an existing one (same tracking ID):
+ * refresh status/route, fill/update order details, keep a custom manual
+ * item name, replace generic placeholders with the real product name.
+ */
+export function mergeGmailParcel(existing: Parcel, g: GmailOrderDetails): Parcel {
+  const route = {
+    originCity: g.origin_city ?? existing.originCity,
+    destinationCity: g.destination_city ?? existing.destinationCity,
+    currentCity: g.current_city ?? existing.currentCity,
+  };
+  const merged: Parcel = {
+    ...existing, ...route,
+    courier: g.courier || existing.courier,
+    item: g.item && (isGenericItem(existing.item, existing.courier)
+      || existing.source === "email") ? g.item : existing.item,
+    status: g.status,
+    store: g.store ?? existing.store,
+    orderId: g.order_id ?? existing.orderId,
+    seller: g.seller ?? existing.seller,
+    quantity: g.quantity ?? existing.quantity,
+    amount: g.amount ?? existing.amount,
+    codAmount: g.cod_amount ?? existing.codAmount,
+    expectedDelivery: g.expected_delivery ?? existing.expectedDelivery,
+    emailSubject: g.email_subject ?? existing.emailSubject,
+    emailDate: g.email_date ?? existing.emailDate,
+    productImageUrl: g.product_image_url ?? existing.productImageUrl,
+    timeline: makeTimeline(g.status, route),
+  };
+  merged.eta = etaFor(merged);
+  return merged;
+}
+
+/** Build a new Parcel from a Gmail-synced order. */
+export function parcelFromGmail(g: GmailOrderDetails): Parcel {
+  const route = {
+    originCity: g.origin_city ?? undefined,
+    destinationCity: g.destination_city ?? undefined,
+    currentCity: g.current_city ?? undefined,
+  };
+  const parcel: Parcel = {
+    id: `email-${normalizeTrackingId(g.tracking_id)}`,
+    trackingId: g.tracking_id,
+    courier: g.courier || "Other",
+    item: g.item || (g.store ? `${g.store} order` : "Parcel from email"),
+    status: g.status, source: "email", eta: "", ...route,
+    store: g.store ?? undefined, orderId: g.order_id ?? undefined,
+    seller: g.seller ?? undefined, quantity: g.quantity ?? undefined,
+    amount: g.amount ?? undefined, codAmount: g.cod_amount ?? undefined,
+    expectedDelivery: g.expected_delivery ?? undefined,
+    emailSubject: g.email_subject ?? undefined,
+    emailDate: g.email_date ?? undefined,
+    productImageUrl: g.product_image_url ?? undefined,
+    timeline: makeTimeline(g.status, route),
+  };
+  parcel.eta = etaFor(parcel);
+  return parcel;
 }
 
 // IDs used by the removed sample parcels. Stored copies are purged on load;

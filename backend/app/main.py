@@ -28,13 +28,29 @@ def db():
     conn.execute("""CREATE TABLE IF NOT EXISTS parcels(
         id TEXT PRIMARY KEY, tracking_id TEXT, courier TEXT, item TEXT,
         status TEXT, source TEXT, created_at REAL)""")
+    # Order-detail columns (added later; migrate old DBs in place).
+    existing = {row[1] for row in conn.execute("PRAGMA table_info(parcels)")}
+    for column in ("store", "order_id", "seller", "amount", "cod_amount",
+                   "expected_delivery", "email_subject", "email_date",
+                   "product_image_url"):
+        if column not in existing:
+            conn.execute(f"ALTER TABLE parcels ADD COLUMN {column} TEXT")
+    if "quantity" not in existing:
+        conn.execute("ALTER TABLE parcels ADD COLUMN quantity INTEGER")
     return conn
 
 class ParcelIn(BaseModel):
     tracking_id: str; courier: str = "Other"; item: Optional[str] = None
     status: str = "shipped"; source: str = "manual"
+    store: Optional[str] = None; order_id: Optional[str] = None
+    seller: Optional[str] = None; quantity: Optional[int] = None
+    amount: Optional[str] = None; cod_amount: Optional[str] = None
+    expected_delivery: Optional[str] = None
+    email_subject: Optional[str] = None; email_date: Optional[str] = None
+    product_image_url: Optional[str] = None
 class EmailIn(BaseModel):
     subject: str = ""; body: str = ""; sender: str = ""
+    html: str = ""; email_date: Optional[str] = None
 
 @app.get("/")
 def root():
@@ -56,7 +72,8 @@ def cities(q: str = "", limit: int = 20):
 
 @app.post("/api/parse-email")
 def parse(payload: EmailIn):
-    result = parse_email(payload.subject, payload.body, payload.sender)
+    result = parse_email(payload.subject, payload.body, payload.sender,
+                         html_body=payload.html, email_date=payload.email_date)
     if not result:
         raise HTTPException(422, "No tracking ID found in this email")
     return result
@@ -73,15 +90,33 @@ def add_parcel(p: ParcelIn):
     if dup:
         raise HTTPException(409, "Parcel already tracked")
     pid = uuid.uuid4().hex[:12]
-    conn.execute("INSERT INTO parcels VALUES (?,?,?,?,?,?,?)",
-                 (pid, p.tracking_id, p.courier, p.item, p.status, p.source, time.time()))
+    conn.execute(
+        "INSERT INTO parcels(id, tracking_id, courier, item, status, source,"
+        " created_at, store, order_id, seller, quantity, amount, cod_amount,"
+        " expected_delivery, email_subject, email_date, product_image_url)"
+        " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        (pid, p.tracking_id, p.courier, p.item, p.status, p.source, time.time(),
+         p.store, p.order_id, p.seller, p.quantity, p.amount, p.cod_amount,
+         p.expected_delivery, p.email_subject, p.email_date,
+         p.product_image_url))
     conn.commit()
     return dict(conn.execute("SELECT * FROM parcels WHERE id=?", (pid,)).fetchone())
 
 @app.patch("/api/parcels/{pid}")
 def update_parcel(pid: str, p: ParcelIn):
     conn = db()
-    cur = conn.execute("UPDATE parcels SET status=?, item=? WHERE id=?", (p.status, p.item, pid))
+    cur = conn.execute(
+        "UPDATE parcels SET status=?, item=COALESCE(?, item),"
+        " store=COALESCE(?, store), order_id=COALESCE(?, order_id),"
+        " seller=COALESCE(?, seller), quantity=COALESCE(?, quantity),"
+        " amount=COALESCE(?, amount), cod_amount=COALESCE(?, cod_amount),"
+        " expected_delivery=COALESCE(?, expected_delivery),"
+        " email_subject=COALESCE(?, email_subject),"
+        " email_date=COALESCE(?, email_date),"
+        " product_image_url=COALESCE(?, product_image_url) WHERE id=?",
+        (p.status, p.item, p.store, p.order_id, p.seller, p.quantity,
+         p.amount, p.cod_amount, p.expected_delivery, p.email_subject,
+         p.email_date, p.product_image_url, pid))
     conn.commit()
     if cur.rowcount == 0:
         raise HTTPException(404, "Parcel not found")

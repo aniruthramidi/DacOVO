@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Animated, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { Animated, FlatList, Image, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { Link, useFocusEffect, useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
-import { etaFor, loadParcels, Parcel, routeSummary, statusColor, STATUS_LABEL, STATUS_PROGRESS } from "@/lib/parcels";
+import { etaFor, loadParcels, orderSummary, Parcel, routeSummary, statusColor, STATUS_LABEL, STATUS_PROGRESS } from "@/lib/parcels";
 import { ThemeColors, useTheme } from "@/lib/theme";
 
 const FILTERS = ["All", "Shipped", "Out for delivery", "Delivered"] as const;
@@ -98,12 +98,20 @@ export default function Home() {
           <Pressable onPress={() => router.push(`/parcel/${p.id}`)}
             style={({ pressed }) => [s.card, pressed && s.cardPressed]}>
             <View style={s.cardTop}>
-              <View style={[s.iconBox, { backgroundColor: `${statusColor(p.status, scheme)}22` }]}>
-                <Ionicons name={p.status === "delivered" ? "checkmark-done" : "cube-outline"}
-                  size={20} color={statusColor(p.status, scheme)} />
-              </View>
+              {p.productImageUrl ? (
+                <Image source={{ uri: p.productImageUrl }} style={s.thumb}
+                  resizeMode="cover" />
+              ) : (
+                <View style={[s.iconBox, { backgroundColor: `${statusColor(p.status, scheme)}22` }]}>
+                  <Ionicons name={p.status === "delivered" ? "checkmark-done" : "cube-outline"}
+                    size={20} color={statusColor(p.status, scheme)} />
+                </View>
+              )}
               <View style={{ flex: 1 }}>
-                <Text style={s.item} numberOfLines={1}>{p.item}</Text>
+                <Text style={s.item} numberOfLines={2}>{p.item}</Text>
+                {!!orderSummary(p) && (
+                  <Text style={s.order} numberOfLines={1}>{orderSummary(p)}</Text>
+                )}
                 <Text style={s.meta}>{p.courier} · {p.trackingId}</Text>
                 {!!routeSummary(p) && (
                   <Text style={s.route}><Ionicons name="location-outline" size={12} color={colors.accentIcon} /> {routeSummary(p)}</Text>
@@ -151,7 +159,10 @@ function makeStyles(c: ThemeColors) { return StyleSheet.create({
     borderRadius: 20, padding: 16, gap: 14 },
   cardPressed: { backgroundColor: c.pressedCard, transform: [{ scale: 0.99 }] },
   cardTop: { flexDirection: "row", alignItems: "center", gap: 12 },
-  iconBox: { width: 44, height: 44, borderRadius: 14, alignItems: "center", justifyContent: "center" },
+  iconBox: { width: 52, height: 52, borderRadius: 14, alignItems: "center", justifyContent: "center" },
+  thumb: { width: 52, height: 52, borderRadius: 14, backgroundColor: c.statBg,
+    borderWidth: 1, borderColor: c.border },
+  order: { color: c.accentIcon, marginTop: 3, fontSize: 13, fontWeight: "700" },
   item: { color: c.text, fontSize: 16, fontWeight: "700" },
   meta: { color: c.textMuted, marginTop: 3, fontSize: 13 },
   route: { color: c.textSecondary, marginTop: 4, fontSize: 13, fontWeight: "600" },

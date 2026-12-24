@@ -110,7 +110,11 @@ export interface GmailParcel {
   tracking_id: string; courier: string; item: string | null;
   status: Status; source: string;
   origin_city: string | null; destination_city: string | null;
-  current_city: string | null; email_subject: string | null;
+  current_city: string | null;
+  store: string | null; order_id: string | null; seller: string | null;
+  quantity: number | null; amount: string | null; cod_amount: string | null;
+  expected_delivery: string | null; email_subject: string | null;
+  email_date: string | null; product_image_url: string | null;
 }
 export type GmailOutcome<T> =
   | { ok: true; data: T }

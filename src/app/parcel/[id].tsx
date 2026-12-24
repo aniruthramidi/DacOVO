@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Animated, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { applyShip24, blockTrackingIds, etaFor, loadParcels, Parcel, routeSummary, saveParcels,
@@ -50,8 +50,18 @@ export default function Detail() {
   const km = origin && dest ? distanceKm(origin, dest) : null;
   return (
     <ScrollView style={s.wrap} contentContainerStyle={{ paddingBottom: 48 }}>
-      <Text style={s.item}>{p.item}</Text>
-      <Text style={s.sub}>{p.courier} · {p.trackingId}</Text>
+      <View style={s.headerRow}>
+        {!!p.productImageUrl && (
+          <Image source={{ uri: p.productImageUrl }} style={s.headerThumb}
+            resizeMode="cover" />
+        )}
+        <View style={{ flex: 1 }}>
+          <Text style={s.item}>{p.item}</Text>
+          <Text style={s.sub}>{p.courier} · {p.trackingId}</Text>
+          {!!p.store && <Text style={s.storeLine}>{p.store}
+            {p.orderId ? ` · Order #${p.orderId}` : ""}</Text>}
+        </View>
+      </View>
       <View style={s.statusRow}>
         <Text style={[s.status, { color: statusColor(p.status, scheme) }]}>{STATUS_LABEL[p.status]}</Text>
         <Text style={s.eta}><Ionicons name="time-outline" size={14} color={colors.textMuted} /> ETA {etaFor(p)}</Text>
@@ -76,6 +86,8 @@ export default function Detail() {
           </View>
         </View>
       )}
+
+      <OrderDetails parcel={p} styles={s} colors={colors} />
 
       <Pressable style={({ pressed }) => [s.refresh, pressed && { opacity: 0.7 }]}
         onPress={refresh} disabled={refreshing}>
@@ -116,8 +128,67 @@ export default function Detail() {
     </ScrollView>
   );
 }
+function OrderDetails({ parcel: p, styles: s, colors }: {
+  parcel: Parcel; styles: ReturnType<typeof makeStyles>; colors: ThemeColors;
+}) {
+  const emailWhen = p.emailDate
+    ? new Date(p.emailDate).toLocaleString("en-IN",
+        { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })
+    : undefined;
+  const rows: [string, string | undefined][] = [
+    ["Item", p.item],
+    ["Store", p.store],
+    ["Order ID", p.orderId],
+    ["Seller", p.seller],
+    ["Quantity", p.quantity ? String(p.quantity) : undefined],
+    ["Order amount", p.amount],
+    ["Cash on delivery", p.codAmount ? `${p.codAmount} to pay at delivery` : undefined],
+    ["Expected delivery", p.expectedDelivery],
+    ["Courier", p.courier],
+    ["Tracking ID", p.trackingId],
+    ["From email", p.emailSubject],
+    ["Email received", emailWhen && !emailWhen.includes("Invalid") ? emailWhen : p.emailDate],
+  ];
+  const shown = rows.filter(([, value]) => !!value);
+  if (shown.length <= 3 && !p.productImageUrl) return null;
+  return (
+    <>
+      <Text style={s.section}>Order details</Text>
+      <View style={s.card}>
+        {!!p.productImageUrl && (
+          <Image source={{ uri: p.productImageUrl }} style={s.orderImage}
+            resizeMode="contain" />
+        )}
+        {shown.map(([label, value], i) => (
+          <View key={label} style={[s.detailRow,
+            i < shown.length - 1 && s.detailRowBorder]}>
+            <Text style={s.detailLabel}>{label}</Text>
+            <Text style={s.detailValue}>{value}</Text>
+          </View>
+        ))}
+        <Text style={[s.sub, { marginTop: 12 }]}>
+          <Ionicons name="mail-outline" size={13} color={colors.textMuted} />
+          {" "}{p.source === "email"
+            ? "Recognised from your shipping email."
+            : "Added manually."}
+        </Text>
+      </View>
+    </>
+  );
+}
+
 function makeStyles(c: ThemeColors) { return StyleSheet.create({
   wrap: { flex: 1, backgroundColor: c.bg, padding: 20 }, item: { color: c.text, fontSize: 26, fontWeight: "800" },
+  headerRow: { flexDirection: "row", gap: 14, alignItems: "center" },
+  headerThumb: { width: 72, height: 72, borderRadius: 18, backgroundColor: c.statBg,
+    borderWidth: 1, borderColor: c.border },
+  storeLine: { color: c.accentIcon, fontWeight: "700", marginTop: 4 },
+  orderImage: { width: "100%", height: 180, borderRadius: 14, marginBottom: 8,
+    backgroundColor: c.statBg },
+  detailRow: { flexDirection: "row", gap: 16, paddingVertical: 10 },
+  detailRowBorder: { borderBottomWidth: 1, borderBottomColor: c.border },
+  detailLabel: { color: c.textMuted, fontWeight: "600", width: 128 },
+  detailValue: { color: c.text, fontWeight: "700", flex: 1 },
   sub: { color: c.textMuted, marginTop: 4 },
   statusRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 16 },
   status: { fontWeight: "800", fontSize: 17 }, eta: { color: c.textMuted, fontWeight: "600" },

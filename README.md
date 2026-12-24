@@ -17,10 +17,22 @@ The app starts empty — no sample parcels. (Any demo parcels saved by an
 older build are removed automatically on load; your own parcels are kept.)
 Add a parcel manually, tap it for the timeline, filter by status.
 
+## Order details (recognise what is arriving)
+
+Gmail sync + the email parser extract, where the email mentions them:
+product/item name, store/marketplace, order ID, seller, quantity,
+order amount, COD amount to pay, expected delivery date, email
+subject/date, and a product image (safe `https://` images from the
+email HTML only; logos/tracking pixels ignored). Home cards lead with
+the product name + image and a store · order # · arriving line; parcel
+detail has an **Order details** section with every field. Duplicate
+emails for one parcel merge (newest status wins, older order
+confirmation fills gaps), and re-syncing updates existing parcels
+instead of duplicating them. Manual Add has the same fields optional.
+
 ## Map + cities
 
-- Home shows a map preview of your most urgent parcel; parcel detail shows
-  the full route map with tappable markers (origin → current → destination),
+- Map lives only on the parcel tracking (detail) page: full route map with tappable markers (origin → current → destination),
   dashed route line, distance and ETA estimate.
 - 40 major Indian cities built in with coordinates (`src/lib/cities.ts`),
   searchable in the Add screen (origin / destination / current city).

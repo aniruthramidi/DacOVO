@@ -14,7 +14,7 @@ Native apps don't share the browser cookie jar, so the app also keeps the
 session id and sends it as the X-Trackly-Session header; either works.
 Tokens never leave the backend.
 """
-import base64, html, json, os, re, secrets, threading, time
+import base64, datetime, email.utils, html, json, os, re, secrets, threading, time
 import urllib.error, urllib.parse, urllib.request
 from .parser import parse_email
 
@@ -342,12 +342,32 @@ def _strip_html(text: str) -> str:
     return re.sub(r"\s+", " ", html.unescape(text)).strip()
 
 
-def message_text(message: dict) -> tuple:
-    """(subject, sender, body_text) from a Gmail API full message."""
+def _email_date(message: dict, headers: dict) -> Optional[str]:
+    """ISO date from internalDate (preferred) or the Date header."""
+    internal = message.get("internalDate")
+    try:
+        if internal:
+            return datetime.datetime.fromtimestamp(
+                int(internal) / 1000, datetime.timezone.utc).isoformat()
+    except (TypeError, ValueError, OSError):
+        pass
+    raw = headers.get("date", "")
+    if raw:
+        try:
+            parsed = email.utils.parsedate_to_datetime(raw)
+            if parsed:
+                return parsed.isoformat()
+        except (TypeError, ValueError):
+            return raw
+    return None
+
+
+def message_parts(message: dict) -> dict:
+    """Subject/sender/body/HTML/date from a Gmail API full message."""
     payload = message.get("payload") or {}
     headers = {h.get("name", "").lower(): h.get("value", "")
                for h in payload.get("headers", [])}
-    plain, rich = [], []
+    plain, rich_html = [], []
 
     def walk(part: dict) -> None:
         mime = part.get("mimeType", "")
@@ -355,16 +375,35 @@ def message_text(message: dict) -> tuple:
         if body and mime == "text/plain":
             plain.append(_decode_body(body))
         elif body and mime == "text/html":
-            rich.append(_strip_html(_decode_body(body)))
+            rich_html.append(_decode_body(body))
         for child in part.get("parts") or []:
             walk(child)
 
     walk(payload)
-    body = "\n".join(plain).strip() or "\n".join(rich).strip()
+    html_body = "\n".join(rich_html)
+    # Prefer plain text; HTML stripped to text is the fallback. Keep the
+    # raw HTML too so the parser can find a product image.
+    body = "\n".join(plain).strip() or _strip_html(html_body)
     snippet = message.get("snippet") or ""
     if snippet and snippet not in body:
         body = f"{snippet}\n{body}".strip()
-    return headers.get("subject", ""), headers.get("from", ""), body
+    return {"subject": headers.get("subject", ""),
+            "sender": headers.get("from", ""), "body": body,
+            "html": html_body, "date": _email_date(message, headers)}
+
+
+def message_text(message: dict) -> tuple:
+    """(subject, sender, body_text) — back-compat wrapper."""
+    parts = message_parts(message)
+    return parts["subject"], parts["sender"], parts["body"]
+
+
+# Fields merged across duplicate emails for one parcel: the newest email
+# wins, older emails (often the order confirmation) fill the gaps.
+_MERGE_FIELDS = ("item", "store", "order_id", "seller", "quantity",
+                 "amount", "cod_amount", "expected_delivery",
+                 "product_image_url", "origin_city", "destination_city",
+                 "current_city", "email_subject", "email_date")
 
 
 def sync(sid: Optional[str]) -> dict:
@@ -378,7 +417,7 @@ def sync(sid: Optional[str]) -> dict:
     listing = gmail_get(access, "/messages", {
         "q": SEARCH_QUERY, "maxResults": MAX_MESSAGES})
     refs = listing.get("messages") or []
-    parcels, seen = [], set()
+    parcels, by_key = [], {}
     for ref in refs:
         mid = ref.get("id")
         if not mid:
@@ -390,25 +429,44 @@ def sync(sid: Optional[str]) -> dict:
             if e.status == 401:
                 raise
             continue
-        subject, sender, body = message_text(message)
-        parsed = parse_email(subject, body, sender)
+        parts = message_parts(message)
+        parsed = parse_email(parts["subject"], parts["body"],
+                             parts["sender"], html_body=parts["html"],
+                             email_date=parts["date"])
         if not parsed:
             continue
         key = parsed["tracking_id"].upper()
-        if key in seen:  # newest email for a parcel wins (list is newest-first)
+        if key in by_key:
+            # Duplicate email for a known parcel (list is newest-first):
+            # keep newest status/courier, fill missing order details from
+            # this older email instead of dropping them.
+            existing = by_key[key]
+            for field in _MERGE_FIELDS:
+                if not existing.get(field) and parsed.get(field):
+                    existing[field] = parsed[field]
             continue
-        seen.add(key)
-        parcels.append({
+        parcel = {
             "tracking_id": parsed["tracking_id"],
             "courier": parsed["courier"],
             "item": parsed["item"],
             "status": parsed["status"],
             "source": "email",
+            "store": parsed.get("store"),
+            "order_id": parsed.get("order_id"),
+            "seller": parsed.get("seller"),
+            "quantity": parsed.get("quantity"),
+            "amount": parsed.get("amount"),
+            "cod_amount": parsed.get("cod_amount"),
+            "expected_delivery": parsed.get("expected_delivery"),
+            "product_image_url": parsed.get("product_image_url"),
             "origin_city": parsed.get("origin_city"),
             "destination_city": parsed.get("destination_city"),
             "current_city": parsed.get("current_city"),
-            "email_subject": subject or None,
-        })
+            "email_subject": parsed.get("email_subject"),
+            "email_date": parsed.get("email_date"),
+        }
+        by_key[key] = parcel
+        parcels.append(parcel)
     return {"ok": True, "email": session.get("email"),
             "scanned": len(refs), "count": len(parcels),
             "parcels": parcels}

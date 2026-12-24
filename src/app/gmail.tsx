@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, AppState, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { gmailLogout, gmailStart, gmailStatus, gmailSync, GmailStatus } from "@/lib/backend";
-import { etaFor, loadBlockedTrackingIds, loadParcels, makeTimeline,
-  normalizeTrackingId, Parcel, saveParcels } from "@/lib/parcels";
+import { loadBlockedTrackingIds, loadParcels, mergeGmailParcel,
+  normalizeTrackingId, parcelFromGmail, saveParcels } from "@/lib/parcels";
 import { ThemeColors, useTheme } from "@/lib/theme";
 
 export default function Gmail() {
@@ -45,41 +45,38 @@ export default function Gmail() {
     if (!r.ok) { setBusy(null); setMsg(r.message); refresh(); return; }
     const existing = await loadParcels();
     const blocked = await loadBlockedTrackingIds();
-    const known = new Set(existing.map((p) => normalizeTrackingId(p.trackingId)));
-    const fresh: Parcel[] = [];
-    let skippedBlocked = 0;
+    const byKey = new Map(existing.map((p) =>
+      [normalizeTrackingId(p.trackingId), p]));
+    let added = 0, updated = 0, skippedBlocked = 0;
     for (const g of r.data.parcels) {
       const key = normalizeTrackingId(g.tracking_id);
       // Removed/cleared parcels must never be re-imported from email.
       if (blocked.has(key)) { skippedBlocked += 1; continue; }
-      if (known.has(key)) continue;
-      known.add(key);
-      const route = {
-        originCity: g.origin_city ?? undefined,
-        destinationCity: g.destination_city ?? undefined,
-        currentCity: g.current_city ?? undefined,
-      };
-      const parcel: Parcel = {
-        id: `email-${key}`,
-        trackingId: g.tracking_id,
-        courier: g.courier || "Other",
-        item: g.item || g.email_subject || "Parcel from email",
-        status: g.status,
-        source: "email",
-        eta: "",
-        ...route,
-        timeline: makeTimeline(g.status, route),
-      };
-      parcel.eta = etaFor(parcel);
-      fresh.push(parcel);
+      const known = byKey.get(key);
+      if (known) {
+        // Same parcel: update order details/status, never duplicate.
+        byKey.set(key, mergeGmailParcel(known, g));
+        updated += 1;
+      } else {
+        byKey.set(key, parcelFromGmail(g));
+        added += 1;
+      }
     }
-    if (fresh.length) await saveParcels([...fresh, ...existing]);
+    if (added || updated) {
+      const existingIds = new Set(existing.map((p) => p.id));
+      const all = [...byKey.values()];
+      // New additions first, existing order otherwise preserved.
+      await saveParcels([...all.filter((p) => !existingIds.has(p.id)),
+        ...all.filter((p) => existingIds.has(p.id))]);
+    }
     setBusy(null);
     const blockedNote = skippedBlocked
       ? ` ${skippedBlocked} removed parcel${skippedBlocked === 1 ? " was" : "s were"} not re-added.`
       : "";
-    setMsg((fresh.length
-      ? `Added ${fresh.length} parcel${fresh.length === 1 ? "" : "s"} from Gmail ` +
+    setMsg((added || updated
+      ? `${added ? `Added ${added} parcel${added === 1 ? "" : "s"}` : ""}` +
+        `${added && updated ? ", " : ""}` +
+        `${updated ? `updated order details on ${updated}` : ""} from Gmail ` +
         `(scanned ${r.data.scanned} shipping emails). Check Home.`
       : r.data.count
         ? "Already up to date - every parcel in your Gmail is already tracked."

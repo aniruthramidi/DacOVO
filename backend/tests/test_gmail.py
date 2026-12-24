@@ -16,13 +16,18 @@ def b64(text):
     return base64.urlsafe_b64encode(text.encode()).decode()
 
 
-def fake_message(subject, sender, body, snippet=""):
-    return {"snippet": snippet, "payload": {
+def fake_message(subject, sender, body, snippet="", html_body="",
+                 internal_date="1766557800000"):
+    parts = [{"mimeType": "text/plain", "body": {"data": b64(body)}}]
+    if html_body:
+        parts.append({"mimeType": "text/html",
+                      "body": {"data": b64(html_body)}})
+    return {"snippet": snippet, "internalDate": internal_date, "payload": {
         "mimeType": "multipart/alternative",
         "headers": [{"name": "Subject", "value": subject},
-                    {"name": "From", "value": sender}],
-        "parts": [{"mimeType": "text/plain",
-                   "body": {"data": b64(body)}}]}}
+                    {"name": "From", "value": sender},
+                    {"name": "Date", "value": "Thu, 24 Dec 2026 10:00:00 +0530"}],
+        "parts": parts}}
 
 
 MESSAGES = {
@@ -30,9 +35,12 @@ MESSAGES = {
         "Your Amazon order has shipped", "shipment-tracking@amazon.in",
         "Tracking ID: TBA123456789012 dispatched from Bengaluru to Chennai",
         snippet="Arriving tomorrow"),
-    "m2": fake_message(  # duplicate tracking id, older email
+    "m2": fake_message(  # duplicate tracking id, older order confirmation
         "Amazon: order placed", "auto-confirm@amazon.in",
-        "Tracking ID: TBA123456789012"),
+        "Your order of boAt Airdopes 141 has been placed. "
+        "Order # 403-1234567-1234567. Sold by: RetailNet. Quantity: 1. "
+        "Order total: \u20b91,299. Tracking ID: TBA123456789012",
+        html_body='<img src="https://m.media-amazon.example/images/I/airdopes.jpg" alt="boAt Airdopes 141" width="120">'),
     "m3": fake_message(
         "Delhivery: out for delivery", "noreply@delhivery.com",
         "AWB: 1234567890123 out for delivery in Chennai"),
@@ -117,6 +125,15 @@ def test_full_flow_status_sync_logout(monkeypatch):
     assert ids == ["TBA123456789012", "1234567890123"]
     amazon = data["parcels"][0]
     assert amazon["courier"] == "Amazon" and amazon["source"] == "email"
+    # Order details merged from the older confirmation email.
+    assert amazon["store"] == "Amazon"
+    assert amazon["item"] == "boAt Airdopes 141"
+    assert amazon["order_id"] == "403-1234567-1234567"
+    assert amazon["seller"] == "RetailNet" and amazon["quantity"] == 1
+    assert amazon["amount"] == "\u20b91,299"
+    assert amazon["product_image_url"].endswith("airdopes.jpg")
+    assert amazon["email_subject"] == "Your Amazon order has shipped"
+    assert amazon["email_date"]
     assert amazon["origin_city"] == "Bengaluru"
     assert amazon["destination_city"] == "Chennai"
     assert data["parcels"][1]["status"] == "out_for_delivery"

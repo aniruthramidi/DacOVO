@@ -36,8 +36,9 @@ Add a parcel manually, tap it for the timeline, filter by status.
 - Tap the ☰ hamburger (top-left on Home) for the slide-in menu: Home,
   Add parcel, **Connect Gmail** (account linking lives here now, not on
   Home), Settings, and About/version.
-- **Settings → Appearance:** Light / Dark / System. Default is Dark
-  (Trackly's original look); the choice is saved on-device
+- **Settings → Appearance:** Light / Dark / AMOLED Black (pure `#000`
+  background, cyan accents) / System. Strict cyan + black theme;
+  status colors are cyan/white/grey/black only. Default is Dark; the choice is saved on-device
   (AsyncStorage) and applies to every screen, including the drawer
   and map fallback card. System follows the phone's appearance.
 

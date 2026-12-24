@@ -2,7 +2,7 @@ import { useMemo, useRef } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { City, distanceKm, findCity } from "@/lib/cities";
-import { Parcel, STATUS_COLOR, STATUS_LABEL } from "@/lib/parcels";
+import { Parcel, statusColor, STATUS_LABEL } from "@/lib/parcels";
 import { ThemeColors, useTheme } from "@/lib/theme";
 
 // react-native-maps ships with Expo Go on iOS/Android; guard for web/unsupported.
@@ -18,22 +18,22 @@ try {
 
 interface Stop { city: City; role: string; color: string }
 
-export function parcelStops(p: Parcel): Stop[] {
+export function parcelStops(p: Parcel, scheme: "light" | "dark" = "dark"): Stop[] {
   const stops: Stop[] = [];
   const add = (name: string | undefined, role: string, color: string) => {
     const city = findCity(name);
     if (city && !stops.some((s) => s.city.name === city.name)) stops.push({ city, role, color });
   };
-  add(p.originCity, "Shipped from", "#4DA3FF");
-  add(p.currentCity, p.status === "delivered" ? "Delivered in" : "Currently in", STATUS_COLOR[p.status]);
-  add(p.destinationCity, "Delivering to", "#2ECC71");
+  add(p.originCity, "Shipped from", "#9E9E9E");
+  add(p.currentCity, p.status === "delivered" ? "Delivered in" : "Currently in", statusColor(p.status, scheme));
+  add(p.destinationCity, "Delivering to", "#00E5FF");
   return stops;
 }
 
 export default function ParcelMap({ parcel, height = 260, interactive = true }:
   { parcel: Parcel; height?: number; interactive?: boolean }) {
-  const stops = useMemo(() => parcelStops(parcel), [parcel]);
   const { colors, scheme } = useTheme();
+  const stops = useMemo(() => parcelStops(parcel, scheme), [parcel, scheme]);
   const s = useMemo(() => makeStyles(colors), [colors]);
   const mapRef = useRef<any>(null);
 
@@ -128,8 +128,8 @@ function makeStyles(c: ThemeColors) { return StyleSheet.create({
     gap: 6, backgroundColor: c.accent, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
   badgeT: { color: c.onAccent, fontWeight: "800", fontSize: 12 },
   recenter: { position: "absolute", right: 12, top: 12, width: 38, height: 38, borderRadius: 19,
-    backgroundColor: "rgba(11,15,20,0.85)", alignItems: "center", justifyContent: "center" },
+    backgroundColor: "rgba(0,0,0,0.85)", alignItems: "center", justifyContent: "center" },
   callout: { padding: 4, minWidth: 140 },
-  calloutTitle: { fontWeight: "800", color: "#111" },
-  calloutSub: { color: "#555", marginTop: 2, fontSize: 12 },
+  calloutTitle: { fontWeight: "800", color: "#000000" },
+  calloutSub: { color: "#616161", marginTop: 2, fontSize: 12 },
 }); }

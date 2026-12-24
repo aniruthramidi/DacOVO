@@ -2,7 +2,7 @@ import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, 
 import { useColorScheme, View } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-export type ThemePreference = "light" | "dark" | "system";
+export type ThemePreference = "light" | "dark" | "amoled" | "system";
 export type ColorScheme = "light" | "dark";
 
 export interface ThemeColors {
@@ -27,48 +27,36 @@ export interface ThemeColors {
   heroGradient: [string, string, string];
 }
 
+// Strict 2-color theme: cyan accents on black/white/grey only.
+const CYAN = "#00E5FF";
 const DARK: ThemeColors = {
-  bg: "#0B0F14",
-  surface: "#141B24",
-  surfaceAlt: "#10161F",
-  border: "#223041",
-  borderStrong: "#33465C",
-  text: "#FFFFFF",
-  textSecondary: "#C7D2E0",
-  textMuted: "#8B9BB4",
-  placeholder: "#5C6B7E",
-  accent: "#FFB020",
-  accentIcon: "#FFB020",
-  onAccent: "#111111",
-  danger: "#FF6B6B",
-  dangerBorder: "#5C2B2B",
-  track: "#223041",
-  statBg: "rgba(255,255,255,0.05)",
-  pressedCard: "#18222E",
-  overlay: "rgba(0,0,0,0.55)",
-  heroGradient: ["#2A1E08", "#141B24", "#0B0F14"],
+  bg: "#050505", surface: "#0D0D0D", surfaceAlt: "#111111",
+  border: "#262626", borderStrong: "#404040",
+  text: "#FFFFFF", textSecondary: "#E0E0E0", textMuted: "#9E9E9E", placeholder: "#616161",
+  accent: CYAN, accentIcon: CYAN, onAccent: "#000000",
+  danger: "#FFFFFF", dangerBorder: "#616161", track: "#262626",
+  statBg: "rgba(255,255,255,0.06)", pressedCard: "#161616",
+  overlay: "rgba(0,0,0,0.6)", heroGradient: ["#00363D", "#0D0D0D", "#050505"],
+};
+
+const AMOLED: ThemeColors = {
+  bg: "#000000", surface: "#000000", surfaceAlt: "#0A0A0A",
+  border: "#1F1F1F", borderStrong: "#00E5FF",
+  text: "#FFFFFF", textSecondary: "#E0E0E0", textMuted: "#9E9E9E", placeholder: "#616161",
+  accent: CYAN, accentIcon: CYAN, onAccent: "#000000",
+  danger: "#FFFFFF", dangerBorder: "#616161", track: "#1F1F1F",
+  statBg: "rgba(0,229,255,0.08)", pressedCard: "#0A0A0A",
+  overlay: "rgba(0,0,0,0.7)", heroGradient: ["#00262B", "#000000", "#000000"],
 };
 
 const LIGHT: ThemeColors = {
-  bg: "#F4F6F9",
-  surface: "#FFFFFF",
-  surfaceAlt: "#EEF2F7",
-  border: "#DCE3EC",
-  borderStrong: "#B9C6D6",
-  text: "#10161F",
-  textSecondary: "#33465C",
-  textMuted: "#5C6B7E",
-  placeholder: "#8B9BB4",
-  accent: "#FFB020",
-  accentIcon: "#C47A00",
-  onAccent: "#111111",
-  danger: "#D64545",
-  dangerBorder: "#E5B4B4",
-  track: "#DCE3EC",
-  statBg: "rgba(16,22,31,0.05)",
-  pressedCard: "#EEF2F7",
-  overlay: "rgba(16,22,31,0.45)",
-  heroGradient: ["#FFE3A3", "#FFF4D6", "#FFFFFF"],
+  bg: "#FFFFFF", surface: "#FFFFFF", surfaceAlt: "#F5F5F5",
+  border: "#E0E0E0", borderStrong: "#BDBDBD",
+  text: "#000000", textSecondary: "#212121", textMuted: "#616161", placeholder: "#9E9E9E",
+  accent: CYAN, accentIcon: "#00838F", onAccent: "#000000",
+  danger: "#000000", dangerBorder: "#9E9E9E", track: "#E0E0E0",
+  statBg: "rgba(0,0,0,0.05)", pressedCard: "#F5F5F5",
+  overlay: "rgba(0,0,0,0.45)", heroGradient: ["#B2EBF2", "#E0F7FA", "#FFFFFF"],
 };
 
 const KEY = "trackly.theme.v1";
@@ -96,7 +84,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     AsyncStorage.getItem(KEY).then((raw) => {
-      if (raw === "light" || raw === "dark" || raw === "system") setPreferenceState(raw);
+      if (raw === "light" || raw === "dark" || raw === "amoled" || raw === "system") setPreferenceState(raw);
     }).catch(() => {}).finally(() => setReady(true));
   }, []);
 
@@ -106,12 +94,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const scheme: ColorScheme =
-    preference === "system" ? (systemScheme === "light" ? "light" : "dark") : preference;
+    preference === "system" ? (systemScheme === "light" ? "light" : "dark")
+    : preference === "light" ? "light" : "dark";
 
   const value = useMemo<ThemeContextValue>(() => ({
     preference,
     scheme,
-    colors: scheme === "dark" ? DARK : LIGHT,
+    colors: preference === "amoled" ? AMOLED : scheme === "dark" ? DARK : LIGHT,
     setPreference,
   }), [preference, scheme, setPreference]);
 

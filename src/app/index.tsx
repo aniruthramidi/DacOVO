@@ -3,7 +3,7 @@ import { Animated, FlatList, Pressable, RefreshControl, StyleSheet, Text, View }
 import { Link, useFocusEffect, useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
-import { etaFor, loadParcels, Parcel, routeSummary, STATUS_COLOR, STATUS_LABEL, STATUS_PROGRESS } from "@/lib/parcels";
+import { etaFor, loadParcels, Parcel, routeSummary, statusColor, STATUS_LABEL, STATUS_PROGRESS } from "@/lib/parcels";
 import ParcelMap from "@/components/ParcelMap";
 import { ThemeColors, useTheme } from "@/lib/theme";
 
@@ -29,7 +29,7 @@ export default function Home() {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("All");
   const [refreshing, setRefreshing] = useState(false);
   const router = useRouter();
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const s = useMemo(() => makeStyles(colors), [colors]);
 
   const load = useCallback(async () => { setParcels(await loadParcels()); }, []);
@@ -110,9 +110,9 @@ export default function Home() {
           <Pressable onPress={() => router.push(`/parcel/${p.id}`)}
             style={({ pressed }) => [s.card, pressed && s.cardPressed]}>
             <View style={s.cardTop}>
-              <View style={[s.iconBox, { backgroundColor: `${STATUS_COLOR[p.status]}22` }]}>
+              <View style={[s.iconBox, { backgroundColor: `${statusColor(p.status, scheme)}22` }]}>
                 <Ionicons name={p.status === "delivered" ? "checkmark-done" : "cube-outline"}
-                  size={20} color={STATUS_COLOR[p.status]} />
+                  size={20} color={statusColor(p.status, scheme)} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={s.item} numberOfLines={1}>{p.item}</Text>
@@ -122,11 +122,11 @@ export default function Home() {
                 )}
               </View>
               <View>
-                <Text style={[s.status, { color: STATUS_COLOR[p.status] }]}>{STATUS_LABEL[p.status]}</Text>
+                <Text style={[s.status, { color: statusColor(p.status, scheme) }]}>{STATUS_LABEL[p.status]}</Text>
                 <Text style={s.eta}>{etaFor(p)}</Text>
               </View>
             </View>
-            <ProgressBar value={STATUS_PROGRESS[p.status]} color={STATUS_COLOR[p.status]} />
+            <ProgressBar value={STATUS_PROGRESS[p.status]} color={statusColor(p.status, scheme)} />
           </Pressable>
         )}
       />

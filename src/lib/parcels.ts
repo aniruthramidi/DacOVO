@@ -16,8 +16,20 @@ export const COURIERS = ["Delhivery", "Blue Dart", "DTDC", "Ekart", "India Post"
   "Other"];
 export const STATUS_LABEL: Record<Status, string> = {
   ordered: "Ordered", shipped: "Shipped", out_for_delivery: "Out for delivery", delivered: "Delivered", exception: "Needs attention" };
+// Cyan / white / grey / black only — no rainbow status colors.
 export const STATUS_COLOR: Record<Status, string> = {
-  ordered: "#8B9BB4", shipped: "#4DA3FF", out_for_delivery: "#FFB020", delivered: "#2ECC71", exception: "#FF5A5A" };
+  ordered: "#9E9E9E", shipped: "#00B8D4", out_for_delivery: "#00E5FF",
+  delivered: "#FFFFFF", exception: "#E0E0E0" };
+export function statusColor(status: Status, scheme: "light" | "dark"): string {
+  if (scheme === "light") {
+    if (status === "delivered") return "#000000";
+    if (status === "exception") return "#424242";
+    if (status === "ordered") return "#757575";
+    if (status === "shipped") return "#0097A7";
+    return "#00838F";
+  }
+  return STATUS_COLOR[status];
+}
 export const STATUS_PROGRESS: Record<Status, number> = {
   ordered: 0.15, shipped: 0.5, out_for_delivery: 0.85, delivered: 1, exception: 0.6 };
 // Backend URL is editable in Settings (src/lib/backend.ts); this is the default.

@@ -8,8 +8,9 @@ import { DEFAULT_BACKEND_URL, getBackendUrl, NOT_CONFIGURED_MSG, ProviderStatus,
 
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
 const OPTIONS: { value: ThemePreference; label: string; sub: string; icon: IconName }[] = [
-  { value: "light", label: "Light", sub: "Bright background, dark text", icon: "sunny-outline" },
-  { value: "dark", label: "Dark", sub: "Trackly's original look", icon: "moon-outline" },
+  { value: "light", label: "Light", sub: "White + cyan", icon: "sunny-outline" },
+  { value: "dark", label: "Dark", sub: "Black + cyan", icon: "moon-outline" },
+  { value: "amoled", label: "AMOLED Black", sub: "Pure black + cyan, saves battery", icon: "contrast-outline" },
   { value: "system", label: "System", sub: "Match your phone's appearance", icon: "phone-portrait-outline" },
 ];
 

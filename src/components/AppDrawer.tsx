@@ -66,7 +66,7 @@ export function DrawerProvider({ children }: { children: ReactNode }) {
   };
 
   const version = Constants.expoConfig?.version ?? "1.0.0";
-  const themeLabel = preference === "system" ? "System" : preference === "dark" ? "Dark" : "Light";
+  const themeLabel = preference === "system" ? "System" : preference === "amoled" ? "AMOLED Black" : preference === "dark" ? "Dark" : "Light";
 
   return (
     <DrawerContext.Provider value={{ openDrawer, closeDrawer }}>

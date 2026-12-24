@@ -3,7 +3,7 @@ import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from "react-n
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { applyShip24, etaFor, loadParcels, Parcel, routeSummary, saveParcels,
-  STATUS_COLOR, STATUS_LABEL, STATUS_PROGRESS } from "@/lib/parcels";
+  statusColor, STATUS_LABEL, STATUS_PROGRESS } from "@/lib/parcels";
 import { NOT_CONFIGURED_MSG, trackingRefresh } from "@/lib/backend";
 import { distanceKm, findCity } from "@/lib/cities";
 import ParcelMap from "@/components/ParcelMap";
@@ -15,7 +15,7 @@ export default function Detail() {
   const [refreshing, setRefreshing] = useState(false);
   const [liveMsg, setLiveMsg] = useState("");
   const router = useRouter();
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const s = useMemo(() => makeStyles(colors), [colors]);
   const [anim] = useState(() => new Animated.Value(0));
   useEffect(() => { loadParcels().then((all) => setP(all.find((x) => x.id === id) ?? null)); }, [id]);
@@ -50,11 +50,11 @@ export default function Detail() {
       <Text style={s.item}>{p.item}</Text>
       <Text style={s.sub}>{p.courier} · {p.trackingId}</Text>
       <View style={s.statusRow}>
-        <Text style={[s.status, { color: STATUS_COLOR[p.status] }]}>{STATUS_LABEL[p.status]}</Text>
+        <Text style={[s.status, { color: statusColor(p.status, scheme) }]}>{STATUS_LABEL[p.status]}</Text>
         <Text style={s.eta}><Ionicons name="time-outline" size={14} color={colors.textMuted} /> ETA {etaFor(p)}</Text>
       </View>
       <View style={s.track}>
-        <Animated.View style={[s.fill, { backgroundColor: STATUS_COLOR[p.status],
+        <Animated.View style={[s.fill, { backgroundColor: statusColor(p.status, scheme),
           width: anim.interpolate({ inputRange: [0, 1], outputRange: ["0%", "100%"] }) }]} />
       </View>
 

@@ -1,15 +1,60 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, AppState, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { gmailLogout, gmailStart, gmailStatus, gmailSync, GmailStatus,
-  trackingRefresh } from "@/lib/backend";
-import { applyTracking, loadBlockedTrackingIds, loadParcels, mergeGmailParcel,
-  normalizeTrackingId, parcelFromGmail, saveParcels, sortParcels } from "@/lib/parcels";
+import { ActivityIndicator, AppState, Image, Linking, Pressable, ScrollView,
+  StyleSheet, Text, View } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { Ionicons } from "@expo/vector-icons";
+import { gmailLogout, gmailStart, gmailStatus, gmailSync, GmailParcel,
+  GmailStatus, trackingRefresh } from "@/lib/backend";
+import { applyTracking, blockTrackingIds, displayItem, etaFor,
+  isBadProductImage, loadBlockedTrackingIds, loadParcels, mergeGmailParcel,
+  normalizeTrackingId, Parcel, parcelFromGmail, saveParcels, sortParcels,
+  STATUS_LABEL } from "@/lib/parcels";
 import { ThemeColors, useTheme } from "@/lib/theme";
+
+type Kind = "new" | "update" | "already";
+interface Candidate { g: GmailParcel; kind: Kind; key: string }
+const PENDING_KEY = "trackly.gmailPending.v1";
+const HIGH_CONFIDENCE = 80;
+
+function isUpdate(existing: Parcel, g: GmailParcel): boolean {
+  const m = mergeGmailParcel(existing, g);
+  const fields: (keyof Parcel)[] = ["status", "item", "courier", "store",
+    "orderId", "seller", "quantity", "amount", "codAmount",
+    "expectedDelivery", "productImageUrl", "originCity",
+    "destinationCity", "currentCity"];
+  return fields.some((f) => m[f] !== existing[f]);
+}
+
+async function classify(parcels: GmailParcel[]): Promise<Candidate[]> {
+  const existing = await loadParcels();
+  const blocked = await loadBlockedTrackingIds();
+  const byKey = new Map(existing.map((p) => [normalizeTrackingId(p.trackingId), p]));
+  const out: Candidate[] = [];
+  for (const g of parcels) {
+    const key = normalizeTrackingId(g.tracking_id);
+    if (!key || blocked.has(key)) continue; // blocked: never shown again
+    const known = byKey.get(key);
+    out.push({ g, key, kind: !known ? "new" : isUpdate(known, g) ? "update" : "already" });
+  }
+  return out;
+}
+
+function defaultSelected(candidates: Candidate[]): Set<string> {
+  // Pre-check only high-confidence active new orders and updates.
+  // Delivered and lower-confidence orders wait for an explicit tick.
+  return new Set(candidates.filter((c) =>
+    c.kind === "update"
+    || (c.kind === "new" && c.g.status !== "delivered"
+      && (c.g.confidence ?? HIGH_CONFIDENCE) >= HIGH_CONFIDENCE),
+  ).map((c) => c.key));
+}
 
 export default function Gmail() {
   const [status, setStatus] = useState<GmailStatus | null>(null);
-  const [busy, setBusy] = useState<"connect" | "sync" | "logout" | null>(null);
+  const [busy, setBusy] = useState<"connect" | "sync" | "logout" | "add" | "skip" | null>(null);
   const [msg, setMsg] = useState("");
+  const [candidates, setCandidates] = useState<Candidate[]>([]);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   const { colors } = useTheme();
   const s = useMemo(() => makeStyles(colors), [colors]);
 
@@ -18,10 +63,31 @@ export default function Gmail() {
     if (r.ok) setStatus(r.data);
   }, []);
 
+  const persistPending = useCallback(async (cands: Candidate[], sel: Set<string>) => {
+    try {
+      if (!cands.length) await AsyncStorage.removeItem(PENDING_KEY);
+      else await AsyncStorage.setItem(PENDING_KEY,
+        JSON.stringify({ candidates: cands.map((c) => c.g), selected: [...sel] }));
+    } catch { /* in-screen review still works */ }
+  }, []);
+
   useEffect(() => {
     let alive = true;
     gmailStatus().then((r) => { if (alive && r.ok) setStatus(r.data); });
-    // Re-check when the user returns from the Google sign-in browser.
+    // Restore an unfinished review (nothing was added yet).
+    AsyncStorage.getItem(PENDING_KEY).then(async (raw) => {
+      if (!alive || !raw) return;
+      try {
+        const saved = JSON.parse(raw) as { candidates: GmailParcel[]; selected: string[] };
+        if (!Array.isArray(saved.candidates) || !saved.candidates.length) return;
+        const cands = await classify(saved.candidates);
+        if (!alive || !cands.length) return;
+        const sel = new Set((saved.selected ?? []).filter((k) =>
+          cands.some((c) => c.key === k && c.kind !== "already")));
+        setCandidates(cands); setSelected(sel);
+        setMsg("Review these orders from your last sync — nothing is added until you tap Add selected.");
+      } catch { /* ignore corrupt pending review */ }
+    }).catch(() => {});
     const sub = AppState.addEventListener("change", (state) => {
       if (state === "active") {
         gmailStatus().then((r) => { if (alive && r.ok) setStatus(r.data); });
@@ -40,34 +106,89 @@ export default function Gmail() {
     } else if (!r.ok) setMsg(r.message);
   }
 
+  /** Fetch candidates only. NEVER saves parcels — the user reviews first. */
   async function sync() {
     setBusy("sync"); setMsg("");
     const r = await gmailSync();
     if (!r.ok) { setBusy(null); setMsg(r.message); refresh(); return; }
+    const cands = await classify(r.data.parcels);
+    const sel = defaultSelected(cands);
+    setCandidates(cands); setSelected(sel);
+    await persistPending(cands, sel);
+    setBusy(null);
+    const fresh = cands.filter((c) => c.kind === "new").length;
+    const updates = cands.filter((c) => c.kind === "update").length;
+    const skippedNote = r.data.skipped
+      ? ` Skipped ${r.data.skipped} random/old email${r.data.skipped === 1 ? "" : "s"}.` : "";
+    setMsg(cands.length
+      ? `Found ${fresh} new order${fresh === 1 ? "" : "s"}` +
+        `${updates ? ` and ${updates} update${updates === 1 ? "" : "s"}` : ""}. ` +
+        `Tick what you want — nothing is added until you tap Add selected.` + skippedNote
+      : `No new orders found in the last 45 days (scanned ${r.data.scanned} emails).` + skippedNote);
+    refresh();
+  }
+
+  function toggle(c: Candidate) {
+    if (c.kind === "already") return;
+    const next = new Set(selected);
+    if (next.has(c.key)) next.delete(c.key); else next.add(c.key);
+    setSelected(next);
+    persistPending(candidates, next);
+  }
+
+  function selectActive() {
+    const next = new Set(candidates.filter((c) =>
+      c.kind === "update" || (c.kind === "new" && c.g.status !== "delivered"))
+      .map((c) => c.key));
+    setSelected(next); persistPending(candidates, next);
+  }
+
+  function clearSelection() {
+    const next = new Set<string>();
+    setSelected(next); persistPending(candidates, next);
+  }
+
+  async function cancelReview() {
+    // Unadded orders stay unblocked; next sync asks again.
+    setCandidates([]); setSelected(new Set());
+    await persistPending([], new Set());
+    setMsg("Review cancelled. Nothing was added.");
+  }
+
+  const uncheckedNew = candidates.filter((c) => c.kind === "new" && !selected.has(c.key));
+
+  async function skipUnchecked() {
+    if (!uncheckedNew.length) return;
+    setBusy("skip");
+    await blockTrackingIds(uncheckedNew.map((c) => c.g.tracking_id));
+    const kept = candidates.filter((c) => !(c.kind === "new" && !selected.has(c.key)));
+    setCandidates(kept);
+    await persistPending(kept, selected);
+    setBusy(null);
+    setMsg(`Skipped ${uncheckedNew.length} order${uncheckedNew.length === 1 ? "" : "s"} — ` +
+      "Trackly won't ask about them again. You can still add one manually.");
+  }
+
+  async function addSelected() {
+    const chosen = candidates.filter((c) => c.kind !== "already" && selected.has(c.key));
+    if (!chosen.length) return;
+    setBusy("add"); setMsg("");
     const existing = await loadParcels();
     const blocked = await loadBlockedTrackingIds();
-    const byKey = new Map(existing.map((p) =>
-      [normalizeTrackingId(p.trackingId), p]));
-    let added = 0, updated = 0, skippedBlocked = 0;
-    for (const g of r.data.parcels) {
-      const key = normalizeTrackingId(g.tracking_id);
-      // Removed/cleared parcels must never be re-imported from email.
-      if (blocked.has(key)) { skippedBlocked += 1; continue; }
-      const known = byKey.get(key);
-      if (known) {
-        // Same parcel: update order details/status, never duplicate.
-        byKey.set(key, mergeGmailParcel(known, g));
-        updated += 1;
-      } else {
-        byKey.set(key, parcelFromGmail(g));
-        added += 1;
-      }
+    const byKey = new Map(existing.map((p) => [normalizeTrackingId(p.trackingId), p]));
+    let added = 0, updated = 0;
+    const appliedKeys: string[] = [];
+    for (const c of chosen) {
+      if (blocked.has(c.key)) continue;
+      const known = byKey.get(c.key);
+      if (known) { byKey.set(c.key, mergeGmailParcel(known, c.g)); updated += 1; }
+      else { byKey.set(c.key, parcelFromGmail(c.g)); added += 1; }
+      appliedKeys.push(c.key);
     }
-    if (added || updated) {
-      let all = [...byKey.values()];
-      // Fetch origin/current/destination cities from the shipping partner;
-      // courier data overrides any email-derived fallback cities.
-      all = await Promise.all(all.map(async (parcel) => {
+    if (appliedKeys.length) {
+      // Courier cities/route only for the orders the user just approved.
+      const all = await Promise.all([...byKey.values()].map(async (parcel) => {
+        if (!appliedKeys.includes(normalizeTrackingId(parcel.trackingId))) return parcel;
         if (parcel.status === "delivered" && parcel.originCity
             && parcel.destinationCity && parcel.routePoints?.length) return parcel;
         const live = await trackingRefresh(parcel.trackingId, parcel.courier);
@@ -75,24 +196,15 @@ export default function Gmail() {
       }));
       await saveParcels(sortParcels(all));
     }
+    setCandidates([]); setSelected(new Set());
+    await persistPending([], new Set());
     setBusy(null);
-    const skippedNote = r.data.skipped
-      ? ` Skipped ${r.data.skipped} random/old email${r.data.skipped === 1 ? "" : "s"} ` +
-        `(promos, confirmations, old deliveries).`
-      : "";
-    const blockedNote = skippedBlocked
-      ? ` ${skippedBlocked} removed parcel${skippedBlocked === 1 ? " was" : "s were"} not re-added.`
-      : "";
-    setMsg((added || updated
-      ? `${added ? `Added ${added} parcel${added === 1 ? "" : "s"}` : ""}` +
-        `${added && updated ? ", " : ""}` +
-        `${updated ? `updated order details on ${updated}` : ""} from Gmail ` +
-        `(scanned ${r.data.scanned} shipping emails). Check Home.`
-      : r.data.count
-        ? "Already up to date - every parcel in your Gmail is already tracked."
-        : `No parcels found in the last 45 days (scanned ${r.data.scanned} emails).`)
-      + skippedNote + blockedNote);
-    refresh();
+    setMsg(`${added ? `Added ${added} order${added === 1 ? "" : "s"}` : ""}` +
+      `${added && updated ? ", " : ""}` +
+      `${updated ? `updated ${updated}` : ""}. Check Home.` +
+      (uncheckedNew.length
+        ? ` ${uncheckedNew.length} unticked order${uncheckedNew.length === 1 ? " was" : "s were"} not added.`
+        : ""));
   }
 
   async function disconnect() {
@@ -106,12 +218,59 @@ export default function Gmail() {
 
   const connected = status?.connected;
   const notConfigured = status && !status.configured;
+  const selectedCount = candidates.filter((c) =>
+    c.kind !== "already" && selected.has(c.key)).length;
+  const sections: { title: string; kind: Kind }[] = [
+    { title: "New orders", kind: "new" },
+    { title: "Updates to tracked orders", kind: "update" },
+    { title: "Already added", kind: "already" },
+  ];
+
+  function renderCandidate(c: Candidate) {
+    const g = c.g;
+    const checked = selected.has(c.key);
+    const disabled = c.kind === "already";
+    const image = !isBadProductImage(g.product_image_url) ? g.product_image_url : null;
+    const eta = g.status === "delivered" ? "Delivered"
+      : g.expected_delivery ? `Arriving ${g.expected_delivery}`
+      : etaFor(parcelFromGmail(g));
+    return (
+      <Pressable key={c.key} onPress={() => toggle(c)} disabled={disabled || busy !== null}
+        style={[s.cand, disabled && s.candDisabled]}
+        accessibilityRole="checkbox" accessibilityState={{ checked, disabled }}>
+        <Ionicons name={disabled ? "checkmark-done-circle-outline"
+            : checked ? "checkbox" : "square-outline"}
+          size={26} color={checked && !disabled ? colors.accentIcon : colors.placeholder} />
+        {image
+          ? <Image source={{ uri: image }} style={s.thumb} />
+          : <View style={[s.thumb, s.thumbFallback]}>
+              <Ionicons name="cube-outline" size={22} color={colors.accentIcon} />
+            </View>}
+        <View style={{ flex: 1 }}>
+          <Text style={s.candItem} numberOfLines={2}>
+            {displayItem(g.item, g.store, g.courier)}</Text>
+          <Text style={s.candSub}>
+            {[g.store, g.courier].filter(Boolean).join(" · ")}</Text>
+          <Text style={s.candSub}>{g.tracking_id}</Text>
+          <Text style={s.candMeta}>
+            {disabled ? "Already added"
+              : `${STATUS_LABEL[g.status]} · ${eta}` +
+                (c.kind === "new" && g.status !== "delivered"
+                  && (g.confidence ?? HIGH_CONFIDENCE) < HIGH_CONFIDENCE
+                  ? " · check this one" : "")}
+          </Text>
+        </View>
+      </Pressable>
+    );
+  }
+
   return (
-    <ScrollView style={s.wrap}>
-      <Text style={s.h}>Auto-add from Gmail</Text>
+    <ScrollView style={s.wrap} contentContainerStyle={{ paddingBottom: 40 }}>
+      <Text style={s.h}>Orders from Gmail</Text>
       <Text style={s.body}>Connect Gmail (read-only) and Trackly finds shipping emails from
-        Amazon, Flipkart, Myntra, Meesho, Delhivery, Blue Dart, DTDC and Ekart, then adds each
-        parcel automatically. We never send or delete mail.</Text>
+        Amazon, Flipkart, Myntra, Meesho, Delhivery, Blue Dart, DTDC and Ekart.
+        You review every order first — nothing is added without your OK.
+        We never send or delete mail.</Text>
 
       <View style={s.card}>
         <Text style={s.statusLabel}>
@@ -122,7 +281,7 @@ export default function Gmail() {
         </Text>
         <Text style={s.statusSub}>
           {connected
-            ? "Tap Sync now to import parcels from the last 45 days of shipping emails."
+            ? "Tap Sync now to see orders from the last 45 days, then choose which to add."
             : notConfigured
               ? "Please try again later."
               : "1. Tap Connect Gmail\n2. Sign in with Google and allow read-only access\n3. Come back and tap Sync now"}
@@ -134,7 +293,7 @@ export default function Gmail() {
           <Pressable style={s.btn} onPress={sync} disabled={busy !== null}>
             {busy === "sync"
               ? <ActivityIndicator color={colors.onAccent} />
-              : <Text style={s.btnT}>Sync now</Text>}
+              : <Text style={s.btnT}>{candidates.length ? "Sync again" : "Sync now"}</Text>}
           </Pressable>
           <Pressable style={s.btnGhost} onPress={disconnect} disabled={busy !== null}>
             <Text style={s.btnGhostT}>{busy === "logout" ? "Disconnecting…" : "Disconnect Gmail"}</Text>
@@ -148,6 +307,50 @@ export default function Gmail() {
         </Pressable>
       )}
       {!!msg && <Text style={s.msg}>{msg}</Text>}
+
+      {!!candidates.length && (
+        <View style={s.review}>
+          <Text style={s.reviewH}>Review before adding</Text>
+          <Text style={s.reviewSub}>
+            {candidates.filter((c) => c.kind === "new").length} new ·{" "}
+            {candidates.filter((c) => c.kind === "update").length} updates ·{" "}
+            {selectedCount} selected</Text>
+          <View style={s.reviewActions}>
+            <Pressable style={s.chip} onPress={selectActive} disabled={busy !== null}>
+              <Text style={s.chipT}>Select active</Text>
+            </Pressable>
+            <Pressable style={s.chip} onPress={clearSelection} disabled={busy !== null}>
+              <Text style={s.chipT}>Clear</Text>
+            </Pressable>
+            <Pressable style={s.chip} onPress={cancelReview} disabled={busy !== null}>
+              <Text style={s.chipT}>Cancel</Text>
+            </Pressable>
+          </View>
+          {sections.map(({ title, kind }) => {
+            const rows = candidates.filter((c) => c.kind === kind);
+            if (!rows.length) return null;
+            return (
+              <View key={kind}>
+                <Text style={s.sectionH}>{title} ({rows.length})</Text>
+                {rows.map(renderCandidate)}
+              </View>
+            );
+          })}
+          <Pressable style={[s.btn, !selectedCount && s.btnDisabled]}
+            onPress={addSelected} disabled={!selectedCount || busy !== null}>
+            {busy === "add"
+              ? <ActivityIndicator color={colors.onAccent} />
+              : <Text style={s.btnT}>Add selected ({selectedCount})</Text>}
+          </Pressable>
+          {!!uncheckedNew.length && (
+            <Pressable style={s.btnGhost} onPress={skipUnchecked} disabled={busy !== null}>
+              <Text style={s.btnGhostT}>
+                {busy === "skip" ? "Skipping…"
+                  : `Skip these (${uncheckedNew.length}) — don't ask again`}</Text>
+            </Pressable>
+          )}
+        </View>
+      )}
       <Text style={s.note}>Read-only access. Trackly never sends or deletes
         your mail, and you can disconnect anytime.</Text>
     </ScrollView>
@@ -161,9 +364,27 @@ function makeStyles(c: ThemeColors) { return StyleSheet.create({
   statusLabel: { color: c.accentIcon, fontSize: 16, fontWeight: "800" },
   statusSub: { color: c.text, fontSize: 15, lineHeight: 22 },
   btn: { backgroundColor: c.accent, borderRadius: 16, padding: 18, alignItems: "center", marginTop: 24 },
+  btnDisabled: { opacity: 0.4 },
   btnT: { color: c.onAccent, fontWeight: "800", fontSize: 16 },
   btnGhost: { borderWidth: 1, borderColor: c.borderStrong, borderRadius: 16, padding: 16, alignItems: "center", marginTop: 12 },
   btnGhostT: { color: c.text, fontWeight: "700", fontSize: 15 },
   msg: { color: c.accentIcon, marginTop: 16, lineHeight: 21 },
-  note: { color: c.textMuted, marginTop: 20, lineHeight: 20, paddingBottom: 32 },
+  note: { color: c.textMuted, marginTop: 20, lineHeight: 20 },
+  review: { marginTop: 28 },
+  reviewH: { color: c.text, fontSize: 20, fontWeight: "800" },
+  reviewSub: { color: c.textMuted, marginTop: 4 },
+  reviewActions: { flexDirection: "row", gap: 8, marginTop: 14, flexWrap: "wrap" },
+  chip: { borderWidth: 1, borderColor: c.borderStrong, borderRadius: 999,
+    paddingHorizontal: 14, paddingVertical: 8 },
+  chipT: { color: c.text, fontWeight: "700", fontSize: 13 },
+  sectionH: { color: c.text, fontWeight: "800", fontSize: 15, marginTop: 20, marginBottom: 8 },
+  cand: { flexDirection: "row", alignItems: "center", gap: 12,
+    backgroundColor: c.surface, borderWidth: 1, borderColor: c.border,
+    borderRadius: 16, padding: 14, marginBottom: 10 },
+  candDisabled: { opacity: 0.55 },
+  thumb: { width: 52, height: 52, borderRadius: 12 },
+  thumbFallback: { backgroundColor: c.surfaceAlt, alignItems: "center", justifyContent: "center" },
+  candItem: { color: c.text, fontWeight: "700", fontSize: 15 },
+  candSub: { color: c.textMuted, fontSize: 13, marginTop: 2 },
+  candMeta: { color: c.accentIcon, fontSize: 13, fontWeight: "700", marginTop: 4 },
 }); }

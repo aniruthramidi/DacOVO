@@ -154,7 +154,7 @@ export default function Home() {
             <Ionicons name="cube-outline" size={40} color={colors.borderStrong} />
             <Text style={s.emptyT}>{parcels.length === 0 ? "No parcels yet" : "Nothing in this filter"}</Text>
             <Text style={[s.meta, s.emptyMeta]}>{parcels.length === 0
-              ? "Add one below, or open the menu (top-left) to connect Gmail and auto-add from email."
+              ? "Add one below, or open the menu (top-left) to connect Gmail and review orders from email."
               : "Try another filter above."}</Text>
           </View>
         )}
@@ -167,9 +167,9 @@ export default function Home() {
                 <Image source={{ uri: p.productImageUrl }} style={s.thumb}
                   resizeMode="cover" />
               ) : (
-                <View style={[s.iconBox, { backgroundColor: `${statusColor(p.status, scheme)}22` }]}>
+                <View style={[s.iconBox, { backgroundColor: `${statusColor(p.status, scheme, colors.accent, colors.accentIcon)}22` }]}>
                   <Ionicons name={p.status === "delivered" ? "checkmark-done" : "cube-outline"}
-                    size={20} color={statusColor(p.status, scheme)} />
+                    size={20} color={statusColor(p.status, scheme, colors.accent, colors.accentIcon)} />
                 </View>
               )}
               <View style={{ flex: 1 }}>
@@ -187,11 +187,11 @@ export default function Home() {
                   accessibilityLabel="Parcel options" style={s.menuBtn}>
                   <Ionicons name="ellipsis-horizontal" size={18} color={colors.textMuted} />
                 </Pressable>
-                <Text style={[s.status, { color: statusColor(p.status, scheme) }]}>{STATUS_LABEL[p.status]}</Text>
+                <Text style={[s.status, { color: statusColor(p.status, scheme, colors.accent, colors.accentIcon) }]}>{STATUS_LABEL[p.status]}</Text>
                 <Text style={s.eta}>{etaFor(p)}</Text>
               </View>
             </View>
-            <ProgressBar value={STATUS_PROGRESS[p.status]} color={statusColor(p.status, scheme)} />
+            <ProgressBar value={STATUS_PROGRESS[p.status]} color={statusColor(p.status, scheme, colors.accent, colors.accentIcon)} />
           </Pressable>
         )}
       />

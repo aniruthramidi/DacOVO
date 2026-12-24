@@ -1,21 +1,46 @@
-import { useMemo, useState } from "react";
-import { ActivityIndicator, Alert, FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { applyShip24, COURIERS, etaFor, loadParcels, makeTimeline,
   normalizeTrackingId, Parcel, saveParcels, unblockTrackingId } from "@/lib/parcels";
 import { NOT_CONFIGURED_MSG, trackingTrack } from "@/lib/backend";
 import { ThemeColors, useTheme } from "@/lib/theme";
+import { confidenceLabel, STRONG_CONFIDENCE, suggestCouriers } from "@/lib/courierSuggest";
 
 export default function Add() {
   const [trackingId, setTrackingId] = useState("");
   const [courier, setCourier] = useState("Delhivery");
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [partnerSearch, setPartnerSearch] = useState("");
+  // Once the user picks a partner themselves, suggestions stop overriding.
+  const manualPick = useRef(false);
+  const suggestions = useMemo(() => suggestCouriers(trackingId), [trackingId]);
+  const topSuggestion = suggestions[0];
+
+  useEffect(() => {
+    if (!manualPick.current && topSuggestion
+        && topSuggestion.confidence >= STRONG_CONFIDENCE) {
+      setCourier(topSuggestion.courier);
+    }
+  }, [topSuggestion]);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const router = useRouter();
   const { colors } = useTheme();
   const s = useMemo(() => makeStyles(colors), [colors]);
+
+  const query = partnerSearch.trim().toLowerCase();
+  const visibleCouriers = COURIERS.filter((c) =>
+    !query || c.toLowerCase().includes(query));
+  const visibleSuggestions = suggestions.filter((sug) =>
+    !query || sug.courier.toLowerCase().includes(query));
+
+  function pickCourier(c: string) {
+    manualPick.current = true;
+    setCourier(c);
+    setPickerOpen(false);
+  }
 
   async function save() {
     if (busy) return;
@@ -64,11 +89,18 @@ export default function Add() {
         placeholder="e.g. 2821234567890" placeholderTextColor={colors.placeholder}
         autoCapitalize="characters" autoCorrect={false} editable={!busy} />
       <Text style={s.label}>Shipping partner</Text>
-      <Pressable style={s.dropdown} disabled={busy} onPress={() => setPickerOpen(true)}
+      <Pressable style={s.dropdown} disabled={busy} onPress={() => { setPartnerSearch(""); setPickerOpen(true); }}
         accessibilityRole="button" accessibilityLabel={`Shipping partner, ${courier}`}>
         <Text style={s.dropdownT}>{courier}</Text>
         <Ionicons name="chevron-down" size={20} color={colors.textMuted} />
       </Pressable>
+      {!!topSuggestion && (
+        <Text style={s.hint}>
+          {topSuggestion.courier === courier
+            ? `Looks like ${topSuggestion.courier} — ${topSuggestion.reason}. Tap to change.`
+            : `This ID looks like ${topSuggestion.courier} (${topSuggestion.reason}). Tap partner to switch.`}
+        </Text>
+      )}
       {!!err && <Text style={s.err}>{err}</Text>}
       <Pressable style={[s.btn, busy && { opacity: 0.7 }]} onPress={save} disabled={busy}>
         {busy && <ActivityIndicator color={colors.onAccent} />}
@@ -80,18 +112,50 @@ export default function Add() {
         <Pressable style={s.backdrop} onPress={() => setPickerOpen(false)}>
           <Pressable style={s.sheet} onPress={() => {}}>
             <Text style={s.sheetTitle}>Shipping partner</Text>
-            <FlatList
-              data={COURIERS}
-              keyExtractor={(c) => c}
-              renderItem={({ item: c }) => (
-                <Pressable style={s.option}
-                  onPress={() => { setCourier(c); setPickerOpen(false); }}>
+            <View style={s.searchBox}>
+              <Ionicons name="search-outline" size={18} color={colors.textMuted} />
+              <TextInput style={s.searchInput} value={partnerSearch}
+                onChangeText={setPartnerSearch} placeholder="Search partners"
+                placeholderTextColor={colors.placeholder}
+                autoCorrect={false} autoCapitalize="none" />
+              {!!partnerSearch && (
+                <Pressable onPress={() => setPartnerSearch("")}
+                  accessibilityLabel="Clear search">
+                  <Ionicons name="close-circle" size={18} color={colors.textMuted} />
+                </Pressable>
+              )}
+            </View>
+            <ScrollView keyboardShouldPersistTaps="handled">
+              {!!visibleSuggestions.length && (
+                <>
+                  <Text style={s.sectionH}>Recommended for this ID</Text>
+                  {visibleSuggestions.map((sug) => (
+                    <Pressable key={sug.courier} style={s.option}
+                      onPress={() => pickCourier(sug.courier)}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[s.optionT, sug.courier === courier && s.optionTOn]}>
+                          {sug.courier}</Text>
+                        <Text style={s.optionSub}>
+                          {confidenceLabel(sug.confidence)} · {sug.reason}</Text>
+                      </View>
+                      {sug.courier === courier && (
+                        <Ionicons name="checkmark" size={20} color={colors.accentIcon} />)}
+                    </Pressable>
+                  ))}
+                </>
+              )}
+              <Text style={s.sectionH}>All shipping partners</Text>
+              {visibleCouriers.map((c) => (
+                <Pressable key={c} style={s.option} onPress={() => pickCourier(c)}>
                   <Text style={[s.optionT, c === courier && s.optionTOn]}>{c}</Text>
                   {c === courier && (
                     <Ionicons name="checkmark" size={20} color={colors.accentIcon} />)}
                 </Pressable>
+              ))}
+              {!visibleCouriers.length && !visibleSuggestions.length && (
+                <Text style={s.noResults}>No partner matches “{partnerSearch}”.</Text>
               )}
-            />
+            </ScrollView>
           </Pressable>
         </Pressable>
       </Modal>
@@ -121,4 +185,13 @@ function makeStyles(c: ThemeColors) { return StyleSheet.create({
     borderBottomColor: c.border },
   optionT: { color: c.textSecondary, fontSize: 16 },
   optionTOn: { color: c.text, fontWeight: "800" },
+  hint: { color: c.accentIcon, marginTop: 8, lineHeight: 19, fontSize: 13 },
+  searchBox: { flexDirection: "row", alignItems: "center", gap: 8,
+    backgroundColor: c.surfaceAlt, borderWidth: 1, borderColor: c.border,
+    borderRadius: 12, paddingHorizontal: 12, marginBottom: 8 },
+  searchInput: { flex: 1, color: c.text, paddingVertical: 12, fontSize: 15 },
+  sectionH: { color: c.textMuted, fontWeight: "800", fontSize: 12,
+    textTransform: "uppercase", marginTop: 14, marginBottom: 4 },
+  optionSub: { color: c.textMuted, fontSize: 12, marginTop: 2 },
+  noResults: { color: c.textMuted, paddingVertical: 16 },
 }); }

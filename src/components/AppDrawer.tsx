@@ -35,7 +35,7 @@ interface Item { label: string; sub?: string; icon: IconName; href: string }
 const ITEMS: Item[] = [
   { label: "Home", icon: "home-outline", href: "/" },
   { label: "Add parcel", icon: "add-circle-outline", href: "/add" },
-  { label: "Connect Gmail", sub: "Account linking · auto-add from email", icon: "mail-outline", href: "/gmail" },
+  { label: "Connect Gmail", sub: "Account linking · review orders from email", icon: "mail-outline", href: "/gmail" },
   { label: "Settings", sub: "Appearance & parcels", icon: "settings-outline", href: "/settings" },
 ];
 
@@ -117,7 +117,7 @@ export function DrawerProvider({ children }: { children: ReactNode }) {
               <View style={s.footer}>
                 <Text style={s.about}>About</Text>
                 <Text style={s.itemSub}>
-                  Trackly v{version} — track parcels across India, auto-added from your email.
+                  Trackly v{version} — track parcels across India, orders reviewed from your email.
                 </Text>
                 <Text style={s.itemSub}>© 2026 Aniruth Reddy. All rights reserved.</Text>
               </View>

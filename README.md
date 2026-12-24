@@ -1,6 +1,6 @@
 # Trackly
 
-Track parcels on iOS + Android, auto-added from Gmail shipping emails.
+Track parcels on iOS + Android, orders reviewed from Gmail shipping emails before adding.
 Expo React Native app + FastAPI backend. India couriers first: Delhivery,
 Blue Dart, DTDC, Ekart, India Post, Amazon, Flipkart, Xpressbees, Shadowfax.
 
@@ -30,6 +30,11 @@ emails for one parcel merge (newest status wins, older order
 confirmation fills gaps), and re-syncing updates existing parcels
 instead of duplicating them. Manual Add stays minimal — tracking ID +
 shipping-partner dropdown only; order details fill in automatically.
+The partner is suggested from the tracking ID format (FMPC/FMPP → Ekart,
+TBA → Amazon, EE…IN → India Post, SF → Shadowfax, long numeric →
+Delhivery/Xpressbees, etc.): strong matches are pre-selected, the sheet
+shows a Recommended section with reasons plus a search bar, and a manual
+pick is never overridden.
 
 ## Route + cities
 
@@ -56,9 +61,12 @@ shipping-partner dropdown only; order details fill in automatically.
   Add parcel, **Connect Gmail** (account linking lives here now, not on
   Home), Settings, and About/version.
 - **Settings → Appearance:** Light / Dark / AMOLED Black (pure `#000`
-  background, cyan accents) / System. Strict cyan + black theme;
-  status colors are cyan/white/grey/black only. Default is Dark; the choice is saved on-device
-  (AsyncStorage) and applies to every screen, including the drawer. System follows the phone's appearance.
+  background) / System, plus **Accent colour**: Cyan (default), Violet,
+  Green, Orange, Pink or Blue. Black/white/grey base with the chosen accent
+  everywhere (buttons, highlights, status colours, AMOLED included).
+  Default is Dark + Cyan; both choices are saved on-device (AsyncStorage)
+  and apply to every screen, including the drawer. System follows the
+  phone's appearance.
 
 ## Run the backend (Mac, second terminal)
 
@@ -119,7 +127,7 @@ Legacy Ship24-only routes still work: `GET /api/ship24/status`,
 `GET /api/ship24/couriers`. With no provider able to answer, the app
 shows an honest banner; manual tracking keeps working.
 
-## Connect Gmail (auto-add) — Google Cloud setup
+## Connect Gmail (review before adding) — Google Cloud setup
 
 1. Go to https://console.cloud.google.com → create a project "Trackly".
 2. APIs & Services → Library → enable **Gmail API**.
@@ -140,7 +148,13 @@ so a cold start may ask you to reconnect), and shows a cyan/black
 and smart-imports only clear shipments (recent tracking ID + known
 courier/store + shipping intent; promos, invoices, OTPs, returns,
 order confirmations and deliveries older than 7 days are skipped and
-counted, confirmations only enrich their shipped parcel). Parcels are
+counted, confirmations only enrich their shipped parcel). **Sync never
+adds anything by itself:** it shows a review list (new orders, updates to
+tracked orders, already added) with checkboxes — high-confidence active
+orders and updates are pre-ticked, delivered/low-confidence are not — and
+only **Add selected (n)** saves. **Skip these** blocks unticked orders so
+they are never asked about again; Cancel leaves them for next sync. An
+unfinished review is restored next time the Gmail screen opens. Parcels are
 deduped by tracking/order ID, active first, delivered last. **Disconnect Gmail**
 deletes the session and revokes the token at Google. If
 `GOOGLE_CLIENT_SECRET` is missing from Vercel env vars, the app and the
@@ -268,7 +282,7 @@ Deploy prints the service URL, e.g.
 
 ## Next steps
 
-1. Gmail auto-add is in — connect + Sync now; test with real shipping emails.
+1. Gmail review-before-adding is in — connect + Sync now, tick orders, Add selected.
 2. Live tracking is in (ShipTrack no-key + 3 free key providers) — test with a real parcel; add free keys for more coverage.
 3. Accounts + Supabase sync, push notifications.
 4. App icon, EAS builds for Play Store / App Store.

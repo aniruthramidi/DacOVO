@@ -3,19 +3,23 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-nati
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import Constants from "expo-constants";
-import { ThemeColors, ThemePreference, useTheme } from "@/lib/theme";
+import { ACCENT_OPTIONS, accentOption, ThemeColors, ThemePreference, useTheme } from "@/lib/theme";
 import { clearAllParcels, COPYRIGHT, loadParcels } from "@/lib/parcels";
 
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
-const OPTIONS: { value: ThemePreference; label: string; sub: string; icon: IconName }[] = [
-  { value: "light", label: "Light", sub: "White + cyan", icon: "sunny-outline" },
-  { value: "dark", label: "Dark", sub: "Black + cyan", icon: "moon-outline" },
-  { value: "amoled", label: "AMOLED Black", sub: "Pure black + cyan, saves battery", icon: "contrast-outline" },
-  { value: "system", label: "System", sub: "Match your phone's appearance", icon: "phone-portrait-outline" },
-];
+function themeOptions(accentLabel: string):
+    { value: ThemePreference; label: string; sub: string; icon: IconName }[] {
+  const a = accentLabel.toLowerCase();
+  return [
+    { value: "light", label: "Light", sub: `White + ${a}`, icon: "sunny-outline" },
+    { value: "dark", label: "Dark", sub: `Black + ${a}`, icon: "moon-outline" },
+    { value: "amoled", label: "AMOLED Black", sub: `Pure black + ${a}, saves battery`, icon: "contrast-outline" },
+    { value: "system", label: "System", sub: "Match your phone's appearance", icon: "phone-portrait-outline" },
+  ];
+}
 
 export default function Settings() {
-  const { colors, preference, setPreference } = useTheme();
+  const { colors, preference, setPreference, accent, setAccent } = useTheme();
   const router = useRouter();
   const s = useMemo(() => makeStyles(colors), [colors]);
   const version = Constants.expoConfig?.version ?? "1.0.0";
@@ -44,7 +48,7 @@ export default function Settings() {
     <ScrollView style={s.wrap} contentContainerStyle={{ paddingBottom: 48 }}>
       <Text style={s.section}>Appearance</Text>
       <View style={s.card}>
-        {OPTIONS.map((opt, i) => {
+        {themeOptions(accentOption(accent).label).map((opt, i) => {
           const selected = preference === opt.value;
           return (
             <Pressable key={opt.value} onPress={() => setPreference(opt.value)}
@@ -67,6 +71,28 @@ export default function Settings() {
       </View>
       <Text style={s.note}>Your choice is saved on this device and applied everywhere in Trackly.</Text>
 
+      <Text style={s.section}>Accent colour</Text>
+      <View style={s.card}>
+        <View style={s.swatchRow}>
+          {ACCENT_OPTIONS.map((opt) => {
+            const selected = accent === opt.value;
+            return (
+              <Pressable key={opt.value} onPress={() => setAccent(opt.value)}
+                style={s.swatchWrap} accessibilityRole="radio"
+                accessibilityState={{ selected }} accessibilityLabel={opt.label}>
+                <View style={[s.swatch, { backgroundColor: opt.accent },
+                  selected && { borderColor: colors.text }]}>
+                  {selected && <Ionicons name="checkmark" size={22} color={opt.onAccent} />}
+                </View>
+                <Text style={[s.swatchLabel, selected && { color: colors.text,
+                  fontWeight: "800" }]}>{opt.label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+      <Text style={s.note}>Buttons, highlights and status colours use this colour in every theme.</Text>
+
       <Text style={s.section}>Account linking</Text>
       <View style={s.card}>
         <Pressable onPress={() => router.push("/gmail")}
@@ -76,7 +102,7 @@ export default function Settings() {
           </View>
           <View style={{ flex: 1 }}>
             <Text style={s.rowLabel}>Connect Gmail</Text>
-            <Text style={s.rowSub}>Auto-add parcels from shipping emails</Text>
+            <Text style={s.rowSub}>Review shipping emails before adding parcels</Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={colors.placeholder} />
         </Pressable>
@@ -136,6 +162,12 @@ function makeStyles(c: ThemeColors) {
     rowLabel: { color: c.text, fontSize: 16, fontWeight: "700" },
     rowSub: { color: c.textMuted, fontSize: 13, marginTop: 2 },
     note: { color: c.textMuted, lineHeight: 20, marginBottom: 24, paddingHorizontal: 2 },
+    swatchRow: { flexDirection: "row", flexWrap: "wrap", gap: 8,
+      paddingVertical: 16, justifyContent: "space-between" },
+    swatchWrap: { alignItems: "center", gap: 6, minWidth: 48 },
+    swatch: { width: 44, height: 44, borderRadius: 22, borderWidth: 3,
+      borderColor: "transparent", alignItems: "center", justifyContent: "center" },
+    swatchLabel: { color: c.textMuted, fontSize: 12 },
     clearMsg: { color: c.accentIcon, lineHeight: 20, marginBottom: 16, paddingHorizontal: 2 },
   });
 }

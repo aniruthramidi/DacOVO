@@ -89,19 +89,15 @@ export const COURIERS = ["Delhivery", "Blue Dart", "DTDC", "Ekart", "India Post"
   "Other"];
 export const STATUS_LABEL: Record<Status, string> = {
   ordered: "Ordered", shipped: "Shipped", out_for_delivery: "Out for delivery", delivered: "Delivered", exception: "Needs attention" };
-// Cyan / white / grey / black only — no rainbow status colors.
-export const STATUS_COLOR: Record<Status, string> = {
-  ordered: "#9E9E9E", shipped: "#00B8D4", out_for_delivery: "#00E5FF",
-  delivered: "#FFFFFF", exception: "#E0E0E0" };
-export function statusColor(status: Status, scheme: "light" | "dark"): string {
-  if (scheme === "light") {
-    if (status === "delivered") return "#000000";
-    if (status === "exception") return "#424242";
-    if (status === "ordered") return "#757575";
-    if (status === "shipped") return "#0097A7";
-    return "#00838F";
-  }
-  return STATUS_COLOR[status];
+// Accent / white / grey / black only — no rainbow status colors.
+// Shipped/out-for-delivery use the user's chosen accent colour.
+export function statusColor(status: Status, scheme: "light" | "dark",
+    accent = "#00E5FF", accentIcon = accent): string {
+  if (status === "delivered") return scheme === "light" ? "#000000" : "#FFFFFF";
+  if (status === "exception") return scheme === "light" ? "#424242" : "#E0E0E0";
+  if (status === "ordered") return scheme === "light" ? "#757575" : "#9E9E9E";
+  if (status === "shipped") return accentIcon;
+  return accent;
 }
 export const STATUS_PROGRESS: Record<Status, number> = {
   ordered: 0.15, shipped: 0.5, out_for_delivery: 0.85, delivered: 1, exception: 0.6 };

@@ -62,7 +62,7 @@ export type Ship24Outcome = TrackingOutcome;
 export const ship24Track = trackingTrack;
 export const ship24Refresh = trackingRefresh;
 
-// --- Gmail auto-add (read-only) ---
+// --- Gmail order review (read-only) ---
 // The app keeps only a session id and sends it as a header,
 // because native apps don't share the browser's cookie jar.
 const GMAIL_SESSION_KEY = "trackly.gmailSession.v1";
@@ -80,6 +80,7 @@ export interface GmailParcel {
   quantity: number | null; amount: string | null; cod_amount: string | null;
   expected_delivery: string | null; email_subject: string | null;
   email_date: string | null; product_image_url: string | null;
+  confidence?: number;
 }
 export type GmailOutcome<T> =
   | { ok: true; data: T }

@@ -49,11 +49,6 @@
     "version": "1.0.0",
     "owner": "aniruthreddy",
     "icon": "./assets/icon.png",
-    "extra": {
-      "eas": {
-        "projectId": "REPLACE_AFTER_EAS_INIT"
-      }
-    },
     "web": {
       "bundler": "metro",
       "output": "single",

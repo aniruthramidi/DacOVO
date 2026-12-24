@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { Alert } from "@/lib/alert";
 import { Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Switch, Text, View } from "react-native";
 import { useRouter } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import Constants from "expo-constants";
-import { ACCENT_OPTIONS, accentOption, ThemeColors, ThemePreference, useTheme } from "@/lib/theme";
+import { ACCENT_OPTIONS, ThemeColors, ThemePreference, useTheme } from "@/lib/theme";
 import { buildLocalExport, clearAllLocalData, clearAllParcels, COPYRIGHT,
   loadParcels } from "@/lib/parcels";
 import { hasGmailSession, privacyDelete, privacyExport } from "@/lib/backend";
@@ -14,21 +15,19 @@ import { lastCheckedAt, loadRefreshPrefs, RefreshPrefs,
   saveRefreshPrefs } from "@/lib/refresh";
 
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
-function themeOptions(accentLabel: string):
-    { value: ThemePreference; label: string; sub: string; icon: IconName }[] {
-  const a = accentLabel.toLowerCase();
-  return [
-    { value: "light", label: "Light", sub: `White + ${a}`, icon: "sunny-outline" },
-    { value: "dark", label: "Dark", sub: `Black + ${a}`, icon: "moon-outline" },
-    { value: "amoled", label: "AMOLED Black", sub: `Pure black + ${a}, saves battery`, icon: "contrast-outline" },
-    { value: "system", label: "System", sub: "Match your phone's appearance", icon: "phone-portrait-outline" },
-  ];
-}
+const THEME_OPTIONS:
+    { value: ThemePreference; label: string; sub: string; icon: IconName }[] = [
+  { value: "light", label: "Light", sub: "Light background", icon: "sunny-outline" },
+  { value: "dark", label: "Dark", sub: "Dark background", icon: "moon-outline" },
+  { value: "amoled", label: "AMOLED Black", sub: "Pure black, saves battery", icon: "contrast-outline" },
+  { value: "system", label: "System", sub: "Match your phone's appearance", icon: "phone-portrait-outline" },
+];
 
 export default function Settings() {
   const { colors, preference, setPreference, accent, setAccent,
     liquidGlass, setLiquidGlass } = useTheme();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const s = useMemo(() => makeStyles(colors), [colors]);
   const version = Constants.expoConfig?.version ?? "1.0.0";
   const [parcelCount, setParcelCount] = useState<number | null>(null);
@@ -152,10 +151,10 @@ export default function Settings() {
   }
 
   return (
-    <ScrollView style={s.wrap} contentContainerStyle={{ padding: 20, paddingBottom: 64, width: "100%", maxWidth: 820, alignSelf: "center" }}>
+    <ScrollView style={s.wrap} contentContainerStyle={{ padding: 20, paddingBottom: 64 + insets.bottom, width: "100%", maxWidth: 820, alignSelf: "center" }}>
       <Text style={s.section}>Appearance</Text>
       <View style={s.card}>
-        {themeOptions(accentOption(accent).label).map((opt, i) => {
+        {THEME_OPTIONS.map((opt, i) => {
           const selected = preference === opt.value;
           return (
             <Pressable key={opt.value} onPress={() => setPreference(opt.value)}
@@ -165,7 +164,7 @@ export default function Settings() {
                 <Ionicons name={opt.icon} size={20}
                   color={selected ? colors.onAccent : colors.textSecondary} />
               </View>
-              <View style={{ flex: 1 }}>
+              <View style={s.rowText}>
                 <Text style={s.rowLabel}>{opt.label}</Text>
                 <Text style={s.rowSub}>{opt.sub}</Text>
               </View>
@@ -182,14 +181,14 @@ export default function Settings() {
             <Ionicons name="sparkles-outline" size={20}
               color={colors.textSecondary} />
           </View>
-          <View style={{ flex: 1 }}>
+          <View style={s.rowText}>
             <Text style={s.rowLabel}>Liquid Glass</Text>
             <Text style={s.rowSub}>
               Translucent blur cards, drawer and capsules
             </Text>
           </View>
           <Switch value={liquidGlass} onValueChange={setLiquidGlass}
-            accessibilityLabel="Liquid Glass"
+            accessibilityLabel="Liquid Glass" style={s.switch}
             trackColor={{ true: colors.accent }}
             thumbColor={liquidGlass ? colors.onAccent : undefined} />
         </View>
@@ -246,12 +245,12 @@ export default function Settings() {
             <View style={s.iconBox}>
               <Ionicons name={icon} size={20} color={colors.textSecondary} />
             </View>
-            <View style={{ flex: 1 }}>
+            <View style={s.rowText}>
               <Text style={s.rowLabel}>{label}</Text>
               <Text style={s.rowSub}>{sub}</Text>
             </View>
             <Switch value={value} onValueChange={onChange}
-              accessibilityLabel={label}
+              accessibilityLabel={label} style={s.switch}
               trackColor={{ true: colors.accent }}
               thumbColor={value ? colors.onAccent : undefined} />
           </View>
@@ -263,7 +262,7 @@ export default function Settings() {
             <Ionicons name="refresh-outline" size={20}
               color={colors.textSecondary} />
           </View>
-          <View style={{ flex: 1 }}>
+          <View style={s.rowText}>
             <Text style={s.rowLabel}>
               {updatesBusy ? "Checking couriers…" : "Check now"}</Text>
             <Text style={s.rowSub}>
@@ -292,7 +291,7 @@ export default function Settings() {
           <View style={s.iconBox}>
             <Ionicons name="mail-outline" size={20} color={colors.textSecondary} />
           </View>
-          <View style={{ flex: 1 }}>
+          <View style={s.rowText}>
             <Text style={s.rowLabel}>Connect Gmail</Text>
             <Text style={s.rowSub}>Review shipping emails before adding parcels</Text>
           </View>
@@ -308,7 +307,7 @@ export default function Settings() {
           <View style={s.iconBox}>
             <Ionicons name="trash-outline" size={20} color={colors.danger} />
           </View>
-          <View style={{ flex: 1 }}>
+          <View style={s.rowText}>
             <Text style={[s.rowLabel, { color: colors.danger }]}>Clear all parcels</Text>
             <Text style={s.rowSub}>
               {parcelCount === null ? "Remove every parcel from this device"
@@ -341,7 +340,7 @@ export default function Settings() {
             <View style={s.iconBox}>
               <Ionicons name={icon} size={20} color={colors.textSecondary} />
             </View>
-            <View style={{ flex: 1 }}>
+            <View style={s.rowText}>
               <Text style={s.rowLabel}>{label}</Text>
               <Text style={s.rowSub}>{sub}</Text>
             </View>
@@ -355,7 +354,7 @@ export default function Settings() {
           <View style={s.iconBox}>
             <Ionicons name="trash-outline" size={20} color={colors.danger} />
           </View>
-          <View style={{ flex: 1 }}>
+          <View style={s.rowText}>
             <Text style={[s.rowLabel, { color: colors.danger }]}>
               Delete my data</Text>
             <Text style={s.rowSub}>
@@ -380,7 +379,7 @@ export default function Settings() {
             <Ionicons name="logo-discord" size={20}
               color={colors.textSecondary} />
           </View>
-          <View style={{ flex: 1 }}>
+          <View style={s.rowText}>
             <Text style={s.rowLabel}>Discord</Text>
             <Text style={s.rowSub}>Community support &amp; updates</Text>
           </View>
@@ -392,7 +391,7 @@ export default function Settings() {
             <Ionicons name="logo-whatsapp" size={20}
               color={colors.textSecondary} />
           </View>
-          <View style={{ flex: 1 }}>
+          <View style={s.rowText}>
             <Text style={s.rowLabel}>WhatsApp</Text>
             <Text style={s.rowSub}>Link coming soon</Text>
           </View>
@@ -404,7 +403,7 @@ export default function Settings() {
             <Ionicons name="help-circle-outline" size={20}
               color={colors.textSecondary} />
           </View>
-          <View style={{ flex: 1 }}>
+          <View style={s.rowText}>
             <Text style={s.rowLabel}>Support email</Text>
             <Text style={s.rowSub}>Get help with Trackly</Text>
           </View>
@@ -419,7 +418,7 @@ export default function Settings() {
           <View style={[s.iconBox, s.iconBoxOn]}>
             <Ionicons name="cube" size={20} color={colors.onAccent} />
           </View>
-          <View style={{ flex: 1 }}>
+          <View style={s.rowText}>
             <Text style={s.rowLabel}>Trackly</Text>
             <Text style={s.rowSub}>Version {version}</Text>
             <Text style={s.rowSub}>{COPYRIGHT}</Text>
@@ -437,17 +436,20 @@ function makeStyles(c: ThemeColors) {
     card: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.border,
       borderRadius: 18, paddingHorizontal: 16, marginBottom: 8 },
     row: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 16 },
+    rowText: { flex: 1, minWidth: 0, flexShrink: 1 },
+    switch: { flexShrink: 0, marginLeft: 4 },
     rowBorder: { borderTopWidth: 1, borderTopColor: c.border },
     rowPressed: { opacity: 0.7 },
     iconBox: { width: 42, height: 42, borderRadius: 13, backgroundColor: c.surfaceAlt,
       alignItems: "center", justifyContent: "center" },
     iconBoxOn: { backgroundColor: c.accent },
     rowLabel: { color: c.text, fontSize: 16, fontWeight: "700" },
-    rowSub: { color: c.textMuted, fontSize: 13, marginTop: 2 },
+    rowSub: { color: c.textMuted, fontSize: 13, lineHeight: 18, marginTop: 2, flexShrink: 1 },
     note: { color: c.textMuted, lineHeight: 20, marginBottom: 24, paddingHorizontal: 2 },
-    swatchRow: { flexDirection: "row", flexWrap: "wrap", gap: 8,
-      paddingVertical: 16, justifyContent: "space-between" },
-    swatchWrap: { alignItems: "center", gap: 6, minWidth: 48 },
+    // Exactly 5 per row: 10 accents = 2 equal rows at any width.
+    swatchRow: { flexDirection: "row", flexWrap: "wrap", rowGap: 16,
+      paddingVertical: 16 },
+    swatchWrap: { alignItems: "center", gap: 6, width: "20%" },
     swatch: { width: 44, height: 44, borderRadius: 22, borderWidth: 3,
       borderColor: "transparent", alignItems: "center", justifyContent: "center" },
     swatchLabel: { color: c.textMuted, fontSize: 12 },

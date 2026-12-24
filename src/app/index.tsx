@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Animated, FlatList, Image, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { Link, useFocusEffect, useRouter } from "expo-router";
-import { LinearGradient } from "expo-linear-gradient";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useLayout } from "@/lib/responsive";
 import { Ionicons } from "@expo/vector-icons";
 import { applyTracking, blockTrackingIds, etaFor, loadParcels, markDelivered,
   orderSummary, Parcel, routeSummary, saveParcels, sortParcels, statusColor, STATUS_LABEL,
@@ -16,12 +17,12 @@ function ProgressBar({ value, color }: { value: number; color: string }) {
   const s = useMemo(() => makeStyles(colors), [colors]);
   const [anim] = useState(() => new Animated.Value(0));
   useEffect(() => {
-    Animated.timing(anim, { toValue: value, duration: 700, useNativeDriver: false }).start();
+    Animated.timing(anim, { toValue: value, duration: 500, useNativeDriver: true }).start();
   }, [anim, value]);
   return (
     <View style={s.track}>
       <Animated.View style={[s.fill, { backgroundColor: color,
-        width: anim.interpolate({ inputRange: [0, 1], outputRange: ["0%", "100%"] }) }]} />
+        transform: [{ scaleX: anim }] }]} />
     </View>
   );
 }
@@ -32,6 +33,8 @@ export default function Home() {
   const [refreshing, setRefreshing] = useState(false);
   const router = useRouter();
   const { colors, scheme } = useTheme();
+  const insets = useSafeAreaInsets();
+  const layout = useLayout();
   const s = useMemo(() => makeStyles(colors), [colors]);
 
   const refreshingLive = useRef(false);
@@ -70,12 +73,12 @@ export default function Home() {
     setRefreshing(false);
   }, [refreshLive]);
 
-  async function persistParcel(updated: Parcel) {
+  const persistParcel = useCallback(async (updated: Parcel) => {
     const all = await loadParcels();
     const next = all.map((x) => (x.id === updated.id ? updated : x));
     await saveParcels(next); setParcels(next);
-  }
-  function confirmDelete(p: Parcel) {
+  }, []);
+  const confirmDelete = useCallback((p: Parcel) => {
     Alert.alert("Delete this order?",
       `${p.item} (${p.trackingId}) will be removed and will not be re-added from Gmail.`,
       [{ text: "Cancel", style: "cancel" },
@@ -85,8 +88,8 @@ export default function Home() {
           const next = all.filter((x) => x.id !== p.id);
           await saveParcels(next); setParcels(next);
         } }]);
-  }
-  function parcelMenu(p: Parcel) {
+  }, []);
+  const parcelMenu = useCallback((p: Parcel) => {
     const buttons = [];
     if (p.manualDelivered) {
       buttons.push({ text: "Undo delivered",
@@ -99,7 +102,8 @@ export default function Home() {
       onPress: () => confirmDelete(p) });
     buttons.push({ text: "Cancel", style: "cancel" as const });
     Alert.alert(p.item, `${p.courier} · ${p.trackingId}`, buttons);
-  }
+  }, [confirmDelete, persistParcel]);
+  const openParcel = useCallback((p: Parcel) => router.push(`/parcel/${p.id}`), [router]);
 
   const shown = sortParcels(parcels).filter((p) => filter === "All" || STATUS_LABEL[p.status] === filter);
   const inTransit = parcels.filter((p) => p.status === "shipped" || p.status === "ordered").length;
@@ -110,14 +114,20 @@ export default function Home() {
     <View style={s.wrap}>
       <FlatList
         data={shown}
+        key={`cols-${layout.columns}`}
+        numColumns={layout.columns}
+        columnWrapperStyle={layout.columns > 1 ? { gap: 12 } : undefined}
         keyExtractor={(p) => p.id}
-        contentContainerStyle={{ padding: 20, paddingBottom: 130, gap: 12 }}
+        initialNumToRender={8} maxToRenderPerBatch={8} windowSize={7}
+        updateCellsBatchingPeriod={50} removeClippedSubviews
+        contentContainerStyle={{ padding: layout.pagePadding,
+          paddingBottom: 130 + insets.bottom, gap: 12, width: "100%",
+          maxWidth: layout.contentMaxWidth, alignSelf: "center" }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh}
           tintColor={colors.accentIcon} colors={[colors.accent]} />}
         ListHeaderComponent={(
           <View>
-            <LinearGradient colors={colors.heroGradient} start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }} style={s.hero}>
+            <View style={s.hero}>
               <View style={s.heroRow}>
                 <View style={s.logo}><Ionicons name="cube" size={22} color={colors.onAccent} /></View>
                 <View style={{ flex: 1 }}>
@@ -136,7 +146,7 @@ export default function Home() {
                   </View>
                 ))}
               </View>
-            </LinearGradient>
+            </View>
 
 
             <View style={s.row}>
@@ -159,43 +169,11 @@ export default function Home() {
           </View>
         )}
         renderItem={({ item: p }) => (
-          <Pressable onPress={() => router.push(`/parcel/${p.id}`)}
-            onLongPress={() => parcelMenu(p)}
-            style={({ pressed }) => [s.card, pressed && s.cardPressed]}>
-            <View style={s.cardTop}>
-              {p.productImageUrl ? (
-                <Image source={{ uri: p.productImageUrl }} style={s.thumb}
-                  resizeMode="cover" />
-              ) : (
-                <View style={[s.iconBox, { backgroundColor: `${statusColor(p.status, scheme, colors.accent, colors.accentIcon)}22` }]}>
-                  <Ionicons name={p.status === "delivered" ? "checkmark-done" : "cube-outline"}
-                    size={20} color={statusColor(p.status, scheme, colors.accent, colors.accentIcon)} />
-                </View>
-              )}
-              <View style={{ flex: 1 }}>
-                <Text style={s.item} numberOfLines={2}>{p.item}</Text>
-                {!!orderSummary(p) && (
-                  <Text style={s.order} numberOfLines={1}>{orderSummary(p)}</Text>
-                )}
-                <Text style={s.meta}>{p.courier} · {p.trackingId}</Text>
-                {!!routeSummary(p) && (
-                  <Text style={s.route}><Ionicons name="location-outline" size={12} color={colors.accentIcon} /> {routeSummary(p)}</Text>
-                )}
-              </View>
-              <View style={{ alignItems: "flex-end" }}>
-                <Pressable onPress={() => parcelMenu(p)} hitSlop={10}
-                  accessibilityLabel="Parcel options" style={s.menuBtn}>
-                  <Ionicons name="ellipsis-horizontal" size={18} color={colors.textMuted} />
-                </Pressable>
-                <Text style={[s.status, { color: statusColor(p.status, scheme, colors.accent, colors.accentIcon) }]}>{STATUS_LABEL[p.status]}</Text>
-                <Text style={s.eta}>{etaFor(p)}</Text>
-              </View>
-            </View>
-            <ProgressBar value={STATUS_PROGRESS[p.status]} color={statusColor(p.status, scheme, colors.accent, colors.accentIcon)} />
-          </Pressable>
+          <ParcelCard p={p} s={s} colors={colors} scheme={scheme}
+            onPress={openParcel} onMenu={parcelMenu} />
         )}
       />
-      <View style={s.actions}>
+      <View style={[s.actions, { bottom: insets.bottom + 16, left: layout.pagePadding, right: layout.pagePadding }]}>
         <Link href="/add" asChild>
           <Pressable style={({ pressed }) => [s.btn, pressed && s.pressed]}>
             <Ionicons name="add" size={20} color={colors.onAccent} />
@@ -207,9 +185,54 @@ export default function Home() {
   );
 }
 
+
+type Styles = ReturnType<typeof makeStyles>;
+const ParcelCard = memo(function ParcelCard({ p, s, colors, scheme, onPress, onMenu }: {
+  p: Parcel; s: Styles; colors: ThemeColors; scheme: "light" | "dark";
+  onPress: (p: Parcel) => void; onMenu: (p: Parcel) => void;
+}) {
+  const sc = statusColor(p.status, scheme, colors.accent, colors.accentIcon);
+  return (
+    <Pressable onPress={() => onPress(p)} onLongPress={() => onMenu(p)}
+      accessibilityRole="button" accessibilityLabel={`${p.item}, ${STATUS_LABEL[p.status]}, ${etaFor(p)}`}
+      style={({ pressed }) => [s.card, pressed && s.cardPressed]}>
+      <View style={s.cardTop}>
+        {p.productImageUrl ? (
+          <Image source={{ uri: p.productImageUrl, cache: "force-cache" }}
+            style={s.thumb} resizeMode="cover" resizeMethod="resize" fadeDuration={0} />
+        ) : (
+          <View style={[s.iconBox, { backgroundColor: `${sc}22` }]}>
+            <Ionicons name={p.status === "delivered" ? "checkmark-done" : "cube-outline"}
+              size={20} color={sc} />
+          </View>
+        )}
+        <View style={{ flex: 1 }}>
+          <Text style={s.item} numberOfLines={2}>{p.item}</Text>
+          {!!orderSummary(p) && <Text style={s.order} numberOfLines={1}>{orderSummary(p)}</Text>}
+          <Text style={s.meta} numberOfLines={1}>{p.courier} · {p.trackingId}</Text>
+          {!!routeSummary(p) && (
+            <Text style={s.route} numberOfLines={1}>
+              <Ionicons name="location-outline" size={12} color={colors.accentIcon} /> {routeSummary(p)}
+            </Text>
+          )}
+        </View>
+        <View style={{ alignItems: "flex-end" }}>
+          <Pressable onPress={() => onMenu(p)} hitSlop={8}
+            accessibilityLabel="Parcel options" style={s.menuBtn}>
+            <Ionicons name="ellipsis-horizontal" size={18} color={colors.textMuted} />
+          </Pressable>
+          <Text style={[s.status, { color: sc }]}>{STATUS_LABEL[p.status]}</Text>
+          <Text style={s.eta}>{etaFor(p)}</Text>
+        </View>
+      </View>
+      <ProgressBar value={STATUS_PROGRESS[p.status]} color={sc} />
+    </Pressable>
+  );
+});
+
 function makeStyles(c: ThemeColors) { return StyleSheet.create({
   wrap: { flex: 1, backgroundColor: c.bg },
-  hero: { borderRadius: 24, borderWidth: 1, borderColor: c.border, padding: 20, marginBottom: 14 },
+  hero: { borderRadius: 24, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, padding: 20, marginBottom: 14 },
   heroRow: { flexDirection: "row", alignItems: "center", gap: 14 },
   logo: { width: 48, height: 48, borderRadius: 16, backgroundColor: c.accent,
     alignItems: "center", justifyContent: "center" },
@@ -220,11 +243,11 @@ function makeStyles(c: ThemeColors) { return StyleSheet.create({
   statN: { color: c.text, fontSize: 24, fontWeight: "800" },
   statL: { color: c.textMuted, fontSize: 12, fontWeight: "600" },
   row: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 4 },
-  chip: { borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 9 },
+  chip: { borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, borderRadius: 999, paddingHorizontal: 16, minHeight: 44, justifyContent: "center" },
   chipOn: { backgroundColor: c.accent, borderColor: c.accent },
   chipT: { color: c.textSecondary, fontWeight: "600" }, chipTOn: { color: c.onAccent },
   pressed: { opacity: 0.75, transform: [{ scale: 0.98 }] },
-  card: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.border,
+  card: { flex: 1, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border,
     borderRadius: 20, padding: 16, gap: 14 },
   cardPressed: { backgroundColor: c.pressedCard, transform: [{ scale: 0.99 }] },
   cardTop: { flexDirection: "row", alignItems: "center", gap: 12 },
@@ -235,15 +258,15 @@ function makeStyles(c: ThemeColors) { return StyleSheet.create({
   item: { color: c.text, fontSize: 16, fontWeight: "700" },
   meta: { color: c.textMuted, marginTop: 3, fontSize: 13 },
   route: { color: c.textSecondary, marginTop: 4, fontSize: 13, fontWeight: "600" },
-  menuBtn: { padding: 2, marginBottom: 2 },
+  menuBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center", marginTop: -10, marginRight: -10 },
   status: { fontWeight: "700", textAlign: "right", fontSize: 13 },
   eta: { color: c.textMuted, textAlign: "right", marginTop: 3, fontSize: 13 },
   track: { height: 6, borderRadius: 3, backgroundColor: c.track, overflow: "hidden" },
-  fill: { height: "100%", borderRadius: 3 },
+  fill: { height: "100%", width: "100%", borderRadius: 3, transformOrigin: "0% 50%" },
   empty: { alignItems: "center", gap: 8, paddingVertical: 48, paddingHorizontal: 24 },
   emptyT: { color: c.text, fontWeight: "700", fontSize: 17 },
   emptyMeta: { textAlign: "center", lineHeight: 19 },
-  actions: { position: "absolute", left: 20, right: 20, bottom: 28, flexDirection: "row", gap: 12 },
+  actions: { position: "absolute", flexDirection: "row", gap: 12, maxWidth: 1080, alignSelf: "center", width: "100%" },
   btn: { flex: 1, flexDirection: "row", gap: 6, backgroundColor: c.accent, borderRadius: 16,
     padding: 16, alignItems: "center", justifyContent: "center" },
   btnT: { color: c.onAccent, fontWeight: "800", fontSize: 16 },

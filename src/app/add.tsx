@@ -164,7 +164,7 @@ export default function Add() {
 }
 
 function makeStyles(c: ThemeColors) { return StyleSheet.create({
-  wrap: { flex: 1, backgroundColor: c.bg, padding: 20 },
+  wrap: { flex: 1, backgroundColor: c.bg, padding: 20, width: "100%", maxWidth: 820, alignSelf: "center" },
   label: { color: c.textSecondary, fontWeight: "700", marginTop: 18, marginBottom: 8 },
   input: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.border,
     borderRadius: 14, color: c.text, padding: 16, fontSize: 16 },
@@ -178,10 +178,10 @@ function makeStyles(c: ThemeColors) { return StyleSheet.create({
   btnT: { color: c.onAccent, fontWeight: "800", fontSize: 16 },
   backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "flex-end" },
   sheet: { backgroundColor: c.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24,
-    padding: 20, paddingBottom: 32, maxHeight: "75%" },
+    padding: 20, paddingBottom: 32, maxHeight: "85%", width: "100%", maxWidth: 640, alignSelf: "center" },
   sheetTitle: { color: c.text, fontWeight: "800", fontSize: 17, marginBottom: 8 },
   option: { flexDirection: "row", alignItems: "center", justifyContent: "space-between",
-    paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth,
+    minHeight: 52, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: c.border },
   optionT: { color: c.textSecondary, fontSize: 16 },
   optionTOn: { color: c.text, fontWeight: "800" },

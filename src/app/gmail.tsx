@@ -263,7 +263,7 @@ export default function Gmail() {
   }
 
   return (
-    <ScrollView style={s.wrap} contentContainerStyle={{ paddingBottom: 40 }}>
+    <ScrollView style={s.wrap} contentContainerStyle={{ padding: 20, paddingBottom: 64, width: "100%", maxWidth: 820, alignSelf: "center" }}>
       <Text style={s.h}>Orders from Gmail</Text>
       <Text style={s.body}>Connect Gmail (read-only) and Trackly finds shipping emails from
         Amazon, Flipkart, Myntra, Meesho, Delhivery, Blue Dart, DTDC and Ekart.
@@ -355,7 +355,7 @@ export default function Gmail() {
   );
 }
 function makeStyles(c: ThemeColors) { return StyleSheet.create({
-  wrap: { flex: 1, backgroundColor: c.bg, padding: 20 },
+  wrap: { flex: 1, backgroundColor: c.bg },
   h: { color: c.text, fontSize: 26, fontWeight: "800" },
   body: { color: c.textSecondary, lineHeight: 22, marginTop: 12 },
   card: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderRadius: 18, padding: 20, marginTop: 20, gap: 8 },

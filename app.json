@@ -1,23 +1,50 @@
 {
   "expo": {
     "android": {
-      "package": "com.trackly.app",
-      "versionCode": 1
+      "package": "com.aniruthreddy.trackly",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#000000"
+      },
+      "predictiveBackGestureEnabled": false
     },
     "backgroundColor": "#000000",
     "ios": {
-      "bundleIdentifier": "com.trackly.app",
-      "supportsTablet": true
+      "bundleIdentifier": "com.aniruthreddy.trackly",
+      "buildNumber": "1",
+      "supportsTablet": true,
+      "requireFullScreen": false,
+      "infoPlist": {
+        "CADisableMinimumFrameDurationOnPhone": true,
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "name": "Trackly",
-    "orientation": "portrait",
+    "orientation": "default",
     "plugins": [
-      "expo-router"
+      "expo-router",
+      "./plugins/withProMotion.js",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash.png",
+          "imageWidth": 220,
+          "resizeMode": "contain",
+          "backgroundColor": "#000000"
+        }
+      ]
     ],
     "scheme": "trackly",
     "slug": "trackly",
     "userInterfaceStyle": "automatic",
     "version": "1.0.0",
-    "owner": "aniruthreddy"
+    "owner": "aniruthreddy",
+    "icon": "./assets/icon.png",
+    "extra": {
+      "eas": {
+        "projectId": "REPLACE_AFTER_EAS_INIT"
+      }
+    }
   }
 }

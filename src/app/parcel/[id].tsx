@@ -42,7 +42,7 @@ export default function Detail() {
   }, [id]);
   useEffect(() => {
     if (p) Animated.timing(anim, { toValue: STATUS_PROGRESS[p.status],
-      duration: 800, useNativeDriver: false }).start();
+      duration: 500, useNativeDriver: true }).start();
   }, [anim, p]);
   if (!p) return <View style={s.wrap}><Text style={s.sub}>Parcel not found.</Text></View>;
   async function refresh() {
@@ -96,11 +96,11 @@ export default function Detail() {
   const display: Parcel = { ...p, originCity: origin?.name ?? p.originCity,
     currentCity: current?.name ?? p.currentCity };
   return (
-    <ScrollView style={s.wrap} contentContainerStyle={{ paddingBottom: 48 }}>
+    <ScrollView style={s.wrap} contentContainerStyle={{ padding: 20, paddingBottom: 64, width: "100%", maxWidth: 820, alignSelf: "center" }}>
       <View style={s.headerRow}>
         {!!p.productImageUrl && (
           <Image source={{ uri: p.productImageUrl }} style={s.headerThumb}
-            resizeMode="cover" />
+            resizeMode="cover" resizeMethod="resize" fadeDuration={0} />
         )}
         <View style={{ flex: 1 }}>
           <Text style={s.item}>{p.item}</Text>
@@ -115,7 +115,7 @@ export default function Detail() {
       </View>
       <View style={s.track}>
         <Animated.View style={[s.fill, { backgroundColor: statusColor(p.status, scheme, colors.accent, colors.accentIcon),
-          width: anim.interpolate({ inputRange: [0, 1], outputRange: ["0%", "100%"] }) }]} />
+          transform: [{ scaleX: anim }] }]} />
       </View>
 
       <View style={s.routeCard}>
@@ -261,7 +261,7 @@ function OrderDetails({ parcel: p, styles: s, colors }: {
 }
 
 function makeStyles(c: ThemeColors) { return StyleSheet.create({
-  wrap: { flex: 1, backgroundColor: c.bg, padding: 20 }, item: { color: c.text, fontSize: 26, fontWeight: "800" },
+  wrap: { flex: 1, backgroundColor: c.bg }, item: { color: c.text, fontSize: 26, fontWeight: "800" },
   headerRow: { flexDirection: "row", gap: 14, alignItems: "center" },
   headerThumb: { width: 72, height: 72, borderRadius: 18, backgroundColor: c.statBg,
     borderWidth: 1, borderColor: c.border },
@@ -276,7 +276,7 @@ function makeStyles(c: ThemeColors) { return StyleSheet.create({
   statusRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 16 },
   status: { fontWeight: "800", fontSize: 17 }, eta: { color: c.textMuted, fontWeight: "600" },
   track: { height: 8, borderRadius: 4, backgroundColor: c.track, overflow: "hidden", marginTop: 12 },
-  fill: { height: "100%", borderRadius: 4 },
+  fill: { height: "100%", width: "100%", borderRadius: 4, transformOrigin: "0% 50%" },
   routeCard: { flexDirection: "row", gap: 12, alignItems: "center", backgroundColor: c.surface,
     borderWidth: 1, borderColor: c.border, borderRadius: 18, padding: 16, marginTop: 20 },
   routeT: { color: c.text, fontWeight: "800", fontSize: 16 },

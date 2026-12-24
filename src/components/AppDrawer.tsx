@@ -1,12 +1,11 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { Animated, Dimensions, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { usePathname, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import Constants from "expo-constants";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ThemeColors, useTheme } from "@/lib/theme";
 
-const DRAWER_WIDTH = Math.min(300, Dimensions.get("window").width * 0.82);
 
 const DrawerContext = createContext<{ openDrawer: () => void; closeDrawer: () => void }>({
   openDrawer: () => {},
@@ -27,7 +26,7 @@ export function HamburgerButton() {
     </Pressable>
   );
 }
-const hb = StyleSheet.create({ btn: { paddingHorizontal: 4, paddingVertical: 2 } });
+const hb = StyleSheet.create({ btn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" } });
 
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
 interface Item { label: string; sub?: string; icon: IconName; href: string }
@@ -46,6 +45,8 @@ export function DrawerProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
+  const { width: winW } = useWindowDimensions();
+  const drawerWidth = Math.min(340, winW * 0.85);
   const { colors, preference } = useTheme();
   const s = useMemo(() => makeStyles(colors), [colors]);
 
@@ -80,9 +81,9 @@ export function DrawerProvider({ children }: { children: ReactNode }) {
             </Animated.View>
             <Animated.View style={[s.drawer, {
               paddingTop: insets.top + 20,
-              paddingBottom: insets.bottom + 20,
+              paddingBottom: insets.bottom + 20, width: drawerWidth,
               transform: [{ translateX: anim.interpolate({
-                inputRange: [0, 1], outputRange: [-DRAWER_WIDTH - 24, 0] }) }],
+                inputRange: [0, 1], outputRange: [-drawerWidth - 24, 0] }) }],
             }]}>
               <View style={s.head}>
                 <View style={s.logo}><Ionicons name="cube" size={22} color={colors.onAccent} /></View>
@@ -133,7 +134,7 @@ function makeStyles(c: ThemeColors) {
   return StyleSheet.create({
     overlay: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: c.overlay },
     drawer: {
-      position: "absolute", left: 0, top: 0, bottom: 0, width: DRAWER_WIDTH,
+      position: "absolute", left: 0, top: 0, bottom: 0,
       backgroundColor: c.surface, borderRightWidth: 1, borderRightColor: c.border,
       paddingHorizontal: 18,
       shadowColor: "#000", shadowOpacity: 0.3, shadowRadius: 18,
@@ -145,7 +146,7 @@ function makeStyles(c: ThemeColors) {
     appName: { color: c.text, fontSize: 22, fontWeight: "800" },
     appSub: { color: c.textMuted, fontSize: 12, marginTop: 1 },
     items: { gap: 4 },
-    item: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 13,
+    item: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 52, paddingVertical: 10,
       paddingHorizontal: 12, borderRadius: 14 },
     itemActive: { backgroundColor: c.surfaceAlt },
     itemPressed: { opacity: 0.7 },

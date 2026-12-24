@@ -290,7 +290,11 @@ Deploy prints the service URL, e.g.
 1. Gmail review-before-adding is in — connect + Sync now, tick orders, Add selected.
 2. Live tracking is in (ShipTrack no-key + 3 free key providers) — test with a real parcel; add free keys for more coverage.
 3. Accounts + Supabase sync, push notifications.
-4. App icon, EAS builds for Play Store / App Store.
+4. Public release prep is in: icon/splash, `eas.json` (dev/preview/
+   production AAB+iOS), bundle ID `com.aniruthreddy.trackly`, 120Hz
+   ProMotion, foldable/tablet responsive layout, privacy/terms/store
+   copy in `docs/`. Remaining account steps + Gmail-verification and
+   persistent-DB blockers: `docs/RELEASE_CHECKLIST.md`.
 
 ---
 

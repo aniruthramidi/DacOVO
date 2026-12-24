@@ -45,7 +45,7 @@ export default function Settings() {
   }
 
   return (
-    <ScrollView style={s.wrap} contentContainerStyle={{ paddingBottom: 48 }}>
+    <ScrollView style={s.wrap} contentContainerStyle={{ padding: 20, paddingBottom: 64, width: "100%", maxWidth: 820, alignSelf: "center" }}>
       <Text style={s.section}>Appearance</Text>
       <View style={s.card}>
         {themeOptions(accentOption(accent).label).map((opt, i) => {
@@ -149,7 +149,7 @@ export default function Settings() {
 
 function makeStyles(c: ThemeColors) {
   return StyleSheet.create({
-    wrap: { flex: 1, backgroundColor: c.bg, padding: 20 },
+    wrap: { flex: 1, backgroundColor: c.bg },
     section: { color: c.text, fontWeight: "800", fontSize: 17, marginTop: 8, marginBottom: 12 },
     card: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.border,
       borderRadius: 18, paddingHorizontal: 16, marginBottom: 8 },

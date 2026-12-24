@@ -96,3 +96,63 @@ export type Ship24Result = TrackingResult;
 export type Ship24Outcome = TrackingOutcome;
 export const ship24Track = trackingTrack;
 export const ship24Refresh = trackingRefresh;
+
+// --- Gmail auto-add (read-only; tokens stay on the backend) ---
+// The app keeps only the backend session id and sends it as a header,
+// because native apps don't share the browser's cookie jar.
+const GMAIL_SESSION_KEY = "trackly.gmailSession.v1";
+
+export interface GmailStatus {
+  configured: boolean; missing: string[]; connected: boolean;
+  email: string | null; message: string | null;
+}
+export interface GmailParcel {
+  tracking_id: string; courier: string; item: string | null;
+  status: Status; source: string;
+  origin_city: string | null; destination_city: string | null;
+  current_city: string | null; email_subject: string | null;
+}
+export type GmailOutcome<T> =
+  | { ok: true; data: T }
+  | { ok: false; message: string };
+
+async function gmailCall<T>(path: string, init?: RequestInit): Promise<GmailOutcome<T>> {
+  try {
+    const base = await getBackendUrl();
+    const sid = await AsyncStorage.getItem(GMAIL_SESSION_KEY);
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 90000);
+    const r = await fetch(`${base}${path}`, { ...init, signal: ctrl.signal,
+      headers: { "Content-Type": "application/json",
+        ...(sid ? { "X-Trackly-Session": sid } : {}) } });
+    clearTimeout(timer);
+    const data = await r.json().catch(() => ({}));
+    if (r.ok) return { ok: true, data: data as T };
+    return { ok: false, message: data.detail ?? `Backend error ${r.status}` };
+  } catch {
+    return { ok: false,
+      message: "Backend not reachable. Check your connection and try again." };
+  }
+}
+
+export async function gmailStart(): Promise<GmailOutcome<{ authUrl: string }>> {
+  const r = await gmailCall<{ authUrl: string; sessionId: string }>(
+    "/api/gmail/auth/start");
+  if (r.ok && r.data.sessionId) {
+    await AsyncStorage.setItem(GMAIL_SESSION_KEY, r.data.sessionId);
+  }
+  return r;
+}
+export function gmailStatus() {
+  return gmailCall<GmailStatus>("/api/gmail/status");
+}
+export function gmailSync() {
+  return gmailCall<{ scanned: number; count: number; parcels: GmailParcel[] }>(
+    "/api/gmail/sync", { method: "POST" });
+}
+export async function gmailLogout(): Promise<GmailOutcome<{ ok: boolean }>> {
+  const r = await gmailCall<{ ok: boolean }>("/api/gmail/logout",
+    { method: "POST" });
+  await AsyncStorage.removeItem(GMAIL_SESSION_KEY);
+  return r;
+}

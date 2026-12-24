@@ -1,45 +1,153 @@
-import { useMemo, useState } from "react";
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { getBackendUrl } from "@/lib/backend";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { ActivityIndicator, AppState, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { gmailLogout, gmailStart, gmailStatus, gmailSync, GmailStatus } from "@/lib/backend";
+import { etaFor, loadParcels, makeTimeline, Parcel, saveParcels } from "@/lib/parcels";
 import { ThemeColors, useTheme } from "@/lib/theme";
 
 export default function Gmail() {
+  const [status, setStatus] = useState<GmailStatus | null>(null);
+  const [busy, setBusy] = useState<"connect" | "sync" | "logout" | null>(null);
   const [msg, setMsg] = useState("");
   const { colors } = useTheme();
   const s = useMemo(() => makeStyles(colors), [colors]);
+
+  const refresh = useCallback(async () => {
+    const r = await gmailStatus();
+    if (r.ok) setStatus(r.data);
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    gmailStatus().then((r) => { if (alive && r.ok) setStatus(r.data); });
+    // Re-check when the user returns from the Google sign-in browser.
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") {
+        gmailStatus().then((r) => { if (alive && r.ok) setStatus(r.data); });
+      }
+    });
+    return () => { alive = false; sub.remove(); };
+  }, []);
+
   async function connect() {
-    try {
-      const r = await fetch(`${await getBackendUrl()}/api/gmail/auth/start`);
-      const data = await r.json();
-      if (r.ok && data.authUrl) { await Linking.openURL(data.authUrl); setMsg("Finish Google sign-in in the browser, then come back."); }
-      else setMsg(data.detail ?? "Backend not reachable. Check your connection and Backend URL in Settings.");
-    } catch { setMsg("Backend not reachable. Check your connection and Backend URL in Settings."); }
+    setBusy("connect"); setMsg("");
+    const r = await gmailStart();
+    setBusy(null);
+    if (r.ok && r.data.authUrl) {
+      await Linking.openURL(r.data.authUrl);
+      setMsg("Finish Google sign-in in the browser, then come back and tap Sync now.");
+    } else if (!r.ok) setMsg(r.message);
   }
+
+  async function sync() {
+    setBusy("sync"); setMsg("");
+    const r = await gmailSync();
+    if (!r.ok) { setBusy(null); setMsg(r.message); refresh(); return; }
+    const existing = await loadParcels();
+    const known = new Set(existing.map((p) => p.trackingId.toUpperCase()));
+    const fresh: Parcel[] = [];
+    for (const g of r.data.parcels) {
+      const key = g.tracking_id.toUpperCase();
+      if (known.has(key)) continue;
+      known.add(key);
+      const route = {
+        originCity: g.origin_city ?? undefined,
+        destinationCity: g.destination_city ?? undefined,
+        currentCity: g.current_city ?? undefined,
+      };
+      const parcel: Parcel = {
+        id: `email-${key}`,
+        trackingId: g.tracking_id,
+        courier: g.courier || "Other",
+        item: g.item || g.email_subject || "Parcel from email",
+        status: g.status,
+        source: "email",
+        eta: "",
+        ...route,
+        timeline: makeTimeline(g.status, route),
+      };
+      parcel.eta = etaFor(parcel);
+      fresh.push(parcel);
+    }
+    if (fresh.length) await saveParcels([...fresh, ...existing]);
+    setBusy(null);
+    setMsg(fresh.length
+      ? `Added ${fresh.length} parcel${fresh.length === 1 ? "" : "s"} from Gmail ` +
+        `(scanned ${r.data.scanned} shipping emails). Check Home.`
+      : r.data.count
+        ? "Already up to date - every parcel in your Gmail is already tracked."
+        : `No parcels found in the last 90 days (scanned ${r.data.scanned} emails).`);
+    refresh();
+  }
+
+  async function disconnect() {
+    setBusy("logout"); setMsg("");
+    await gmailLogout();
+    setBusy(null);
+    setStatus((prev) => prev ? { ...prev, connected: false, email: null } : prev);
+    setMsg("Gmail disconnected. Parcels already added stay in Trackly.");
+    refresh();
+  }
+
+  const connected = status?.connected;
+  const notConfigured = status && !status.configured;
   return (
     <ScrollView style={s.wrap}>
       <Text style={s.h}>Auto-add from Gmail</Text>
       <Text style={s.body}>Connect Gmail (read-only) and Trackly finds shipping emails from
         Amazon, Flipkart, Myntra, Meesho, Delhivery, Blue Dart, DTDC and Ekart, then adds each
         parcel automatically. We never send or delete mail.</Text>
+
       <View style={s.card}>
-        {["1. Tap Connect Gmail", "2. Sign in with Google and allow read-only access",
-          "3. New shipping emails become parcels automatically"].map((t) =>
-          <Text key={t} style={s.step}>{t}</Text>)}
+        <Text style={s.statusLabel}>
+          {status === null ? "Checking connection…"
+            : connected ? `Connected${status.email ? ` · ${status.email}` : ""}`
+            : notConfigured ? "Backend not set up yet"
+            : "Not connected"}
+        </Text>
+        <Text style={s.statusSub}>
+          {connected
+            ? "Tap Sync now to import parcels from the last 90 days of shipping emails."
+            : notConfigured
+              ? status.message ?? "Add the Google env vars in Vercel, then redeploy."
+              : "1. Tap Connect Gmail\n2. Sign in with Google and allow read-only access\n3. Come back and tap Sync now"}
+        </Text>
       </View>
-      <Pressable style={s.btn} onPress={connect}><Text style={s.btnT}>Connect Gmail</Text></Pressable>
+
+      {connected ? (
+        <>
+          <Pressable style={s.btn} onPress={sync} disabled={busy !== null}>
+            {busy === "sync"
+              ? <ActivityIndicator color={colors.onAccent} />
+              : <Text style={s.btnT}>Sync now</Text>}
+          </Pressable>
+          <Pressable style={s.btnGhost} onPress={disconnect} disabled={busy !== null}>
+            <Text style={s.btnGhostT}>{busy === "logout" ? "Disconnecting…" : "Disconnect Gmail"}</Text>
+          </Pressable>
+        </>
+      ) : (
+        <Pressable style={s.btn} onPress={connect} disabled={busy !== null}>
+          {busy === "connect"
+            ? <ActivityIndicator color={colors.onAccent} />
+            : <Text style={s.btnT}>Connect Gmail</Text>}
+        </Pressable>
+      )}
       {!!msg && <Text style={s.msg}>{msg}</Text>}
-      <Text style={s.note}>Google credentials live only in the backend (Vercel env vars).
-        No secrets ever go in the app.</Text>
+      <Text style={s.note}>Google credentials and tokens live only in the backend
+        (Vercel env vars). No secrets ever go in the app.</Text>
     </ScrollView>
   );
 }
 function makeStyles(c: ThemeColors) { return StyleSheet.create({
-  wrap: { flex: 1, backgroundColor: c.bg, padding: 20 }, h: { color: c.text, fontSize: 26, fontWeight: "800" },
+  wrap: { flex: 1, backgroundColor: c.bg, padding: 20 },
+  h: { color: c.text, fontSize: 26, fontWeight: "800" },
   body: { color: c.textSecondary, lineHeight: 22, marginTop: 12 },
-  card: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderRadius: 18, padding: 20, marginTop: 20, gap: 12 },
-  step: { color: c.text, fontSize: 15 },
+  card: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderRadius: 18, padding: 20, marginTop: 20, gap: 8 },
+  statusLabel: { color: c.accentIcon, fontSize: 16, fontWeight: "800" },
+  statusSub: { color: c.text, fontSize: 15, lineHeight: 22 },
   btn: { backgroundColor: c.accent, borderRadius: 16, padding: 18, alignItems: "center", marginTop: 24 },
   btnT: { color: c.onAccent, fontWeight: "800", fontSize: 16 },
+  btnGhost: { borderWidth: 1, borderColor: c.borderStrong, borderRadius: 16, padding: 16, alignItems: "center", marginTop: 12 },
+  btnGhostT: { color: c.text, fontWeight: "700", fontSize: 15 },
   msg: { color: c.accentIcon, marginTop: 16, lineHeight: 21 },
-  note: { color: c.textMuted, marginTop: 20, lineHeight: 20 },
+  note: { color: c.textMuted, marginTop: 20, lineHeight: 20, paddingBottom: 32 },
 }); }

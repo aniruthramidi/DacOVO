@@ -1,0 +1,414 @@
+from __future__ import annotations
+from typing import Optional
+"""Gmail OAuth + inbox sync for Trackly (read-only).
+
+Env (backend only, e.g. Vercel env vars — never in the app or git):
+  GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET,
+  GOOGLE_REDIRECT_URI (default: the live Vercel callback)
+
+Flow: /api/gmail/auth/start creates a pending session + CSRF state and
+returns the Google consent URL. The browser callback exchanges the code
+for tokens, stores them server-side in a /tmp session store (ephemeral on
+Vercel — reconnect after a cold start) and sets a secure HttpOnly cookie.
+Native apps don't share the browser cookie jar, so the app also keeps the
+session id and sends it as the X-Trackly-Session header; either works.
+Tokens never leave the backend.
+"""
+import base64, html, json, os, re, secrets, threading, time
+import urllib.error, urllib.parse, urllib.request
+from .parser import parse_email
+
+DEFAULT_REDIRECT = "https://trackly-beta-three.vercel.app/api/gmail/auth/callback"
+SCOPE = "https://www.googleapis.com/auth/gmail.readonly"
+AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
+TOKEN_URL = "https://oauth2.googleapis.com/token"
+REVOKE_URL = "https://oauth2.googleapis.com/revoke"
+GMAIL_API = "https://gmail.googleapis.com/gmail/v1/users/me"
+COOKIE_NAME = "trackly_gmail_session"
+SESSION_HEADER = "x-trackly-session"
+STATE_TTL = 600          # 10 minutes to finish Google sign-in
+SESSION_TTL = 60 * 60 * 24 * 30
+SEARCH_QUERY = (
+    "newer_than:90d (tracking OR shipped OR dispatched OR "
+    '"out for delivery" OR delivered OR shipment OR parcel OR courier OR '
+    "amazon OR flipkart OR myntra OR meesho OR delhivery OR bluedart OR "
+    "dtdc OR ekart OR xpressbees OR shadowfax)"
+)
+MAX_MESSAGES = 50
+
+
+class GmailError(Exception):
+    def __init__(self, status: int, message: str):
+        super().__init__(message)
+        self.status, self.message = status, message
+
+
+def client_id() -> str:
+    return (os.environ.get("GOOGLE_CLIENT_ID") or "").strip()
+
+
+def client_secret() -> str:
+    return (os.environ.get("GOOGLE_CLIENT_SECRET") or "").strip()
+
+
+def redirect_uri() -> str:
+    return (os.environ.get("GOOGLE_REDIRECT_URI") or "").strip() or DEFAULT_REDIRECT
+
+
+def missing_env() -> list:
+    missing = []
+    if not client_id():
+        missing.append("GOOGLE_CLIENT_ID")
+    if not client_secret():
+        missing.append("GOOGLE_CLIENT_SECRET")
+    return missing
+
+
+def configured() -> bool:
+    return not missing_env()
+
+
+def not_configured_message() -> str:
+    missing = missing_env()
+    if missing == ["GOOGLE_CLIENT_SECRET"]:
+        return ("Gmail is almost set up: add GOOGLE_CLIENT_SECRET in "
+                "Vercel → trackly project → Settings → Environment "
+                "Variables, then redeploy. Never paste the secret in "
+                "chat, the app, or git.")
+    return ("Gmail not configured: add " + " and ".join(missing) +
+            " in Vercel → trackly project → Settings → Environment "
+            "Variables, then redeploy. Never paste secrets in chat, "
+            "the app, or git.")
+
+
+# --- /tmp session store (ephemeral on Vercel/Cloud Run) -------------------
+_lock = threading.Lock()
+
+
+def _store_path() -> str:
+    return (os.environ.get("TRACKLY_GMAIL_SESSIONS")
+            or "/tmp/trackly_gmail_sessions.json")
+
+
+def _load() -> dict:
+    try:
+        with open(_store_path(), "r", encoding="utf-8") as f:
+            data = json.load(f)
+        if isinstance(data, dict):
+            data.setdefault("sessions", {})
+            data.setdefault("states", {})
+            return data
+    except Exception:
+        pass
+    return {"sessions": {}, "states": {}}
+
+
+def _save(data: dict) -> None:
+    path = _store_path()
+    parent = os.path.dirname(os.path.abspath(path))
+    os.makedirs(parent, exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f)
+    try:
+        os.chmod(tmp, 0o600)
+    except OSError:
+        pass
+    os.replace(tmp, path)
+
+
+def _prune(data: dict) -> None:
+    now = time.time()
+    data["states"] = {k: v for k, v in data["states"].items()
+                      if v.get("expires", 0) > now}
+    data["sessions"] = {k: v for k, v in data["sessions"].items()
+                        if v.get("expires", 0) > now}
+
+
+def start_auth() -> dict:
+    """Create a pending session + state, return the Google consent URL."""
+    if not configured():
+        raise GmailError(503, not_configured_message())
+    sid = secrets.token_urlsafe(32)
+    state = secrets.token_urlsafe(32)
+    with _lock:
+        data = _load(); _prune(data)
+        data["sessions"][sid] = {"connected": False,
+                                 "created": time.time(),
+                                 "expires": time.time() + SESSION_TTL}
+        data["states"][state] = {"sid": sid,
+                                 "expires": time.time() + STATE_TTL}
+        _save(data)
+    params = urllib.parse.urlencode({
+        "client_id": client_id(),
+        "redirect_uri": redirect_uri(),
+        "response_type": "code",
+        "scope": SCOPE,
+        "access_type": "offline",
+        "prompt": "consent",
+        "state": state,
+    })
+    return {"authUrl": f"{AUTH_URL}?{params}", "sessionId": sid}
+
+
+def _post_form(url: str, fields: dict) -> dict:
+    body = urllib.parse.urlencode(fields).encode()
+    req = urllib.request.Request(
+        url, data=body, method="POST",
+        headers={"Content-Type": "application/x-www-form-urlencoded"})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            return json.loads(resp.read().decode("utf-8", "replace") or "{}")
+    except urllib.error.HTTPError as e:
+        detail = ""
+        try:
+            payload = json.loads(e.read().decode("utf-8", "replace"))
+            detail = payload.get("error_description") or payload.get("error") or ""
+        except Exception:
+            pass
+        if "invalid_client" in detail or e.code == 401:
+            raise GmailError(502, "Google rejected the client credentials. "
+                             "Check GOOGLE_CLIENT_SECRET in Vercel env vars "
+                             "(it must match the Trackly Backend OAuth "
+                             "client), then redeploy and reconnect.")
+        raise GmailError(502, f"Google token exchange failed ({e.code})"
+                         + (f": {detail}" if detail else ""))
+    except Exception as e:  # network etc.
+        raise GmailError(502, f"Could not reach Google: {e}")
+
+
+def exchange_code(code: str) -> dict:
+    """Swap the OAuth code for tokens. Mocked in tests."""
+    return _post_form(TOKEN_URL, {
+        "code": code,
+        "client_id": client_id(),
+        "client_secret": client_secret(),
+        "redirect_uri": redirect_uri(),
+        "grant_type": "authorization_code",
+    })
+
+
+def refresh_tokens(refresh_token: str) -> dict:
+    return _post_form(TOKEN_URL, {
+        "refresh_token": refresh_token,
+        "client_id": client_id(),
+        "client_secret": client_secret(),
+        "grant_type": "refresh_token",
+    })
+
+
+def complete_auth(code: str, state: str) -> str:
+    """Validate state, exchange code, store tokens. Returns session id."""
+    if not configured():
+        raise GmailError(503, not_configured_message())
+    if not code:
+        raise GmailError(400, "No authorization code from Google. "
+                         "Go back to Trackly and tap Connect Gmail again.")
+    sid = None
+    with _lock:
+        data = _load(); _prune(data)
+        entry = data["states"].pop(state, None) if state else None
+        if entry:
+            sid = entry.get("sid")
+            _save(data)
+    if state and not sid:
+        raise GmailError(400, "This sign-in link expired or was already "
+                         "used. Go back to Trackly and tap Connect Gmail "
+                         "again.")
+    tokens = exchange_code(code)
+    access = tokens.get("access_token")
+    if not access:
+        raise GmailError(502, "Google did not return an access token. "
+                         "Try connecting again.")
+    if not sid:  # direct browser visit without app session: cookie only
+        sid = secrets.token_urlsafe(32)
+    email = None
+    try:
+        email = gmail_get(access, "/profile").get("emailAddress")
+    except GmailError:
+        pass
+    with _lock:
+        data = _load(); _prune(data)
+        previous = data["sessions"].get(sid, {})
+        data["sessions"][sid] = {
+            "connected": True,
+            "access_token": access,
+            # Google only sends a refresh token on first consent; keep old.
+            "refresh_token": tokens.get("refresh_token")
+                             or previous.get("refresh_token"),
+            "token_expires": time.time() + int(tokens.get("expires_in", 3600)),
+            "email": email,
+            "created": previous.get("created", time.time()),
+            "expires": time.time() + SESSION_TTL,
+        }
+        _save(data)
+    return sid
+
+
+def get_session(sid: Optional[str]) -> Optional[dict]:
+    if not sid:
+        return None
+    with _lock:
+        data = _load(); _prune(data)
+        session = data["sessions"].get(sid)
+        return dict(session) if session else None
+
+
+def status(sid: Optional[str]) -> dict:
+    session = get_session(sid)
+    connected = bool(session and session.get("connected"))
+    return {"configured": configured(),
+            "missing": missing_env(),
+            "connected": connected,
+            "email": session.get("email") if connected else None,
+            "message": None if configured() else not_configured_message()}
+
+
+def _access_token(sid: str, session: dict) -> str:
+    if session.get("access_token") and \
+            session.get("token_expires", 0) > time.time() + 60:
+        return session["access_token"]
+    refresh = session.get("refresh_token")
+    if not refresh:
+        raise GmailError(401, "Gmail session expired. Tap Connect Gmail "
+                         "again in Trackly.")
+    tokens = refresh_tokens(refresh)
+    access = tokens.get("access_token")
+    if not access:
+        raise GmailError(401, "Gmail session expired. Tap Connect Gmail "
+                         "again in Trackly.")
+    with _lock:
+        data = _load(); _prune(data)
+        if sid in data["sessions"]:
+            data["sessions"][sid]["access_token"] = access
+            data["sessions"][sid]["token_expires"] = \
+                time.time() + int(tokens.get("expires_in", 3600))
+            _save(data)
+    return access
+
+
+def logout(sid: Optional[str]) -> dict:
+    session = get_session(sid)
+    if sid:
+        with _lock:
+            data = _load(); _prune(data)
+            data["sessions"].pop(sid, None)
+            _save(data)
+    token = (session or {}).get("refresh_token") or \
+        (session or {}).get("access_token")
+    if token:
+        try:  # best effort: revoke at Google too
+            _post_form(REVOKE_URL, {"token": token})
+        except Exception:
+            pass
+    return {"ok": True, "connected": False}
+
+
+# --- Gmail API -------------------------------------------------------------
+def gmail_get(access_token: str, path: str, params: Optional[dict] = None) -> dict:
+    """GET a Gmail API path. Mocked in tests."""
+    url = GMAIL_API + path
+    if params:
+        url += "?" + urllib.parse.urlencode(params)
+    req = urllib.request.Request(url, headers={
+        "Authorization": f"Bearer {access_token}",
+        "Accept": "application/json",
+    })
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            return json.loads(resp.read().decode("utf-8", "replace") or "{}")
+    except urllib.error.HTTPError as e:
+        if e.code in (401, 403):
+            raise GmailError(401, "Gmail access expired or was revoked. "
+                             "Tap Connect Gmail again in Trackly.")
+        raise GmailError(502, f"Gmail API error ({e.code}). Try Sync again.")
+    except GmailError:
+        raise
+    except Exception as e:
+        raise GmailError(502, f"Could not reach Gmail: {e}")
+
+
+def _decode_body(data: str) -> str:
+    try:
+        padded = data + "=" * (-len(data) % 4)
+        return base64.urlsafe_b64decode(padded).decode("utf-8", "replace")
+    except Exception:
+        return ""
+
+
+def _strip_html(text: str) -> str:
+    text = re.sub(r"(?is)<(script|style).*?>.*?</\1>", " ", text)
+    text = re.sub(r"(?s)<[^>]+>", " ", text)
+    return re.sub(r"\s+", " ", html.unescape(text)).strip()
+
+
+def message_text(message: dict) -> tuple:
+    """(subject, sender, body_text) from a Gmail API full message."""
+    payload = message.get("payload") or {}
+    headers = {h.get("name", "").lower(): h.get("value", "")
+               for h in payload.get("headers", [])}
+    plain, rich = [], []
+
+    def walk(part: dict) -> None:
+        mime = part.get("mimeType", "")
+        body = (part.get("body") or {}).get("data")
+        if body and mime == "text/plain":
+            plain.append(_decode_body(body))
+        elif body and mime == "text/html":
+            rich.append(_strip_html(_decode_body(body)))
+        for child in part.get("parts") or []:
+            walk(child)
+
+    walk(payload)
+    body = "\n".join(plain).strip() or "\n".join(rich).strip()
+    snippet = message.get("snippet") or ""
+    if snippet and snippet not in body:
+        body = f"{snippet}\n{body}".strip()
+    return headers.get("subject", ""), headers.get("from", ""), body
+
+
+def sync(sid: Optional[str]) -> dict:
+    if not configured():
+        raise GmailError(503, not_configured_message())
+    session = get_session(sid)
+    if not session or not session.get("connected"):
+        raise GmailError(401, "Gmail not connected. Tap Connect Gmail "
+                         "in Trackly first.")
+    access = _access_token(sid, session)
+    listing = gmail_get(access, "/messages", {
+        "q": SEARCH_QUERY, "maxResults": MAX_MESSAGES})
+    refs = listing.get("messages") or []
+    parcels, seen = [], set()
+    for ref in refs:
+        mid = ref.get("id")
+        if not mid:
+            continue
+        try:
+            message = gmail_get(access, f"/messages/{mid}",
+                                {"format": "full"})
+        except GmailError as e:
+            if e.status == 401:
+                raise
+            continue
+        subject, sender, body = message_text(message)
+        parsed = parse_email(subject, body, sender)
+        if not parsed:
+            continue
+        key = parsed["tracking_id"].upper()
+        if key in seen:  # newest email for a parcel wins (list is newest-first)
+            continue
+        seen.add(key)
+        parcels.append({
+            "tracking_id": parsed["tracking_id"],
+            "courier": parsed["courier"],
+            "item": parsed["item"],
+            "status": parsed["status"],
+            "source": "email",
+            "origin_city": parsed.get("origin_city"),
+            "destination_city": parsed.get("destination_city"),
+            "current_city": parsed.get("current_city"),
+            "email_subject": subject or None,
+        })
+    return {"ok": True, "email": session.get("email"),
+            "scanned": len(refs), "count": len(parcels),
+            "parcels": parcels}

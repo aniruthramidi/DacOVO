@@ -116,12 +116,17 @@ shows an honest banner; manual tracking keeps working.
    **Never put secrets in the app or commit them.**
 6. Redeploy, open the app → ☰ menu → Connect Gmail.
 
-Current state: auth start returns the real Google consent URL; callback token
-exchange and inbox sync are stubs (`/api/gmail/auth/callback`, `/api/gmail/sync`)
-— next step is exchanging the code, storing the refresh token server-side,
-listing messages matching shipping senders, and running each through
-`backend/app/parser.py` (already tested against sample Amazon / Flipkart /
-Myntra / Meesho / Delhivery / Blue Dart / DTDC / Ekart emails).
+Current state: **fully implemented.** Connect Gmail opens Google consent
+(read-only); the callback exchanges the code for tokens, stores them
+server-side only (secure HttpOnly cookie + `/tmp` session store on Vercel,
+so a cold start may ask you to reconnect), and shows a cyan/black
+"Gmail connected" page. Back in the app, **Sync now** searches the last
+90 days of shipping emails, parses each with `backend/app/parser.py`,
+dedupes by tracking ID, and imports new parcels. **Disconnect Gmail**
+deletes the session and revokes the token at Google. If
+`GOOGLE_CLIENT_SECRET` is missing from Vercel env vars, the app and the
+callback page say exactly that — add it in Vercel → Settings →
+Environment Variables and redeploy (never paste it in chat/app/git).
 
 ## Host backend FREE on Vercel (no billing/card)
 
@@ -219,7 +224,9 @@ Deploy prints the service URL, e.g.
 - `GET /api/health`
 - `POST /api/parse-email` `{subject, body, sender}` → tracking info
 - `GET/POST /api/parcels`, `PATCH/DELETE /api/parcels/{id}` (SQLite)
-- `GET /api/gmail/auth/start`, `GET /api/gmail/auth/callback`, `POST /api/gmail/sync` (stubs)
+- `GET /api/gmail/auth/start`, `GET /api/gmail/auth/callback` (HTML page),
+  `GET /api/gmail/status`, `POST /api/gmail/sync`, `POST /api/gmail/logout`
+  (session via secure cookie or `X-Trackly-Session` header)
 - `GET /api/tracking/status`, `POST /api/tracking/track`, `GET /api/tracking/track/{n}` (ShipTrack→Trace→Ship24→LastScanned)
 - `GET /api/ship24/status`, `POST /api/ship24/track`, `GET /api/ship24/track/{trackingNumber}`, `GET /api/ship24/couriers` (legacy)
 
@@ -242,7 +249,7 @@ Deploy prints the service URL, e.g.
 
 ## Next steps
 
-1. Finish Gmail token exchange + sync in the backend.
+1. Gmail auto-add is in — connect + Sync now; test with real shipping emails.
 2. Live tracking is in (ShipTrack no-key + 3 free key providers) — test with a real parcel; add free keys for more coverage.
 3. Accounts + Supabase sync, push notifications.
 4. App icon, EAS builds for Play Store / App Store.

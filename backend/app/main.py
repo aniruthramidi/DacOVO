@@ -211,7 +211,7 @@ def gmail_callback(code: str = "", state: str = "", error: str = ""):
     response = _callback_page(
         "Gmail connected",
         "All done. Go back to Trackly and tap Sync now - your shipping "
-        "emails from the last 90 days will become parcels automatically.",
+        "emails from the last 45 days will become parcels automatically.",
         ok=True)
     response.set_cookie(gmail.COOKIE_NAME, sid, max_age=gmail.SESSION_TTL,
                         httponly=True, secure=True, samesite="lax",

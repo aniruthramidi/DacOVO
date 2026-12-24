@@ -140,3 +140,22 @@ def test_generic_item_is_none():
                     "Your package has been dispatched. AWB: 2821234567890",
                     "noreply@delhivery.com")
     assert r["item"] is None
+
+def test_signature_and_banner_images_rejected():
+    html = ('<img src="https://cdn.example.com/signature.png" alt="Signature" width="200" height="80">'
+            '<img src="https://cdn.example.com/hero-banner.jpg" alt="Sale" width="600" height="120">'
+            '<img src="https://cdn.example.com/app-store-badge.png" alt="Download app" width="160" height="50">'
+            '<img src="https://cdn.example.com/random-photo.jpg" alt="" width="300" height="300">')
+    r = parse_email("Delhivery delivered",
+                    "Your package was delivered. AWB: 2821234567890",
+                    "noreply@delhivery.com", html_body=html)
+    assert r["product_image_url"] is None
+
+def test_product_image_needs_context_and_sane_size():
+    html = ('<img src="https://cdn.example.com/product/shoe.jpg" alt="Nike Shoes" width="20" height="20">'
+            '<img src="https://cdn.example.com/product/shoe-big.jpg" alt="Nike Shoes" width="200" height="200">')
+    r = parse_email("Shipped: Nike Shoes",
+                    "Your order containing Nike Shoes has shipped. "
+                    "AWB: 2821234567890",
+                    "noreply@delhivery.com", html_body=html)
+    assert r["product_image_url"].endswith("shoe-big.jpg")

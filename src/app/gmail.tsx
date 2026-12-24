@@ -3,7 +3,7 @@ import { ActivityIndicator, AppState, Linking, Pressable, ScrollView, StyleSheet
 import { gmailLogout, gmailStart, gmailStatus, gmailSync, GmailStatus,
   trackingRefresh } from "@/lib/backend";
 import { applyTracking, loadBlockedTrackingIds, loadParcels, mergeGmailParcel,
-  normalizeTrackingId, parcelFromGmail, saveParcels } from "@/lib/parcels";
+  normalizeTrackingId, parcelFromGmail, saveParcels, sortParcels } from "@/lib/parcels";
 import { ThemeColors, useTheme } from "@/lib/theme";
 
 export default function Gmail() {
@@ -64,7 +64,6 @@ export default function Gmail() {
       }
     }
     if (added || updated) {
-      const existingIds = new Set(existing.map((p) => p.id));
       let all = [...byKey.values()];
       // Fetch origin/current/destination cities from the shipping partner;
       // courier data overrides any email-derived fallback cities.
@@ -74,11 +73,13 @@ export default function Gmail() {
         const live = await trackingRefresh(parcel.trackingId, parcel.courier);
         return live.ok ? applyTracking(parcel, live.result) : parcel;
       }));
-      // New additions first, existing order otherwise preserved.
-      await saveParcels([...all.filter((p) => !existingIds.has(p.id)),
-        ...all.filter((p) => existingIds.has(p.id))]);
+      await saveParcels(sortParcels(all));
     }
     setBusy(null);
+    const skippedNote = r.data.skipped
+      ? ` Skipped ${r.data.skipped} random/old email${r.data.skipped === 1 ? "" : "s"} ` +
+        `(promos, confirmations, old deliveries).`
+      : "";
     const blockedNote = skippedBlocked
       ? ` ${skippedBlocked} removed parcel${skippedBlocked === 1 ? " was" : "s were"} not re-added.`
       : "";
@@ -89,8 +90,8 @@ export default function Gmail() {
         `(scanned ${r.data.scanned} shipping emails). Check Home.`
       : r.data.count
         ? "Already up to date - every parcel in your Gmail is already tracked."
-        : `No parcels found in the last 90 days (scanned ${r.data.scanned} emails).`)
-      + blockedNote);
+        : `No parcels found in the last 45 days (scanned ${r.data.scanned} emails).`)
+      + skippedNote + blockedNote);
     refresh();
   }
 
@@ -121,7 +122,7 @@ export default function Gmail() {
         </Text>
         <Text style={s.statusSub}>
           {connected
-            ? "Tap Sync now to import parcels from the last 90 days of shipping emails."
+            ? "Tap Sync now to import parcels from the last 45 days of shipping emails."
             : notConfigured
               ? "Please try again later."
               : "1. Tap Connect Gmail\n2. Sign in with Google and allow read-only access\n3. Come back and tap Sync now"}

@@ -4,7 +4,7 @@ import { Link, useFocusEffect, useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import { applyTracking, blockTrackingIds, etaFor, loadParcels, markDelivered,
-  orderSummary, Parcel, routeSummary, saveParcels, statusColor, STATUS_LABEL,
+  orderSummary, Parcel, routeSummary, saveParcels, sortParcels, statusColor, STATUS_LABEL,
   STATUS_PROGRESS, undoManualDelivered } from "@/lib/parcels";
 import { trackingRefresh } from "@/lib/backend";
 import { ThemeColors, useTheme } from "@/lib/theme";
@@ -101,7 +101,7 @@ export default function Home() {
     Alert.alert(p.item, `${p.courier} · ${p.trackingId}`, buttons);
   }
 
-  const shown = parcels.filter((p) => filter === "All" || STATUS_LABEL[p.status] === filter);
+  const shown = sortParcels(parcels).filter((p) => filter === "All" || STATUS_LABEL[p.status] === filter);
   const inTransit = parcels.filter((p) => p.status === "shipped" || p.status === "ordered").length;
   const outToday = parcels.filter((p) => p.status === "out_for_delivery").length;
   const delivered = parcels.filter((p) => p.status === "delivered").length;

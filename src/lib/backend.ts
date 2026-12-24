@@ -116,7 +116,8 @@ export function gmailStatus() {
   return gmailCall<GmailStatus>("/api/gmail/status");
 }
 export function gmailSync() {
-  return gmailCall<{ scanned: number; count: number; parcels: GmailParcel[] }>(
+  return gmailCall<{ scanned: number; count: number; skipped?: number;
+    skipped_reasons?: Record<string, number>; parcels: GmailParcel[] }>(
     "/api/gmail/sync", { method: "POST" });
 }
 export async function gmailLogout(): Promise<GmailOutcome<{ ok: boolean }>> {

@@ -32,7 +32,45 @@ export function isGenericItem(item: string | undefined, courier?: string): boole
   if (!item?.trim()) return true;
   const name = item.trim().toLowerCase();
   return name === "parcel from email" || name === "parcel" || name === "package"
-    || name.endsWith(" parcel") || (!!courier && name === `${courier.toLowerCase()} parcel`);
+    || name.endsWith(" parcel") || name.endsWith(" order")
+    || (!!courier && name === `${courier.toLowerCase()} parcel`);
+}
+
+/** Never "Parcel from email": product, else "<Store> order",
+ * else "<Courier> parcel". */
+export function displayItem(item: string | undefined | null,
+    store?: string | null, courier?: string | null): string {
+  if (item?.trim() && item.trim().toLowerCase() !== "parcel from email") {
+    return item.trim();
+  }
+  if (store?.trim()) return `${store.trim()} order`;
+  return courier?.trim() && courier !== "Other" ? `${courier.trim()} parcel` : "Parcel";
+}
+
+/** Stored product images that are clearly not products (signature,
+ * logo, banner, social/app badges) are dropped for the fallback icon. */
+export function isBadProductImage(url: string | undefined | null): boolean {
+  if (!url) return false;
+  const low = url.toLowerCase();
+  return ["signature", "sign-off", "signoff", "/sign", "logo", "banner",
+    "hero", "header", "footer", "social", "facebook", "instagram",
+    "twitter", "youtube", "app-store", "appstore", "google-play",
+    "play-store", "badge", "download-app", "avatar", "favicon",
+    "sprite", "pixel", "beacon", "spacer", "unsubscribe", "qr-code",
+    "barcode"].some((bad) => low.includes(bad));
+}
+
+/** Active parcels first (out for delivery, then shipped/ordered),
+ * delivered last; newest first within each group. */
+export function sortParcels(list: Parcel[]): Parcel[] {
+  const rank = (p: Parcel) => p.status === "delivered" ? 3
+    : p.status === "out_for_delivery" ? 0
+    : p.status === "exception" ? 1 : 2;
+  const when = (p: Parcel) => {
+    const t = new Date(p.liveUpdatedAt ?? p.emailDate ?? "").getTime();
+    return Number.isNaN(t) ? 0 : t;
+  };
+  return [...list].sort((a, b) => rank(a) - rank(b) || when(b) - when(a));
 }
 
 /** "Amazon · Order #403-… · Arriving 26 Dec" style recognition line. */
@@ -209,8 +247,10 @@ export function mergeGmailParcel(existing: Parcel, g: GmailOrderDetails): Parcel
   const merged: Parcel = {
     ...existing, ...route,
     courier: g.courier || existing.courier,
-    item: g.item && (isGenericItem(existing.item, existing.courier)
-      || existing.source === "email") ? g.item : existing.item,
+    item: displayItem(
+      g.item && (isGenericItem(existing.item, existing.courier)
+        || existing.source === "email") ? g.item : existing.item,
+      g.store ?? existing.store, g.courier || existing.courier),
     status: existing.manualDelivered ? "delivered" : g.status,
     store: g.store ?? existing.store,
     orderId: g.order_id ?? existing.orderId,
@@ -221,7 +261,11 @@ export function mergeGmailParcel(existing: Parcel, g: GmailOrderDetails): Parcel
     expectedDelivery: g.expected_delivery ?? existing.expectedDelivery,
     emailSubject: g.email_subject ?? existing.emailSubject,
     emailDate: g.email_date ?? existing.emailDate,
-    productImageUrl: g.product_image_url ?? existing.productImageUrl,
+    productImageUrl: !isBadProductImage(g.product_image_url)
+      ? g.product_image_url ?? (isBadProductImage(existing.productImageUrl)
+        ? undefined : existing.productImageUrl)
+      : isBadProductImage(existing.productImageUrl)
+        ? undefined : existing.productImageUrl,
     timeline: makeTimeline(existing.manualDelivered ? "delivered" : g.status, route),
   };
   merged.eta = etaFor(merged);
@@ -239,7 +283,7 @@ export function parcelFromGmail(g: GmailOrderDetails): Parcel {
     id: `email-${normalizeTrackingId(g.tracking_id)}`,
     trackingId: g.tracking_id,
     courier: g.courier || "Other",
-    item: g.item || (g.store ? `${g.store} order` : "Parcel from email"),
+    item: displayItem(g.item, g.store, g.courier),
     status: g.status, source: "email", eta: "", ...route,
     store: g.store ?? undefined, orderId: g.order_id ?? undefined,
     seller: g.seller ?? undefined, quantity: g.quantity ?? undefined,
@@ -247,7 +291,8 @@ export function parcelFromGmail(g: GmailOrderDetails): Parcel {
     expectedDelivery: g.expected_delivery ?? undefined,
     emailSubject: g.email_subject ?? undefined,
     emailDate: g.email_date ?? undefined,
-    productImageUrl: g.product_image_url ?? undefined,
+    productImageUrl: isBadProductImage(g.product_image_url)
+      ? undefined : g.product_image_url ?? undefined,
     timeline: makeTimeline(g.status, route),
   };
   parcel.eta = etaFor(parcel);
@@ -270,10 +315,45 @@ export async function loadParcels(): Promise<Parcel[]> {
   try {
     const stored = JSON.parse(raw) as Parcel[];
     if (!Array.isArray(stored)) return [];
-    const parcels = stored.filter((parcel) => !isLegacyDemoParcel(parcel)
-      && !blocked.has(normalizeTrackingId(parcel.trackingId ?? "")));
-    // Persist the purge so removed/sample parcels never come back on later loads.
-    if (parcels.length !== stored.length) await saveParcels(parcels);
+    const now = Date.now();
+    const kept: Parcel[] = [];
+    const removeAndBlock: string[] = [];
+    let changed = false;
+    for (const parcel of stored) {
+      if (isLegacyDemoParcel(parcel)
+          || blocked.has(normalizeTrackingId(parcel.trackingId ?? ""))) {
+        changed = true;
+        continue;
+      }
+      // Cleanup random Gmail imports: old delivered email parcels, and
+      // delivered ones we cannot even recognise (generic name, no
+      // store/order). Manual parcels and active parcels always stay.
+      if (parcel.source === "email" && parcel.status === "delivered"
+          && !parcel.manualDelivered) {
+        const emailTime = parcel.emailDate
+          ? new Date(parcel.emailDate).getTime() : NaN;
+        const oldDelivered = !Number.isNaN(emailTime)
+          && now - emailTime > 14 * 24 * 60 * 60 * 1000;
+        const unrecognisable = isGenericItem(parcel.item, parcel.courier)
+          && !parcel.store && !parcel.orderId;
+        if (oldDelivered || unrecognisable) {
+          removeAndBlock.push(parcel.trackingId);
+          changed = true;
+          continue;
+        }
+      }
+      const cleaned: Parcel = { ...parcel,
+        item: displayItem(parcel.item, parcel.store, parcel.courier),
+        productImageUrl: isBadProductImage(parcel.productImageUrl)
+          ? undefined : parcel.productImageUrl };
+      if (cleaned.item !== parcel.item
+          || cleaned.productImageUrl !== parcel.productImageUrl) changed = true;
+      kept.push(cleaned);
+    }
+    if (removeAndBlock.length) await blockTrackingIds(removeAndBlock);
+    const parcels = sortParcels(kept);
+    // Persist cleanup/renames so removed parcels never come back.
+    if (changed) await saveParcels(parcels);
     return parcels;
   } catch { return []; }
 }

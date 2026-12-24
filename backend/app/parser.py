@@ -52,7 +52,8 @@ STATUS_WORDS = [
 ]
 GENERIC_ITEMS = {
     "parcel", "package", "order", "item", "shipment", "your order",
-    "your package", "your parcel", "your item", "delhivery parcel",
+    "your package", "your parcel", "your item", "parcel from email",
+    "delhivery parcel",
     "amazon parcel", "flipkart parcel", "myntra parcel", "meesho parcel",
     "has shipped", "has been shipped", "is on the way", "on the way",
 }
@@ -233,6 +234,14 @@ def _detect_expected(text: str) -> Optional[str]:
 def _detect_image(html_body: str, item: Optional[str]) -> Optional[str]:
     if not html_body:
         return None
+    bad_words = (
+        "signature", "sign-off", "signoff", "/sign", "logo", "icon",
+        "sprite", "pixel", "spacer", "tracking", "open-tracking", "beacon",
+        "1x1", "blank", "favicon", "social", "facebook", "twitter",
+        "instagram", "youtube", "banner", "hero", "header", "footer",
+        "app-store", "appstore", "google-play", "play-store", "badge",
+        "download-app", "download_app", "get-it-on", "unsubscribe",
+        "avatar", "profile-pic", "qr-code", "qrcode", "barcode")
     candidates = []
     for tag in re.findall(r"(?is)<img\b[^>]*>", html_body):
         src_m = re.search(r"(?is)\bsrc\s*=\s*[\"']([^\"']+)[\"']", tag)
@@ -242,44 +251,57 @@ def _detect_image(html_body: str, item: Optional[str]) -> Optional[str]:
         if not src.lower().startswith("https://") or len(src) > 1000:
             continue
         low = src.lower()
-        if any(bad in low for bad in (
-                "logo", "icon", "sprite", "pixel", "spacer", "tracking",
-                "open-tracking", "beacon", "1x1", "blank", "favicon",
-                "social", "facebook", "twitter", "instagram", "youtube")):
-            continue
         alt_m = re.search(r"(?is)\balt\s*=\s*[\"']([^\"']*)[\"']", tag)
         alt = (alt_m.group(1) if alt_m else "").lower()
-        width_m = re.search(r"(?is)\bwidth\s*=\s*[\"']?(\d+)", tag)
-        width = int(width_m.group(1)) if width_m else 0
-        if width and width < 40:
+        if any(bad in low or bad in alt for bad in bad_words):
             continue
+        if low.split("?")[0].endswith(".gif"):
+            continue
+        def _dim(name):
+            m = re.search(rf"(?is)\b{name}\s*=\s*[\"']?(\d+)", tag)
+            if not m:
+                m = re.search(rf"(?is){name}\s*:\s*(\d+)\s*px", tag)
+            return int(m.group(1)) if m else 0
+        width, height = _dim("width"), _dim("height")
+        # Tiny icons and wide banners/headers are never product photos.
+        if (width and width < 60) or (height and height < 60):
+            continue
+        if width and height and (width / height > 2.2 or height / width > 2.2):
+            continue
+        # Require real product context in alt text or the URL itself;
+        # a random email image (signature, promo art) is not a product.
         score = 0
-        if any(word in low for word in ("product", "item", "catalog", "media",
-                                        "images/", "/image", "photo")):
+        if any(word in low or word in alt for word in (
+                "product", "item", "catalog", "sku", "/images/i/",
+                "media-amazon", "product-image", "item-image")):
             score += 3
-        if item and any(word in alt for word in item.lower().split()[:3]
-                        if len(word) > 2):
+        item_words = [w for w in re.split(r"[^a-z0-9]+", (item or "").lower())
+                      if len(w) > 2]
+        if item_words and sum(1 for w in item_words if w in alt) >= min(2, len(item_words)):
             score += 4
-        if width >= 80:
+        elif item_words and any(w in alt for w in item_words):
             score += 2
-        if re.search(r"\.(?:jpe?g|png|webp)(?:\?|$)", low):
+        if width >= 80 and height >= 80:
             score += 1
+        if score < 3:
+            continue
         candidates.append((score, src))
     if not candidates:
         return None
     candidates.sort(key=lambda pair: pair[0], reverse=True)
     return candidates[0][1]
 
-
 def parse_email(subject: str = "", body: str = "", sender: str = "",
                 html_body: str = "", email_date: Optional[str] = None) -> Optional[dict]:
     text = f"{subject}\n{body}"
     courier = detect_courier(text, sender)
     tracking_id = None
+    tracking_labelled = False
     for m in LABELLED.finditer(text):
         cand = m.group(1).strip("-").upper()
         if any(ch.isdigit() for ch in cand):
             tracking_id = cand
+            tracking_labelled = True
             break
     if not tracking_id and courier:
         for name, pat in BARE:
@@ -321,7 +343,8 @@ def parse_email(subject: str = "", body: str = "", sender: str = "",
     if not current and names:
         current = names[-1]
     return {
-        "tracking_id": tracking_id, "courier": courier or "Other",
+        "tracking_id": tracking_id, "tracking_labelled": tracking_labelled,
+        "courier": courier or "Other",
         "item": item, "status": detect_status(text),
         "source": sender or courier or "email",
         "store": store,

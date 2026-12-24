@@ -29,7 +29,7 @@ SESSION_HEADER = "x-trackly-session"
 STATE_TTL = 600          # 10 minutes to finish Google sign-in
 SESSION_TTL = 60 * 60 * 24 * 30
 SEARCH_QUERY = (
-    "newer_than:90d (tracking OR shipped OR dispatched OR "
+    "newer_than:45d (tracking OR shipped OR dispatched OR "
     '"out for delivery" OR delivered OR shipment OR parcel OR courier OR '
     "amazon OR flipkart OR myntra OR meesho OR delhivery OR bluedart OR "
     "dtdc OR ekart OR xpressbees OR shadowfax)"
@@ -394,19 +394,153 @@ _MERGE_FIELDS = ("item", "store", "order_id", "seller", "quantity",
                  "product_image_url", "origin_city", "destination_city",
                  "current_city", "email_subject", "email_date")
 
+# --- Smart import: decide what is actually a parcel -----------------------
+# Gmail is full of promos, invoices, confirmations and ancient deliveries.
+# Only import an email when it clearly is a live shipment: recent, a clear
+# tracking ID, a known courier/store, and real shipping intent.
+MAX_EMAIL_AGE_DAYS = 45
+MAX_DELIVERED_AGE_DAYS = 7
+MIN_CONFIDENCE = 60
 
-def sync(sid: Optional[str]) -> dict:
+_INTENT = (
+    "out for delivery", "arriving today", "arriving tomorrow", "delivered",
+    "has shipped", "have shipped", "is shipped", "shipped", "dispatched",
+    "on the way", "on its way", "in transit", "picked up", "pickup done",
+    "shipment created", "label created", "ready for pickup",
+    "not ready for pickup", "reached", "arrived at", "arrived in",
+    "will be delivered", "delivery today", "expected delivery",
+)
+# Hard exclusions, checked mostly on the subject so footers ("return
+# window", "unsubscribe") in real shipping mail do not kill a parcel.
+_EXCLUDE_SUBJECT = (
+    ("promo", ("sale", "% off", "offer", "coupon", "discount", "deal of",
+               "newsletter", "price drop", "back in stock", "wishlist",
+               "recommended for you", "shop now", "limited time")),
+    ("return_refund", ("refund", "return pickup", "reverse pickup",
+                       "return initiated", "return received", "exchange")),
+    ("otp", ("otp", "verification code", "one-time password",
+             "one time password", "verify your")),
+    ("invoice", ("tax invoice", "invoice for", "your invoice", "e-invoice",
+                 "payment receipt", "payment successful")),
+)
+_EXCLUDE_BODY = (
+    ("return_refund", ("refund has been", "refund initiated",
+                       "refund processed", "return pickup scheduled",
+                       "reverse pickup", "pickup for your return")),
+    ("otp", ("your otp is", "otp for delivery", "delivery otp",
+             "verification code is")),
+    ("invoice", ("tax invoice", "invoice attached")),
+)
+_CONFIRMATION = ("order placed", "order confirmed", "order confirmation",
+                 "thank you for your order", "thanks for your order",
+                 "we have received your order", "order received",
+                 "your order is confirmed", "booking confirmed")
+_STRONG_INTENT = ("out for delivery", "delivered", "has shipped", "shipped",
+                  "dispatched", "on the way", "on its way", "in transit",
+                  "arriving today", "picked up")
+
+
+def _parse_date(value):
+    if not value:
+        return None
+    try:
+        parsed = datetime.datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        try:
+            parsed = email.utils.parsedate_to_datetime(str(value))
+        except (TypeError, ValueError):
+            return None
+    if parsed and parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=datetime.timezone.utc)
+    return parsed
+
+
+def _age_days(value, now):
+    parsed = _parse_date(value)
+    if not parsed:
+        return None
+    return (now - parsed).total_seconds() / 86400.0
+
+
+def _classify(subject, body, sender, parsed, now):
+    """(confidence, skip_reason, is_enrichment_only) for one parsed email."""
+    subj = (subject or "").lower()
+    text = f"{subject}\n{body}".lower()
+    age = _age_days(parsed.get("email_date"), now)
+    if age is not None and age > MAX_EMAIL_AGE_DAYS:
+        return 0, "old", False
+    strong_subject = any(w in subj for w in _STRONG_INTENT)
+    for reason, words in _EXCLUDE_SUBJECT:
+        if any(w in subj for w in words):
+            return 0, reason, False
+    for reason, words in _EXCLUDE_BODY:
+        if any(w in text for w in words) and not strong_subject:
+            return 0, reason, False
+    has_intent = any(w in text for w in _INTENT)
+    is_confirmation = any(w in text for w in _CONFIRMATION)
+    if is_confirmation and not any(w in text for w in _STRONG_INTENT):
+        # Useful to enrich a shipped parcel, never a parcel by itself.
+        return 0, "order_confirmation", True
+    if not has_intent:
+        return 0, "no_shipping_intent", False
+    known = (parsed.get("courier") not in (None, "", "Other")
+             or bool(parsed.get("store")))
+    if not known:
+        return 0, "unknown_courier", False
+    score = 35 if parsed.get("tracking_labelled") else 25
+    score += 20 if parsed.get("courier") not in (None, "", "Other") else 0
+    score += 10 if parsed.get("store") else 0
+    score += 25 if any(w in subj for w in _INTENT) else 15
+    score += 10 if parsed.get("order_id") else 0
+    score += 5 if parsed.get("item") else 0
+    score += 5 if parsed.get("expected_delivery") else 0
+    if score < MIN_CONFIDENCE:
+        return score, "low_confidence", False
+    if parsed.get("status") == "delivered" and age is not None \
+            and age > MAX_DELIVERED_AGE_DAYS:
+        return score, "old_delivered", False
+    return score, None, False
+
+
+def _display_item(parsed):
+    """Never 'Parcel from email': product, else '<Store> order',
+    else '<Courier> parcel'."""
+    item = (parsed.get("item") or "").strip()
+    if item and item.lower() != "parcel from email":
+        return item
+    if parsed.get("store"):
+        return f"{parsed['store']} order"
+    courier = parsed.get("courier")
+    return f"{courier} parcel" if courier and courier != "Other" else "Parcel"
+
+
+def _is_generic_display(item):
+    low = (item or "").strip().lower()
+    return (not low or low == "parcel from email" or low == "parcel"
+            or low.endswith(" parcel") or low.endswith(" order"))
+
+
+def sync(sid: Optional[str], now=None) -> dict:
     if not configured():
         raise GmailError(503, not_configured_message())
     session = get_session(sid)
     if not session or not session.get("connected"):
         raise GmailError(401, "Gmail not connected. Tap Connect Gmail "
                          "in Trackly first.")
+    now = now or datetime.datetime.now(datetime.timezone.utc)
     access = _access_token(sid, session)
     listing = gmail_get(access, "/messages", {
         "q": SEARCH_QUERY, "maxResults": MAX_MESSAGES})
     refs = listing.get("messages") or []
-    parcels, by_key = [], {}
+    skipped_reasons = {}
+
+    def skip(reason):
+        skipped_reasons[reason] = skipped_reasons.get(reason, 0) + 1
+
+    # Group every email for one shipment (same tracking ID, or same order
+    # ID) so a confirmation enriches its shipped parcel instead of
+    # becoming a second, random parcel.
+    groups, order_to_key = {}, {}
     for ref in refs:
         mid = ref.get("id")
         if not mid:
@@ -417,45 +551,97 @@ def sync(sid: Optional[str]) -> dict:
         except GmailError as e:
             if e.status == 401:
                 raise
+            skip("unreadable")
             continue
         parts = message_parts(message)
         parsed = parse_email(parts["subject"], parts["body"],
                              parts["sender"], html_body=parts["html"],
                              email_date=parts["date"])
         if not parsed:
+            subj = parts["subject"].lower()
+            reason = next((r for r, words in _EXCLUDE_SUBJECT
+                           if any(w in subj for w in words)), "no_tracking_id")
+            skip(reason)
             continue
+        confidence, reason, enrichment = _classify(
+            parts["subject"], parts["body"], parts["sender"], parsed, now)
+        entry = {"parsed": parsed, "confidence": confidence,
+                 "reason": reason, "enrichment": enrichment,
+                 "age": _age_days(parsed.get("email_date"), now)}
         key = parsed["tracking_id"].upper()
-        if key in by_key:
-            # Duplicate email for a known parcel (list is newest-first):
-            # keep newest status/courier, fill missing order details from
-            # this older email instead of dropping them.
-            existing = by_key[key]
-            for field in _MERGE_FIELDS:
-                if not existing.get(field) and parsed.get(field):
-                    existing[field] = parsed[field]
+        order_id = (parsed.get("order_id") or "").upper()
+        if order_id and order_id in order_to_key \
+                and order_to_key[order_id] != key:
+            # Same order, different tracking ID in another email: one parcel.
+            other = order_to_key[order_id]
+            groups.setdefault(other, []).extend(groups.pop(key, []))
+            key = other
+        groups.setdefault(key, []).append(entry)
+        if order_id:
+            order_to_key[order_id] = key
+
+    parcels = []
+    for entries in groups.values():
+        # Newest first; undated emails last.
+        entries.sort(key=lambda e: (e["age"] is None, e["age"] or 0))
+        candidates = [e for e in entries if not e["reason"]]
+        if not candidates:
+            skip(entries[0]["reason"] or "low_confidence")
             continue
-        parcel = {
-            "tracking_id": parsed["tracking_id"],
-            "courier": parsed["courier"],
-            "item": parsed["item"],
-            "status": parsed["status"],
+        newest = entries[0]["parsed"]
+        # Latest word is an old delivery: the parcel is long done, do not
+        # resurrect it from an older 'shipped' email in the same group.
+        if newest.get("status") == "delivered" \
+                and entries[0]["age"] is not None \
+                and entries[0]["age"] > MAX_DELIVERED_AGE_DAYS:
+            skip("old_delivered")
+            continue
+        primary = candidates[0]
+        merged = dict(primary["parsed"])
+        for entry in entries:
+            if entry is primary or entry["reason"] in (
+                    "promo", "otp", "return_refund", "invoice", "old"):
+                continue
+            other = entry["parsed"]
+            for field in _MERGE_FIELDS:
+                if field == "item":
+                    if other.get("item") and (
+                            not merged.get("item")
+                            or _is_generic_display(merged.get("item"))):
+                        merged["item"] = other["item"]
+                elif not merged.get(field) and other.get(field):
+                    merged[field] = other[field]
+            if merged.get("courier") in (None, "", "Other") \
+                    and other.get("courier") not in (None, "", "Other"):
+                merged["courier"] = other["courier"]
+        parcels.append({
+            "tracking_id": merged["tracking_id"],
+            "courier": merged["courier"],
+            "item": _display_item(merged),
+            "status": merged["status"],
             "source": "email",
-            "store": parsed.get("store"),
-            "order_id": parsed.get("order_id"),
-            "seller": parsed.get("seller"),
-            "quantity": parsed.get("quantity"),
-            "amount": parsed.get("amount"),
-            "cod_amount": parsed.get("cod_amount"),
-            "expected_delivery": parsed.get("expected_delivery"),
-            "product_image_url": parsed.get("product_image_url"),
-            "origin_city": parsed.get("origin_city"),
-            "destination_city": parsed.get("destination_city"),
-            "current_city": parsed.get("current_city"),
-            "email_subject": parsed.get("email_subject"),
-            "email_date": parsed.get("email_date"),
-        }
-        by_key[key] = parcel
-        parcels.append(parcel)
+            "confidence": primary["confidence"],
+            "store": merged.get("store"),
+            "order_id": merged.get("order_id"),
+            "seller": merged.get("seller"),
+            "quantity": merged.get("quantity"),
+            "amount": merged.get("amount"),
+            "cod_amount": merged.get("cod_amount"),
+            "expected_delivery": merged.get("expected_delivery"),
+            "product_image_url": merged.get("product_image_url"),
+            "origin_city": merged.get("origin_city"),
+            "destination_city": merged.get("destination_city"),
+            "current_city": merged.get("current_city"),
+            "email_subject": merged.get("email_subject"),
+            "email_date": merged.get("email_date"),
+        })
+    # Active first, delivered last; newest first within each.
+    parcels.sort(key=lambda p: (
+        p["status"] == "delivered",
+        _age_days(p.get("email_date"), now) is None,
+        _age_days(p.get("email_date"), now) or 0))
+    skipped = sum(skipped_reasons.values())
     return {"ok": True, "email": session.get("email"),
             "scanned": len(refs), "count": len(parcels),
+            "skipped": skipped, "skipped_reasons": skipped_reasons,
             "parcels": parcels}

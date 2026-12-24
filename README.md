@@ -136,8 +136,12 @@ Current state: **fully implemented.** Connect Gmail opens Google consent
 server-side only (secure HttpOnly cookie + `/tmp` session store on Vercel,
 so a cold start may ask you to reconnect), and shows a cyan/black
 "Gmail connected" page. Back in the app, **Sync now** searches the last
-90 days of shipping emails, parses each with `backend/app/parser.py`,
-dedupes by tracking ID, and imports new parcels. **Disconnect Gmail**
+45 days of shipping emails, parses each with `backend/app/parser.py`,
+and smart-imports only clear shipments (recent tracking ID + known
+courier/store + shipping intent; promos, invoices, OTPs, returns,
+order confirmations and deliveries older than 7 days are skipped and
+counted, confirmations only enrich their shipped parcel). Parcels are
+deduped by tracking/order ID, active first, delivered last. **Disconnect Gmail**
 deletes the session and revokes the token at Google. If
 `GOOGLE_CLIENT_SECRET` is missing from Vercel env vars, the app and the
 callback page say exactly that — add it in Vercel → Settings →

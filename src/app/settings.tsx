@@ -133,6 +133,8 @@ export default function Settings() {
                 style={s.swatchWrap} accessibilityRole="radio"
                 accessibilityState={{ selected }} accessibilityLabel={opt.label}>
                 <View style={[s.swatch, { backgroundColor: opt.accent },
+                  // White swatch needs a visible edge on light surfaces.
+                  opt.value === "white" && { borderColor: colors.border },
                   selected && { borderColor: colors.text }]}>
                   {selected && <Ionicons name="checkmark" size={22} color={opt.onAccent} />}
                 </View>

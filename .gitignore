@@ -22,3 +22,14 @@ __pycache__/
 .pytest_cache/
 backend/.venv/
 .DS_Store
+# Native projects (ios/ + android/ are committed; build output is not)
+ios/Pods/
+ios/build/
+ios/DerivedData/
+ios/*.xcworkspace/
+ios/xcuserdata/
+android/.gradle/
+android/build/
+android/app/build/
+android/.cxx/
+android/local.properties

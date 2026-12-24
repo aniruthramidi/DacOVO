@@ -13,6 +13,11 @@ npx expo start
 ```
 
 Scan the QR with Expo Go (iPhone Camera / Android Expo Go app), same Wi-Fi.
+
+Native projects live in distinct folders: `ios/` (Xcode) and `android/`
+(Android Studio). On a fresh clone run
+`npx expo prebuild --platform all --no-install` once to regenerate the
+binary icons/splash/gradle wrapper, then see [docs/NATIVE.md](docs/NATIVE.md).
 The app starts empty — no sample parcels. (Any demo parcels saved by an
 older build are removed automatically on load; your own parcels are kept.)
 Add a parcel manually, tap it for the timeline, filter by status.
@@ -67,7 +72,8 @@ Order details.
   Home), Settings, and About/version.
 - **Settings → Appearance:** Light / Dark / AMOLED Black (pure `#000`
   background) / System, plus **Accent colour**: Cyan (default), Violet,
-  Green, Orange, Pink or Blue. Black/white/grey base with the chosen accent
+  Green, Orange, Pink, Blue, Red, Gold, Teal or White (monochrome —
+  white on dark/AMOLED, black on light). Black/white/grey base with the chosen accent
   everywhere (buttons, highlights, status colours, AMOLED included).
   Default is Dark + Cyan; both choices are saved on-device (AsyncStorage)
   and apply to every screen, including the drawer. System follows the

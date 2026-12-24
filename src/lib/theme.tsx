@@ -4,7 +4,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 export type ThemePreference = "light" | "dark" | "amoled" | "system";
 export type ColorScheme = "light" | "dark";
-export type AccentName = "cyan" | "violet" | "green" | "orange" | "pink" | "blue";
+export type AccentName = "cyan" | "violet" | "green" | "orange" | "pink" | "blue"
+  | "red" | "gold" | "teal" | "white";
 
 export interface AccentOption {
   value: AccentName; label: string;
@@ -30,6 +31,16 @@ export const ACCENT_OPTIONS: AccentOption[] = [
     onAccent: "#000000", heroDark: "#3D0A1E", heroLight: "#F8BBD0", heroLightMid: "#FCE4EC" },
   { value: "blue", label: "Blue", accent: "#448AFF", deep: "#1565C0",
     onAccent: "#000000", heroDark: "#0A2540", heroLight: "#BBDEFB", heroLightMid: "#E3F2FD" },
+  { value: "red", label: "Red", accent: "#FF5252", deep: "#C62828",
+    onAccent: "#000000", heroDark: "#3D0A0A", heroLight: "#FFCDD2", heroLightMid: "#FFEBEE" },
+  { value: "gold", label: "Gold", accent: "#FFD600", deep: "#8D6E00",
+    onAccent: "#000000", heroDark: "#3D3200", heroLight: "#FFF9C4", heroLightMid: "#FFFDE7" },
+  { value: "teal", label: "Teal", accent: "#14B8A6", deep: "#0F766E",
+    onAccent: "#000000", heroDark: "#042F2E", heroLight: "#99F6E4", heroLightMid: "#CCFBF1" },
+  // Monochrome: white accent on dark/AMOLED; buildColors flips it to black
+  // on light so filled buttons stay visible/readable in every theme.
+  { value: "white", label: "White", accent: "#FFFFFF", deep: "#000000",
+    onAccent: "#000000", heroDark: "#262626", heroLight: "#EEEEEE", heroLightMid: "#F5F5F5" },
 ];
 
 export function accentOption(name: AccentName): AccentOption {
@@ -71,7 +82,9 @@ function buildColors(preference: ThemePreference, scheme: ColorScheme,
     bg: "#FFFFFF", surface: "#FFFFFF", surfaceAlt: "#F5F5F5",
     border: "#E0E0E0", borderStrong: "#BDBDBD",
     text: "#000000", textSecondary: "#212121", textMuted: "#616161", placeholder: "#9E9E9E",
-    accent: a.accent, accentIcon: a.deep, onAccent: a.onAccent,
+    // White/monochrome flips to a black accent (white text) on light.
+    accent: a.value === "white" ? "#000000" : a.accent, accentIcon: a.deep,
+    onAccent: a.value === "white" ? "#FFFFFF" : a.onAccent,
     danger: "#000000", dangerBorder: "#9E9E9E", track: "#E0E0E0",
     statBg: "rgba(0,0,0,0.05)", pressedCard: "#F5F5F5",
     overlay: "rgba(0,0,0,0.45)", heroGradient: [a.heroLight, a.heroLightMid, "#FFFFFF"],

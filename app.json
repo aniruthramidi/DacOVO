@@ -53,6 +53,22 @@
       "eas": {
         "projectId": "REPLACE_AFTER_EAS_INIT"
       }
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/icon.png",
+      "name": "Trackly \u2014 Parcel Tracker",
+      "shortName": "Trackly",
+      "lang": "en",
+      "scope": "/",
+      "themeColor": "#000000",
+      "backgroundColor": "#000000",
+      "description": "Track Indian parcels and review orders from Gmail before adding.",
+      "display": "standalone",
+      "startUrl": "/",
+      "orientation": "any",
+      "barStyle": "black-translucent"
     }
   }
 }

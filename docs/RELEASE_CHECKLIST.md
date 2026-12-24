@@ -29,32 +29,43 @@
 - [x] Support: Discord linked; WhatsApp link still to add
 - [x] Liquid Glass toggle, 10 accent colours, AMOLED
 
-## Launch verdict (audited 2026-12-24)
-Code-complete for a closed beta / manual-tracking launch. NOT ready
-for public store launch until the account steps + blockers below are
-done. Live backend verified: health ok, gmailConfigured true,
-persistent FALSE (Supabase env not added yet), docs/openapi 404,
-security headers present, unauthenticated parcels 401.
+- [x] Free distribution prep: PWA (manifest/icons/service worker,
+      `public/`, `src/app/+html.tsx`, root `vercel.json`), web
+      guards (alerts, notifications/background, export download),
+      backend CORS allows PWA Gmail headers, `docs/FREE_RELEASE.md`
+      (GitHub APK, Amazon, Samsung, itch.io) and F-Droid metadata
+      draft (blocked on open-source licence choice)
 
-## Accounts only you can do (exact steps)
+## Launch verdict (audited 2026-12-24, free route chosen same day)
+Code-complete for a closed beta / manual-tracking launch. Free
+route: GitHub Releases APK + Amazon/Samsung/itch.io + PWA (iPhone
+is PWA-only) — **Play/App Store fees are no longer required**; the
+paid-store steps below are optional/future only. Exact free steps:
+`docs/FREE_RELEASE.md`.
+
+## Accounts only you can do (free route, exact steps in FREE_RELEASE.md)
 1. Expo (free): `npm i -g eas-cli && eas login && eas init`
-   → replaces `extra.eas.projectId` placeholder in app.json.
-2. Apple Developer Program: $99/year at developer.apple.com → then
-   `eas build --profile production --platform ios` (EAS manages certs),
-   create app in App Store Connect, put its numeric ID in eas.json
-   `submit.production.ios.ascAppId`, `eas submit --platform ios`.
-3. Google Play Console: $25 one-time at play.google.com/console → create
-   app `com.aniruthreddy.trackly`, upload first AAB manually once
-   (`eas build --profile production --platform android`), then
-   `eas submit --platform android` works with a service-account key.
-4. Host privacy policy at a public URL + real support email; replace
-   `REPLACE_WITH_SUPPORT_EMAIL` in docs. Required by both stores.
-5. Screenshots: iPhone 6.9" + 6.5", iPad 13" (tablet support on),
-   Android phone + 7"/10" tablet. Capture Home, parcel detail, Gmail
-   review, Settings from a preview build.
-6. Store forms: App Privacy / Data safety (email address if Gmail
-   connected, tracking IDs; no ads/tracking), age rating, export
-   compliance (already declared non-exempt-encryption = false).
+   → replaces `extra.eas.projectId` placeholder in app.json, then
+   `eas build --platform android --profile preview` for the APK
+   (keep the same EAS signing key for every release).
+2. GitHub Release `v1.0.0` with `trackly.apk` attached.
+3. PWA: second Vercel project (root `.`, root `vercel.json` builds
+   `dist/`), then set `CORS_ORIGINS=https://<pwa-domain>` on the
+   backend Vercel project and redeploy it. Privacy URL becomes
+   `https://<pwa-domain>/privacy.html`.
+4. Real support email; replace `REPLACE_WITH_SUPPORT_EMAIL` in
+   docs + `public/privacy.html`/`terms.html` + in-app legal text.
+   Required by Amazon/Samsung forms.
+5. Amazon Appstore + Samsung Galaxy Store free seller accounts;
+   submit the same APK + listing pack (copy in
+   `docs/STORE_LISTING.md`, icon `public/icons/icon-512.png`,
+   4-6 phone screenshots: Home, parcel detail, Gmail review,
+   Settings).
+6. itch.io free project with the same APK. F-Droid/IzzyOnDroid:
+   blocked until you choose an open-source licence (draft in
+   `docs/FDROID_METADATA_DRAFT.yml`); licence not changed.
+7. Optional/future paid stores: Apple Developer $99/year and Play
+   Console $25 are NOT required for this launch.
 
 ## Blockers before public launch (important)
 - **Gmail restricted scope:** `gmail.readonly` is a Google restricted

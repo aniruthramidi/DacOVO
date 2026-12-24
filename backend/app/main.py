@@ -34,7 +34,8 @@ app.add_middleware(
     CORSMiddleware, allow_origins=security.cors_origins(),
     allow_methods=["GET", "POST", "PATCH", "DELETE"],
     allow_headers=["Content-Type", "X-Trackly-Session",
-                   "X-Trackly-Client", "Idempotency-Key"],
+                   "X-Trackly-Client", "X-Trackly-Device-Secret",
+                   "Idempotency-Key"],
     allow_credentials=False, max_age=600)
 
 GENERIC = {

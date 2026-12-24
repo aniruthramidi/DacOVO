@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Alert, Linking, Pressable, ScrollView, Share, StyleSheet, Switch, Text, View } from "react-native";
+import { Alert } from "@/lib/alert";
+import { Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Switch, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import Constants from "expo-constants";
@@ -54,7 +55,9 @@ export default function Settings() {
     if (!granted) {
       setUpdatesMsg("Notifications are off for Trackly in your phone " +
         "settings. Allow them there, then turn this on again. " +
-        "(In Expo Go, notifications need a development build.)");
+        (Platform.OS === "web"
+          ? "(The web/PWA version refreshes while open; notifications need the Android app.)"
+          : "(In Expo Go, notifications need a development build.)"));
       return;
     }
     setUpdatesMsg("");
@@ -103,7 +106,16 @@ export default function Settings() {
         server = r.ok ? r.data : { error: r.message };
       }
       const payload = JSON.stringify({ ...local, server }, null, 2);
-      await Share.share({ title: "Trackly data export", message: payload });
+      if (Platform.OS === "web" && typeof document !== "undefined") {
+        const url = URL.createObjectURL(new Blob([payload],
+          { type: "application/json" }));
+        const a = document.createElement("a");
+        a.href = url; a.download = "trackly-data-export.json"; a.click();
+        URL.revokeObjectURL(url);
+        setPrivacyMsg("Export downloaded as trackly-data-export.json.");
+      } else {
+        await Share.share({ title: "Trackly data export", message: payload });
+      }
     } catch {
       setPrivacyMsg("Export failed. Please try again.");
     } finally { setPrivacyBusy(false); }

@@ -121,6 +121,7 @@ export async function ensureNotificationChannel(): Promise<void> {
 }
 
 export async function notificationPermissionGranted(): Promise<boolean> {
+  if (Platform.OS === "web") return false; // PWA: no local notifications
   try {
     const settings = await Notifications.getPermissionsAsync();
     // 3 = IosAuthorizationStatus.PROVISIONAL (not runtime-exported).
@@ -131,6 +132,7 @@ export async function notificationPermissionGranted(): Promise<boolean> {
 /** Ask for permission (called when the user turns notifications on).
  * Explicit prompt rather than iOS provisional, so the user chooses. */
 export async function requestNotificationPermission(): Promise<boolean> {
+  if (Platform.OS === "web") return false; // PWA: foreground refresh only
   try {
     await ensureNotificationChannel();
     const settings = await Notifications.requestPermissionsAsync({
@@ -167,6 +169,7 @@ async function notifyParcelUpdate(p: Parcel, prefs: RefreshPrefs,
 /** Foreground presentation + tap-to-open-parcel wiring. */
 export function initNotifications(
     openParcel: (parcelId: string) => void): () => void {
+  if (Platform.OS === "web") return () => {};
   try {
     Notifications.setNotificationHandler({
       handleNotification: async () => ({
@@ -329,7 +332,7 @@ async function refreshIndividually(active: Parcel[],
 
 // --- background task + foreground timer --------------------------------------
 try {
-  TaskManager.defineTask(BACKGROUND_TASK, async () => {
+  if (Platform.OS !== "web") TaskManager.defineTask(BACKGROUND_TASK, async () => {
     try {
       const summary = await runHourlyRefresh();
       return summary.skipped === "offline"
@@ -342,6 +345,7 @@ try {
 } catch { /* Expo Go / web: foreground timer still covers open app */ }
 
 export async function syncBackgroundTask(prefs?: RefreshPrefs): Promise<void> {
+  if (Platform.OS === "web") return; // no OS background task in a PWA
   const effective = prefs ?? await loadRefreshPrefs();
   try {
     if (effective.hourlyRefresh) {

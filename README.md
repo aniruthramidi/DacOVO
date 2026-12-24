@@ -357,11 +357,24 @@ expired and revoked sessions. On Gmail login the session id rotates;
 the app claims the new id once with a device secret only it knows
 (server stores hashes only, constant-time compare).
 
+## Free distribution (GitHub APK + PWA + free stores)
+
+No Play Store ($25) or App Store ($99/yr) fees. Android: signed APK
+(EAS `preview` profile) published on GitHub Releases and reused for
+Amazon Appstore, Samsung Galaxy Store and itch.io. iPhone/browser:
+installable PWA (`npm run export:web` → `dist/`, deployed as its own
+Vercel project; set `CORS_ORIGINS` to the PWA origin on the backend
+project). F-Droid/IzzyOnDroid metadata is drafted in
+`docs/FDROID_METADATA_DRAFT.yml` but blocked until an open-source
+licence is chosen (current licence is proprietary). Full steps,
+listing packs and update/signing rules: `docs/FREE_RELEASE.md`.
+
 ## Honest limitations
 
 - **Google verification:** `gmail.readonly` is a restricted scope. Testing
-  with your own/test users works now; publishing to Play Store/App Store
-  needs Google's security assessment (can take weeks, may cost money).
+  with your own/test users works now; public Gmail use on any route
+  (free stores included) needs Google's security assessment (can
+  take weeks, may cost money).
 - **Courier live status:** ShipTrack (free/no-key, Indian couriers)
   first, then Trace / Ship24 / LastScanned free tiers (keys in
   `backend/.env`). Needs the backend running; free allowances are
@@ -391,11 +404,12 @@ the app claims the new id once with a device secret only it knows
 2. Live tracking is in (ShipTrack no-key + 3 free key providers) — test with a real parcel; add free keys for more coverage.
 3. Set `DATABASE_URL` + `TOKEN_ENCRYPTION_KEY` in Vercel (Supabase
    free, steps above), then accounts + cloud sync.
-4. Public release prep is in: icon/splash, `eas.json` (dev/preview/
-   production AAB+iOS), bundle ID `com.aniruthreddy.trackly`, 120Hz
-   ProMotion, foldable/tablet responsive layout, privacy/terms/store
-   copy in `docs/`. Remaining account steps + Gmail-verification and
-   persistent-DB blockers: `docs/RELEASE_CHECKLIST.md`.
+4. Free release route chosen (no Play/App Store fees): Android APK
+   via GitHub Releases + Amazon Appstore + Samsung Galaxy Store +
+   itch.io, installable PWA for iPhone/browsers, F-Droid metadata
+   drafted but blocked until an open-source licence is chosen.
+   Exact steps: `docs/FREE_RELEASE.md`; checklist:
+   `docs/RELEASE_CHECKLIST.md`.
 
 ---
 

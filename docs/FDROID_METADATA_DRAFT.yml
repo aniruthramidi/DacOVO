@@ -1,0 +1,52 @@
+# DRAFT ONLY — DO NOT SUBMIT.
+# Blocked: Trackly's LICENSE is currently proprietary. F-Droid and
+# IzzyOnDroid require a free/open-source licence. Only use this
+# after the owner chooses one (e.g. MIT / Apache-2.0 / GPL-3.0)
+# and updates LICENSE + the License field below. Nothing here has
+# been submitted anywhere.
+Categories:
+  - Shopping
+  - Internet
+License: REPLACE_WITH_CHOSEN_OPEN_SOURCE_LICENCE
+AuthorName: Aniruth Reddy
+SourceCode: https://github.com/aniruthramidi/Trackly
+IssueTracker: https://github.com/aniruthramidi/Trackly/issues
+
+AutoName: Trackly
+Summary: Track Indian parcels, review Gmail orders before adding
+Description: |-
+  Trackly keeps every Indian parcel in one clean list.
+
+  * Add by tracking ID — courier suggested automatically (Delhivery,
+    Ekart, Blue Dart, DTDC, India Post, Amazon, Shadowfax, Xpressbees,
+    Shiprocket and more); status, route cities and ETA fetched from
+    the shipping partner.
+  * Orders from Gmail (optional, read-only): shipping emails are
+    shown for review — nothing is added without your OK.
+  * Product photo, store, order ID, COD and standard ETA at a glance.
+  * Route journey city by city, mark delivered, delete.
+  * AMOLED/black themes with accent colours, 120Hz-friendly,
+    foldable/tablet layout.
+
+  Requires the Trackly backend service for live status and Gmail
+  sync. Not affiliated with any courier or store.
+
+RepoType: git
+Repo: https://github.com/aniruthramidi/Trackly.git
+
+Builds:
+  - versionName: 1.0.0
+    versionCode: 1
+    commit: v1.0.0
+    subdir: android
+    # Expo/React Native: JS bundle must be built before Gradle.
+    # Exact F-Droid build recipe to be finalised at submission time
+    # (node + npm install --legacy-peer-deps, expo export/prebuild,
+    # then gradle assembleRelease with F-Droid signing).
+    gradle:
+      - yes
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: 1.0.0
+CurrentVersionCode: 1

@@ -26,6 +26,18 @@ def test_security_headers_and_locked_cors():
     assert set(r.json()) == {"ok", "service", "gmailConfigured", "persistent"}
 
 
+def test_cors_allows_pwa_gmail_headers():
+    # Web/PWA Gmail calls send session + device-secret headers; the
+    # browser preflight must allow both (origin itself stays locked
+    # to CORS_ORIGINS, asserted above).
+    from fastapi.middleware.cors import CORSMiddleware
+    opts = next(m.kwargs for m in app.user_middleware
+                if m.cls is CORSMiddleware)
+    assert "X-Trackly-Session" in opts["allow_headers"]
+    assert "X-Trackly-Device-Secret" in opts["allow_headers"]
+    assert opts["allow_credentials"] is False
+
+
 def test_scanner_paths_and_methods_blocked():
     for path in ("/.env", "/wp-admin", "/.git/config", "/api/../.env",
                  "/phpmyadmin", "/x.php"):

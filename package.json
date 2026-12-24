@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "@expo/metro-runtime": "~58.0.19",
     "@expo/vector-icons": "^15.0.2",
     "@react-native-async-storage/async-storage": "2.2.0",
     "expo": "~58.1.4",
@@ -16,9 +17,11 @@
     "expo-status-bar": "~58.0.6",
     "expo-task-manager": "~58.0.17",
     "react": "19.3.0",
+    "react-dom": "19.3.0",
     "react-native": "0.88.2",
     "react-native-safe-area-context": "~5.11.1",
-    "react-native-screens": "~4.31.0"
+    "react-native-screens": "~4.31.0",
+    "react-native-web": "^0.21.4"
   },
   "devDependencies": {
     "@types/react": "~19.3.0",
@@ -40,7 +43,10 @@
     "assets": "node scripts/generate_assets.js",
     "prestart": "node scripts/generate_assets.js",
     "eas-build-post-install": "node scripts/generate_assets.js",
-    "check:secrets": "node scripts/check_secrets.js"
+    "check:secrets": "node scripts/check_secrets.js",
+    "web": "expo start --web",
+    "export:web": "node scripts/generate_assets.js && expo export --platform web && node scripts/inject_pwa.js",
+    "build:apk": "eas build --platform android --profile preview"
   },
   "version": "1.0.0"
 }

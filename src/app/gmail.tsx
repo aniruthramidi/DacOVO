@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, AppState, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { gmailLogout, gmailStart, gmailStatus, gmailSync, GmailStatus } from "@/lib/backend";
-import { etaFor, loadParcels, makeTimeline, Parcel, saveParcels } from "@/lib/parcels";
+import { etaFor, loadBlockedTrackingIds, loadParcels, makeTimeline,
+  normalizeTrackingId, Parcel, saveParcels } from "@/lib/parcels";
 import { ThemeColors, useTheme } from "@/lib/theme";
 
 export default function Gmail() {
@@ -43,10 +44,14 @@ export default function Gmail() {
     const r = await gmailSync();
     if (!r.ok) { setBusy(null); setMsg(r.message); refresh(); return; }
     const existing = await loadParcels();
-    const known = new Set(existing.map((p) => p.trackingId.toUpperCase()));
+    const blocked = await loadBlockedTrackingIds();
+    const known = new Set(existing.map((p) => normalizeTrackingId(p.trackingId)));
     const fresh: Parcel[] = [];
+    let skippedBlocked = 0;
     for (const g of r.data.parcels) {
-      const key = g.tracking_id.toUpperCase();
+      const key = normalizeTrackingId(g.tracking_id);
+      // Removed/cleared parcels must never be re-imported from email.
+      if (blocked.has(key)) { skippedBlocked += 1; continue; }
       if (known.has(key)) continue;
       known.add(key);
       const route = {
@@ -70,12 +75,16 @@ export default function Gmail() {
     }
     if (fresh.length) await saveParcels([...fresh, ...existing]);
     setBusy(null);
-    setMsg(fresh.length
+    const blockedNote = skippedBlocked
+      ? ` ${skippedBlocked} removed parcel${skippedBlocked === 1 ? " was" : "s were"} not re-added.`
+      : "";
+    setMsg((fresh.length
       ? `Added ${fresh.length} parcel${fresh.length === 1 ? "" : "s"} from Gmail ` +
         `(scanned ${r.data.scanned} shipping emails). Check Home.`
       : r.data.count
         ? "Already up to date - every parcel in your Gmail is already tracked."
-        : `No parcels found in the last 90 days (scanned ${r.data.scanned} emails).`);
+        : `No parcels found in the last 90 days (scanned ${r.data.scanned} emails).`)
+      + blockedNote);
     refresh();
   }
 

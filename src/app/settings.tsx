@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import Constants from "expo-constants";
 import { ThemeColors, ThemePreference, useTheme } from "@/lib/theme";
 import { DEFAULT_BACKEND_URL, getBackendUrl, NOT_CONFIGURED_MSG, ProviderStatus, setBackendUrl, trackingStatus } from "@/lib/backend";
+import { clearAllParcels, loadParcels } from "@/lib/parcels";
 
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
 const OPTIONS: { value: ThemePreference; label: string; sub: string; icon: IconName }[] = [
@@ -23,6 +24,26 @@ export default function Settings() {
   useEffect(() => { getBackendUrl().then(setBackendUrlInput); }, []);
   const [providers, setProviders] = useState<ProviderStatus[] | null>(null);
   const [checked, setChecked] = useState(false);
+  const [parcelCount, setParcelCount] = useState<number | null>(null);
+  const [clearMsg, setClearMsg] = useState("");
+  useEffect(() => { loadParcels().then((p) => setParcelCount(p.length)); }, []);
+  function confirmClearAll() {
+    Alert.alert(
+      "Clear all parcels?",
+      "This removes every parcel from Trackly. Cleared tracking IDs will not " +
+        "be re-imported from Gmail. You can still add a parcel manually later.",
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Clear all", style: "destructive", onPress: async () => {
+          const cleared = await clearAllParcels();
+          setParcelCount(0);
+          setClearMsg(cleared
+            ? `Cleared ${cleared} parcel${cleared === 1 ? "" : "s"}. Gmail sync will not re-add them.`
+            : "No parcels to clear.");
+        } },
+      ],
+    );
+  }
   async function checkTracking() {
     const st = await trackingStatus();
     setProviders(st?.providers ?? null); setChecked(true);
@@ -124,6 +145,27 @@ export default function Settings() {
       </View>
       <Text style={s.note}>Tried in order: ShipTrack (free, no key) → Trace → Ship24 → LastScanned. API keys live only in the backend (Vercel env vars) — never in the app.</Text>
 
+      <Text style={s.section}>Parcels</Text>
+      <View style={s.card}>
+        <Pressable onPress={confirmClearAll}
+          style={({ pressed }) => [s.row, pressed && s.rowPressed]}>
+          <View style={s.iconBox}>
+            <Ionicons name="trash-outline" size={20} color={colors.danger} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[s.rowLabel, { color: colors.danger }]}>Clear all parcels</Text>
+            <Text style={s.rowSub}>
+              {parcelCount === null ? "Remove every parcel from this device"
+                : parcelCount === 0 ? "No parcels on this device"
+                : `Remove all ${parcelCount} parcel${parcelCount === 1 ? "" : "s"} from this device`}
+              {" · Gmail sync will not re-add them"}
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.placeholder} />
+        </Pressable>
+      </View>
+      {!!clearMsg && <Text style={s.clearMsg}>{clearMsg}</Text>}
+
       <Text style={s.section}>About</Text>
       <View style={s.card}>
         <View style={s.row}>
@@ -160,5 +202,6 @@ function makeStyles(c: ThemeColors) {
     saveBtn: { backgroundColor: c.accent, borderRadius: 12, padding: 12,
       alignItems: "center", marginTop: 10 },
     saveBtnT: { color: c.onAccent, fontWeight: "800" },
+    clearMsg: { color: c.accentIcon, lineHeight: 20, marginBottom: 16, paddingHorizontal: 2 },
   });
 }

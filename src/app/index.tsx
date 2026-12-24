@@ -4,7 +4,6 @@ import { Link, useFocusEffect, useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import { etaFor, loadParcels, Parcel, routeSummary, statusColor, STATUS_LABEL, STATUS_PROGRESS } from "@/lib/parcels";
-import ParcelMap from "@/components/ParcelMap";
 import { ThemeColors, useTheme } from "@/lib/theme";
 
 const FILTERS = ["All", "Shipped", "Out for delivery", "Delivered"] as const;
@@ -42,8 +41,6 @@ export default function Home() {
   const inTransit = parcels.filter((p) => p.status === "shipped" || p.status === "ordered").length;
   const outToday = parcels.filter((p) => p.status === "out_for_delivery").length;
   const delivered = parcels.filter((p) => p.status === "delivered").length;
-  const featured = parcels.find((p) => p.status === "out_for_delivery")
-    ?? parcels.find((p) => p.status !== "delivered");
 
   return (
     <View style={s.wrap}>
@@ -61,7 +58,7 @@ export default function Home() {
                 <View style={s.logo}><Ionicons name="cube" size={22} color={colors.onAccent} /></View>
                 <View style={{ flex: 1 }}>
                   <Text style={s.h}>Trackly</Text>
-                  <Text style={s.sub}>Every parcel, one map.</Text>
+                  <Text style={s.sub}>Every parcel, tracked.</Text>
                 </View>
               </View>
               <View style={s.stats}>
@@ -77,15 +74,6 @@ export default function Home() {
               </View>
             </LinearGradient>
 
-            {!!featured && (
-              <Pressable onPress={() => router.push(`/parcel/${featured.id}`)} style={s.mapCard}>
-                <ParcelMap parcel={featured} height={190} interactive={false} />
-                <View style={s.mapCaption}>
-                  <Text style={s.mapTitle} numberOfLines={1}>{featured.item}</Text>
-                  <Text style={s.meta}>{routeSummary(featured) ?? STATUS_LABEL[featured.status]} · Tap for live route</Text>
-                </View>
-              </Pressable>
-            )}
 
             <View style={s.row}>
               {FILTERS.map((f) => (
@@ -154,9 +142,6 @@ function makeStyles(c: ThemeColors) { return StyleSheet.create({
   stat: { flex: 1, backgroundColor: c.statBg, borderRadius: 16, padding: 14, gap: 3 },
   statN: { color: c.text, fontSize: 24, fontWeight: "800" },
   statL: { color: c.textMuted, fontSize: 12, fontWeight: "600" },
-  mapCard: { marginBottom: 16 },
-  mapCaption: { paddingTop: 10, paddingHorizontal: 2 },
-  mapTitle: { color: c.text, fontWeight: "700", fontSize: 15 },
   row: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 4 },
   chip: { borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 9 },
   chipOn: { backgroundColor: c.accent, borderColor: c.accent },

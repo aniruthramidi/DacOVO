@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { applyShip24, etaFor, loadParcels, Parcel, routeSummary, saveParcels,
+import { applyShip24, blockTrackingIds, etaFor, loadParcels, Parcel, routeSummary, saveParcels,
   statusColor, STATUS_LABEL, STATUS_PROGRESS } from "@/lib/parcels";
 import { NOT_CONFIGURED_MSG, trackingRefresh } from "@/lib/backend";
 import { distanceKm, findCity } from "@/lib/cities";
@@ -40,7 +40,10 @@ export default function Detail() {
     }
   }
   async function remove() {
+    if (!p) return;
     const all = await loadParcels();
+    // Block the tracking ID so Gmail sync does not re-import this parcel.
+    await blockTrackingIds([p.trackingId]);
     await saveParcels(all.filter((x) => x.id !== id)); router.back();
   }
   const origin = findCity(p.originCity), dest = findCity(p.destinationCity);

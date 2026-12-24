@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
-import { applyShip24, COURIERS, etaFor, loadParcels, makeTimeline, Parcel, saveParcels } from "@/lib/parcels";
+import { applyShip24, COURIERS, etaFor, loadParcels, makeTimeline,
+  normalizeTrackingId, Parcel, saveParcels, unblockTrackingId } from "@/lib/parcels";
 import { NOT_CONFIGURED_MSG, trackingTrack } from "@/lib/backend";
 import CityPicker from "@/components/CityPicker";
 import { ThemeColors, useTheme } from "@/lib/theme";
@@ -21,7 +22,7 @@ export default function Add() {
   async function save() {
     if (trackingId.trim().length < 6) { setErr("Enter a valid tracking ID (at least 6 characters)."); return; }
     const parcels = await loadParcels();
-    if (parcels.some((p) => p.trackingId === trackingId.trim().toUpperCase())) {
+    if (parcels.some((p) => normalizeTrackingId(p.trackingId) === normalizeTrackingId(trackingId))) {
       setErr("This parcel is already tracked."); return;
     }
     const route = { originCity: originCity || undefined,
@@ -37,6 +38,8 @@ export default function Add() {
     setBusy(false);
     const final = live.ok ? applyShip24(parcel, live.result) : parcel;
     parcels.unshift(final);
+    // Manually re-adding a removed/cleared parcel unblocks it.
+    await unblockTrackingId(final.trackingId);
     await saveParcels(parcels);
     if (!live.ok) setErr(live.notConfigured ? NOT_CONFIGURED_MSG : live.message);
     router.back();

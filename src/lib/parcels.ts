@@ -35,6 +35,55 @@ export const STATUS_PROGRESS: Record<Status, number> = {
 // Backend URL is editable in Settings (src/lib/backend.ts); this is the default.
 export { DEFAULT_BACKEND_URL as BACKEND_URL } from "./backend";
 const KEY = "trackly.parcels.v1";
+const BLOCKED_KEY = "trackly.blockedTrackingIds.v1";
+
+/** Tracking IDs the user asked to remove; seeded into the blocked list once. */
+export const PURGED_TRACKING_IDS = ["27722210630921", "2828388383838"] as const;
+
+export function normalizeTrackingId(trackingId: string): string {
+  return trackingId.trim().toUpperCase();
+}
+
+/**
+ * Blocked (deleted) tracking IDs, persisted on-device. Gmail sync must never
+ * re-import these; manually re-adding a parcel unblocks its ID. On first use
+ * the list is seeded with PURGED_TRACKING_IDS so those parcels are removed
+ * and stay removed.
+ */
+export async function loadBlockedTrackingIds(): Promise<Set<string>> {
+  const raw = await AsyncStorage.getItem(BLOCKED_KEY);
+  if (raw === null) {
+    const seeded = new Set<string>(PURGED_TRACKING_IDS);
+    await AsyncStorage.setItem(BLOCKED_KEY, JSON.stringify([...seeded]));
+    return seeded;
+  }
+  try {
+    const stored = JSON.parse(raw) as unknown;
+    if (!Array.isArray(stored)) throw new Error("not an array");
+    return new Set(stored.filter((x): x is string => typeof x === "string")
+      .map(normalizeTrackingId).filter(Boolean));
+  } catch {
+    const seeded = new Set<string>(PURGED_TRACKING_IDS);
+    await AsyncStorage.setItem(BLOCKED_KEY, JSON.stringify([...seeded]));
+    return seeded;
+  }
+}
+
+export async function blockTrackingIds(trackingIds: Iterable<string>): Promise<void> {
+  const blocked = await loadBlockedTrackingIds();
+  for (const id of trackingIds) {
+    const normalized = normalizeTrackingId(id);
+    if (normalized) blocked.add(normalized);
+  }
+  await AsyncStorage.setItem(BLOCKED_KEY, JSON.stringify([...blocked]));
+}
+
+export async function unblockTrackingId(trackingId: string): Promise<void> {
+  const blocked = await loadBlockedTrackingIds();
+  if (blocked.delete(normalizeTrackingId(trackingId))) {
+    await AsyncStorage.setItem(BLOCKED_KEY, JSON.stringify([...blocked]));
+  }
+}
 
 export interface RouteCities { originCity?: string; destinationCity?: string; currentCity?: string }
 
@@ -76,19 +125,37 @@ function isLegacyDemoParcel(p: { id?: unknown; source?: unknown }): boolean {
 }
 
 export async function loadParcels(): Promise<Parcel[]> {
+  // Seed/load the blocked list even with no parcels, so purged IDs stay blocked.
+  const blocked = await loadBlockedTrackingIds();
   const raw = await AsyncStorage.getItem(KEY);
   if (!raw) return [];
   try {
     const stored = JSON.parse(raw) as Parcel[];
     if (!Array.isArray(stored)) return [];
-    const parcels = stored.filter((parcel) => !isLegacyDemoParcel(parcel));
-    // Persist the purge so sample parcels never come back on later loads.
+    const parcels = stored.filter((parcel) => !isLegacyDemoParcel(parcel)
+      && !blocked.has(normalizeTrackingId(parcel.trackingId ?? "")));
+    // Persist the purge so removed/sample parcels never come back on later loads.
     if (parcels.length !== stored.length) await saveParcels(parcels);
     return parcels;
   } catch { return []; }
 }
 export async function saveParcels(p: Parcel[]) {
-  await AsyncStorage.setItem(KEY, JSON.stringify(p.filter((parcel) => !isLegacyDemoParcel(parcel))));
+  const blocked = await loadBlockedTrackingIds();
+  await AsyncStorage.setItem(KEY, JSON.stringify(p.filter((parcel) =>
+    !isLegacyDemoParcel(parcel)
+    && !blocked.has(normalizeTrackingId(parcel.trackingId ?? "")))));
+}
+
+/**
+ * Remove every parcel and block their tracking IDs so Gmail sync does not
+ * re-import them. Manually re-adding a parcel unblocks its ID.
+ * Returns how many parcels were cleared.
+ */
+export async function clearAllParcels(): Promise<number> {
+  const current = await loadParcels();
+  await blockTrackingIds(current.map((parcel) => parcel.trackingId));
+  await AsyncStorage.setItem(KEY, JSON.stringify([]));
+  return current.length;
 }
 
 /** Merge a Ship24 result (from src/lib/backend.ts) into a parcel. */

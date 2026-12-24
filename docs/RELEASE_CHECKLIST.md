@@ -5,6 +5,10 @@
 - [x] `eas.json` development / preview / production (Android AAB, iOS)
 - [x] Icon, adaptive icon, splash (`node scripts/generate_assets.js` regenerates; auto-runs on prestart/EAS)
 - [x] Privacy policy, terms, store listing (`docs/`)
+- [x] Persistent DB support: Postgres via `DATABASE_URL` (Supabase/
+      Neon), SQLite `/tmp` fallback, hashed session ids, Fernet
+      token encryption via `TOKEN_ENCRYPTION_KEY`, tables auto-created,
+      health reports `database`/`persistent`/`tokenEncryption`
 - [x] 120Hz: ProMotion plist + config plugin, Hermes + New Architecture,
       memoized cards, native-driver animations, tuned FlatList
 - [x] iPhone Duo / foldable / tablet: responsive 2-column wide layout,
@@ -37,8 +41,13 @@
   only test users added in Google Cloud Console can connect Gmail.
   Options: launch manual-tracking first, Gmail as "beta", or start
   verification early at console.cloud.google.com → OAuth consent screen.
-- **Persistent backend DB:** backend currently keeps Gmail sessions in
-  ephemeral `/tmp` on Vercel — users may need to reconnect after cold
-  starts. Move sessions to Supabase/Postgres before public launch.
+- **Persistent backend DB (code done, account step left):** create a
+  free Supabase project → **Connect → Transaction pooler** URI
+  (port 6543) → paste only into Vercel env vars as `DATABASE_URL`,
+  plus a generated `TOKEN_ENCRYPTION_KEY` (required in production;
+  command in README) → redeploy → verify `/api/health` shows
+  `"database":"postgres","persistent":true,"tokenEncryption":true`.
+  Exact steps: README "Persistent database FREE with Supabase".
+  Never paste either value in chat/git/app.
 - Test on real devices: preview build on iPhone (ProMotion 120Hz),
   Android 120Hz, foldable/Duo-size emulator unfolded + landscape.

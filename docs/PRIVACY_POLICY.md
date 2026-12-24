@@ -14,8 +14,9 @@ Trackly helps you track parcels. This policy explains what data is used.
 ## Data we process
 - Order details found in shipping emails you approve (item, store, order ID,
   expected delivery, product image) are stored on your device.
-- Gmail access tokens are stored server-side only to run syncs you request;
-  they are never shown in the app. Disconnecting Gmail revokes access.
+- Gmail access tokens are stored server-side only (in our database,
+  encrypted at rest) to run syncs you request; they are never shown in
+  the app. Disconnecting Gmail revokes access and deletes the tokens.
 - No advertising, no tracking SDKs, no sale of data. No location tracking —
   route cities come from courier scan events, not your device GPS.
 

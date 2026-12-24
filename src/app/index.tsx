@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Animated, FlatList, Image, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { Alert, Animated, FlatList, Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Link, useFocusEffect, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLayout } from "@/lib/responsive";
@@ -36,6 +36,15 @@ export default function Home() {
   const insets = useSafeAreaInsets();
   const layout = useLayout();
   const s = useMemo(() => makeStyles(colors), [colors]);
+  const filterScroll = useRef<any>(null);
+  const chipX = useRef<Record<string, number>>({});
+  const pickFilter = useCallback((f: (typeof FILTERS)[number]) => {
+    setFilter(f);
+    const x = chipX.current[f];
+    if (x !== undefined) {
+      filterScroll.current?.scrollTo({ x: Math.max(0, x - 16), animated: true });
+    }
+  }, []);
 
   const refreshingLive = useRef(false);
   // Origin/current/destination cities come from the shipping partner.
@@ -127,36 +136,33 @@ export default function Home() {
           tintColor={colors.accentIcon} colors={[colors.accent]} />}
         ListHeaderComponent={(
           <View>
-            <View style={s.hero}>
-              <View style={s.heroRow}>
-                <View style={s.logo}><Ionicons name="cube" size={22} color={colors.onAccent} /></View>
-                <View style={{ flex: 1 }}>
-                  <Text style={s.h}>Trackly</Text>
-                  <Text style={s.sub}>Every parcel, tracked.</Text>
-                </View>
-              </View>
-              <View style={s.stats}>
-                {([["In transit", inTransit, "airplane-outline"],
-                   ["Out today", outToday, "bicycle-outline"],
-                   ["Delivered", delivered, "checkmark-done-outline"]] as const).map(([label, n, icon]) => (
-                  <View key={label} style={s.stat}>
-                    <Ionicons name={icon} size={18} color={colors.accentIcon} />
+            <View style={s.stats}>
+              {([["In transit", inTransit, "airplane-outline"],
+                 ["Out today", outToday, "bicycle-outline"],
+                 ["Delivered", delivered, "checkmark-done-outline"]] as const).map(([label, n, icon]) => (
+                <View key={label} style={s.stat}>
+                  <View style={s.statTop}>
+                    <Ionicons name={icon} size={16} color={colors.accentIcon} />
                     <Text style={s.statN}>{n}</Text>
-                    <Text style={s.statL}>{label}</Text>
                   </View>
-                ))}
-              </View>
-            </View>
-
-
-            <View style={s.row}>
-              {FILTERS.map((f) => (
-                <Pressable key={f} onPress={() => setFilter(f)}
-                  style={({ pressed }) => [s.chip, filter === f && s.chipOn, pressed && s.pressed]}>
-                  <Text style={[s.chipT, filter === f && s.chipTOn]}>{f}</Text>
-                </Pressable>
+                  <Text style={s.statL} numberOfLines={1}>{label}</Text>
+                </View>
               ))}
             </View>
+
+            <ScrollView ref={filterScroll} horizontal
+              showsHorizontalScrollIndicator={false}
+              style={s.filterScroll}
+              contentContainerStyle={s.row}>
+              {FILTERS.map((f) => (
+                <Pressable key={f} onPress={() => pickFilter(f)}
+                  onLayout={(e) => { chipX.current[f] = e.nativeEvent.layout.x; }}
+                  accessibilityRole="button" accessibilityState={{ selected: filter === f }}
+                  style={({ pressed }) => [s.chip, filter === f && s.chipOn, pressed && s.pressed]}>
+                  <Text numberOfLines={1} style={[s.chipT, filter === f && s.chipTOn]}>{f}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
           </View>
         )}
         ListEmptyComponent={(
@@ -232,18 +238,15 @@ const ParcelCard = memo(function ParcelCard({ p, s, colors, scheme, onPress, onM
 
 function makeStyles(c: ThemeColors) { return StyleSheet.create({
   wrap: { flex: 1, backgroundColor: c.bg },
-  hero: { borderRadius: 24, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, padding: 20, marginBottom: 14 },
-  heroRow: { flexDirection: "row", alignItems: "center", gap: 14 },
-  logo: { width: 48, height: 48, borderRadius: 16, backgroundColor: c.accent,
-    alignItems: "center", justifyContent: "center" },
-  h: { color: c.text, fontSize: 30, fontWeight: "800" },
-  sub: { color: c.textMuted, marginTop: 2 },
-  stats: { flexDirection: "row", gap: 10, marginTop: 20 },
-  stat: { flex: 1, backgroundColor: c.statBg, borderRadius: 16, padding: 14, gap: 3 },
-  statN: { color: c.text, fontSize: 24, fontWeight: "800" },
+  stats: { flexDirection: "row", gap: 8, marginBottom: 12 },
+  stat: { flex: 1, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border,
+    borderRadius: 16, paddingVertical: 10, paddingHorizontal: 12, gap: 2 },
+  statTop: { flexDirection: "row", alignItems: "center", gap: 6 },
+  statN: { color: c.text, fontSize: 20, fontWeight: "800" },
   statL: { color: c.textMuted, fontSize: 12, fontWeight: "600" },
-  row: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 4 },
-  chip: { borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, borderRadius: 999, paddingHorizontal: 16, minHeight: 44, justifyContent: "center" },
+  filterScroll: { marginBottom: 4 },
+  row: { flexDirection: "row", flexWrap: "nowrap", gap: 8, paddingRight: 4 },
+  chip: { flexShrink: 0, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, borderRadius: 999, paddingHorizontal: 16, minHeight: 44, justifyContent: "center" },
   chipOn: { backgroundColor: c.accent, borderColor: c.accent },
   chipT: { color: c.textSecondary, fontWeight: "600" }, chipTOn: { color: c.onAccent },
   pressed: { opacity: 0.75, transform: [{ scale: 0.98 }] },

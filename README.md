@@ -146,8 +146,9 @@ shows an honest banner; manual tracking keeps working.
 
 Current state: **fully implemented.** Connect Gmail opens Google consent
 (read-only); the callback exchanges the code for tokens, stores them
-server-side only (secure HttpOnly cookie + `/tmp` session store on Vercel,
-so a cold start may ask you to reconnect), and shows a cyan/black
+server-side only (secure HttpOnly cookie + database session store —
+Postgres when `DATABASE_URL` is set, else ephemeral SQLite in `/tmp`
+where a cold start may ask you to reconnect), and shows a cyan/black
 "Gmail connected" page. Back in the app, **Sync now** searches the last
 45 days of shipping emails, parses each with `backend/app/parser.py`,
 and smart-imports only clear shipments (recent tracking ID + known
@@ -170,8 +171,9 @@ Environment Variables and redeploy (never paste it in chat/app/git).
 
 Same setup as Tunely's live backend. Vercel Hobby is free, no card.
 `backend/api/index.py` + `backend/vercel.json` (no rewrites — Vercel's
-native FastAPI routing) are ready; SQLite goes to `/tmp` (ephemeral,
-resets on cold start until a real DB is added).
+native FastAPI routing) are ready. Storage: Postgres when
+`DATABASE_URL` is set (persistent, see below), else SQLite in `/tmp`
+(ephemeral, resets on cold start).
 
 1. https://vercel.com → sign in with GitHub → **Add New → Project** →
    import **aniruthramidi/Trackly**.
@@ -183,6 +185,7 @@ resets on cold start until a real DB is added).
      never in git/chat/app)
    - Optional: `TRACE_API_KEY`, `SHIP24_API_KEY`, `LASTSCANNED_API_KEY`
      (ShipTrack needs no key)
+   - Recommended: `DATABASE_URL` + `TOKEN_ENCRYPTION_KEY` (next section)
 4. **Deploy.** Live URL: `https://trackly-beta-three.vercel.app`.
    Check `https://trackly-beta-three.vercel.app/api/health` → `{"ok": true, ...}`
    (root `/` returns only a minimal ok/copyright response; API docs
@@ -197,6 +200,44 @@ resets on cold start until a real DB is added).
    backend setting for users to change.
 
 Every push to GitHub `main` auto-redeploys after that.
+
+## Persistent database FREE with Supabase (do this before public launch)
+
+Without this, Gmail sessions + backend parcels live in ephemeral
+SQLite (`/tmp` on Vercel) and reset on cold starts. With it, they are
+in Postgres and survive. Tables are created automatically; session
+ids are stored hashed and Gmail tokens encrypted at rest when
+`TOKEN_ENCRYPTION_KEY` is set. **Never paste either value in chat,
+git, or the app — Vercel env vars only.**
+
+1. https://supabase.com → sign in (GitHub) → **New project** (free
+   tier, no card). Pick a strong database password and save it in
+   your password manager; region: closest to India (e.g. Mumbai /
+   Singapore).
+2. Wait for the project to finish provisioning, then click
+   **Connect** (top of the project dashboard) → **Transaction
+   pooler** → copy the URI. It looks like
+   `postgresql://postgres.<project-ref>:<password>@aws-0-<region>.pooler.supabase.com:6543/postgres`
+   — port **6543** (transaction pooler) is the right one for
+   serverless; do not use the direct 5432 connection on Vercel.
+   Replace `<password>` with your database password.
+   (Neon free tier also works: create project → copy its pooled
+   connection string.)
+3. Generate the token-encryption key on your Mac:
+   `python3 -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`
+   (needs `pip install cryptography`, or use the backend venv.)
+4. Vercel → Trackly project → Settings → Environment Variables →
+   add `DATABASE_URL` = the pooler URI and `TOKEN_ENCRYPTION_KEY` =
+   the generated key (Production). **Required in production:** without
+   the key, Gmail tokens would be stored unencrypted in Postgres.
+   Keep a backup of the key — losing it forces every user to
+   reconnect Gmail.
+5. Deployments → **Redeploy** (env changes need a redeploy).
+6. Verify: open `https://trackly-beta-three.vercel.app/api/health` →
+   `"database":"postgres","persistent":true,"databaseReachable":true,"tokenEncryption":true`.
+   Then Connect Gmail in the app once more (old `/tmp` sessions do
+   not carry over to Postgres) — after that, cold starts no longer
+   log anyone out.
 
 ## Optional later: Google Cloud Run (needs billing)
 
@@ -261,7 +302,8 @@ Deploy prints the service URL, e.g.
 
 - `GET /api/health`
 - `POST /api/parse-email` `{subject, body, sender}` → tracking info
-- `GET/POST /api/parcels`, `PATCH/DELETE /api/parcels/{id}` (SQLite)
+- `GET/POST /api/parcels`, `PATCH/DELETE /api/parcels/{id}`
+  (Postgres if `DATABASE_URL` set, else SQLite)
 - `GET /api/gmail/auth/start`, `GET /api/gmail/auth/callback` (HTML page),
   `GET /api/gmail/status`, `POST /api/gmail/sync`, `POST /api/gmail/logout`
   (session via secure cookie or `X-Trackly-Session` header)
@@ -281,15 +323,18 @@ Deploy prints the service URL, e.g.
   email + manual entry and timelines are illustrative.
 - **Email parsing is pattern-based:** new sender formats can break it;
   add a sample email + test in `backend/tests/test_parser.py` per fix.
-- Parcels are stored on-device (AsyncStorage) in the app and SQLite in the
-  backend; user accounts + cloud sync (e.g. Supabase) are a later step.
+- Parcels are stored on-device (AsyncStorage) in the app; backend
+  parcels + Gmail sessions are in Postgres when `DATABASE_URL` is set
+  (Supabase free tier, see above), else ephemeral SQLite. User
+  accounts + cross-device cloud sync are a later step.
 - Push notifications on status change are not in the MVP yet.
 
 ## Next steps
 
 1. Gmail review-before-adding is in — connect + Sync now, tick orders, Add selected.
 2. Live tracking is in (ShipTrack no-key + 3 free key providers) — test with a real parcel; add free keys for more coverage.
-3. Accounts + Supabase sync, push notifications.
+3. Set `DATABASE_URL` + `TOKEN_ENCRYPTION_KEY` in Vercel (Supabase
+   free, steps above), then accounts + cloud sync, push notifications.
 4. Public release prep is in: icon/splash, `eas.json` (dev/preview/
    production AAB+iOS), bundle ID `com.aniruthreddy.trackly`, 120Hz
    ProMotion, foldable/tablet responsive layout, privacy/terms/store

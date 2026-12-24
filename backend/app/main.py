@@ -1,7 +1,7 @@
 from __future__ import annotations
 from typing import Optional
 """Trackly backend. Run: uvicorn app.main:app --reload --port 8000"""
-import os, sqlite3, time, uuid
+import time, uuid
 import html as _html
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -9,7 +9,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel
 from .parser import parse_email
 from .cities import search_cities, CITIES
-from . import gmail, ship24, tracking
+from . import db as _db, gmail, ship24, tracking
 
 COPYRIGHT = "© 2026 Aniruth Reddy. All rights reserved."
 # Integration/API docs are not public pages: no Swagger/ReDoc/OpenAPI.
@@ -22,31 +22,8 @@ async def _noindex(request, call_next):
     response = await call_next(request)
     response.headers["X-Robots-Tag"] = "noindex, nofollow"
     return response
-# Cloud Run: only /tmp is reliably writable (K_SERVICE is set there);
-# Dockerfile also sets PARCELTRACK_DB=/tmp/parcels.db. Ephemeral either way.
-_default_db = ("/tmp/parcels.db" if (os.environ.get("K_SERVICE")
-                                     or os.environ.get("VERCEL"))
-               else os.path.join(os.path.dirname(__file__), "..", "parcels.db"))
-DB = os.environ.get("PARCELTRACK_DB", _default_db)
-
-def db():
-    parent = os.path.dirname(os.path.abspath(DB))
-    if parent:
-        os.makedirs(parent, exist_ok=True)
-    conn = sqlite3.connect(DB); conn.row_factory = sqlite3.Row
-    conn.execute("""CREATE TABLE IF NOT EXISTS parcels(
-        id TEXT PRIMARY KEY, tracking_id TEXT, courier TEXT, item TEXT,
-        status TEXT, source TEXT, created_at REAL)""")
-    # Order-detail columns (added later; migrate old DBs in place).
-    existing = {row[1] for row in conn.execute("PRAGMA table_info(parcels)")}
-    for column in ("store", "order_id", "seller", "amount", "cod_amount",
-                   "expected_delivery", "email_subject", "email_date",
-                   "product_image_url"):
-        if column not in existing:
-            conn.execute(f"ALTER TABLE parcels ADD COLUMN {column} TEXT")
-    if "quantity" not in existing:
-        conn.execute("ALTER TABLE parcels ADD COLUMN quantity INTEGER")
-    return conn
+# Storage: Postgres when DATABASE_URL is set (persistent), else SQLite
+# in /tmp on Vercel/Cloud Run (ephemeral). See app/db.py.
 
 class ParcelIn(BaseModel):
     tracking_id: str; courier: str = "Other"; item: Optional[str] = None
@@ -75,7 +52,8 @@ def health():
             "gmailConfigured": gmail.configured(),
             "gmailMissing": gmail.missing_env(),
             "ship24Configured": ship24.configured(),
-            "tracking": tracking.status()}
+            "tracking": tracking.status(),
+            **_db.status()}
 
 @app.get("/api/cities")
 def cities(q: str = "", limit: int = 20):
@@ -92,13 +70,19 @@ def parse(payload: EmailIn):
 
 @app.get("/api/parcels")
 def list_parcels():
-    rows = db().execute("SELECT * FROM parcels ORDER BY created_at DESC").fetchall()
-    return [dict(r) for r in rows]
+    with _db.connection() as conn:
+        return conn.fetchall_dicts(
+            "SELECT * FROM parcels ORDER BY created_at DESC")
 
 @app.post("/api/parcels")
 def add_parcel(p: ParcelIn):
-    conn = db()
-    dup = conn.execute("SELECT id FROM parcels WHERE tracking_id=?", (p.tracking_id,)).fetchone()
+    with _db.connection() as conn:
+        return _add_parcel(conn, p)
+
+
+def _add_parcel(conn, p: ParcelIn):
+    dup = conn.fetchone_dict(
+        "SELECT id FROM parcels WHERE tracking_id=?", (p.tracking_id,))
     if dup:
         raise HTTPException(409, "Parcel already tracked")
     pid = uuid.uuid4().hex[:12]
@@ -111,12 +95,15 @@ def add_parcel(p: ParcelIn):
          p.store, p.order_id, p.seller, p.quantity, p.amount, p.cod_amount,
          p.expected_delivery, p.email_subject, p.email_date,
          p.product_image_url))
-    conn.commit()
-    return dict(conn.execute("SELECT * FROM parcels WHERE id=?", (pid,)).fetchone())
+    return conn.fetchone_dict("SELECT * FROM parcels WHERE id=?", (pid,))
 
 @app.patch("/api/parcels/{pid}")
 def update_parcel(pid: str, p: ParcelIn):
-    conn = db()
+    with _db.connection() as conn:
+        return _update_parcel(conn, pid, p)
+
+
+def _update_parcel(conn, pid: str, p: ParcelIn):
     cur = conn.execute(
         "UPDATE parcels SET status=?, item=COALESCE(?, item),"
         " store=COALESCE(?, store), order_id=COALESCE(?, order_id),"
@@ -129,22 +116,22 @@ def update_parcel(pid: str, p: ParcelIn):
         (p.status, p.item, p.store, p.order_id, p.seller, p.quantity,
          p.amount, p.cod_amount, p.expected_delivery, p.email_subject,
          p.email_date, p.product_image_url, pid))
-    conn.commit()
     if cur.rowcount == 0:
         raise HTTPException(404, "Parcel not found")
-    return dict(conn.execute("SELECT * FROM parcels WHERE id=?", (pid,)).fetchone())
+    return conn.fetchone_dict("SELECT * FROM parcels WHERE id=?", (pid,))
 
 @app.delete("/api/parcels/{pid}")
 def delete_parcel(pid: str):
-    conn = db(); cur = conn.execute("DELETE FROM parcels WHERE id=?", (pid,)); conn.commit()
-    if cur.rowcount == 0:
-        raise HTTPException(404, "Parcel not found")
+    with _db.connection() as conn:
+        cur = conn.execute("DELETE FROM parcels WHERE id=?", (pid,))
+        if cur.rowcount == 0:
+            raise HTTPException(404, "Parcel not found")
     return {"deleted": pid}
 
 # --- Gmail OAuth + sync (read-only; secrets only in backend env vars) ---
 # GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET / GOOGLE_REDIRECT_URI live in
 # Vercel env vars, never in the app or git. Tokens stay server-side in a
-# /tmp session store; the browser gets a secure HttpOnly cookie and the
+# database session store; the browser gets a secure HttpOnly cookie and the
 # app sends its session id as X-Trackly-Session (native apps don't share
 # the browser cookie jar).
 

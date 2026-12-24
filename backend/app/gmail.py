@@ -8,8 +8,9 @@ Env (backend only, e.g. Vercel env vars — never in the app or git):
 
 Flow: /api/gmail/auth/start creates a pending session + CSRF state and
 returns the Google consent URL. The browser callback exchanges the code
-for tokens, stores them server-side in a /tmp session store (ephemeral on
-Vercel — reconnect after a cold start) and sets a secure HttpOnly cookie.
+for tokens, stores them server-side in the database (Postgres when
+DATABASE_URL is set, else ephemeral SQLite in /tmp) and sets a secure
+HttpOnly cookie.
 Native apps don't share the browser cookie jar, so the app also keeps the
 session id and sends it as the X-Trackly-Session header; either works.
 Tokens never leave the backend.
@@ -17,6 +18,7 @@ Tokens never leave the backend.
 import base64, datetime, email.utils, html, json, os, re, secrets, threading, time
 import urllib.error, urllib.parse, urllib.request
 from .parser import parse_email
+from . import db as _db
 
 DEFAULT_REDIRECT = "https://trackly-beta-three.vercel.app/api/gmail/auth/callback"
 SCOPE = "https://www.googleapis.com/auth/gmail.readonly"
@@ -72,8 +74,11 @@ def not_configured_message() -> str:
     return "Gmail connection is unavailable right now. Please try again later."
 
 
-# --- /tmp session store (ephemeral on Vercel/Cloud Run) -------------------
+# --- session store: Postgres if DATABASE_URL set, else SQLite /tmp -----
+# Session/state ids are stored hashed; tokens encrypted at rest when
+# TOKEN_ENCRYPTION_KEY is set (see app/db.py).
 _lock = threading.Lock()
+_legacy_imported = False
 
 
 def _store_path() -> str:
@@ -81,39 +86,55 @@ def _store_path() -> str:
             or "/tmp/trackly_gmail_sessions.json")
 
 
-def _load() -> dict:
+def _import_legacy_json() -> None:
+    """One-time: move pre-DB /tmp JSON sessions into SQLite so nobody
+    is logged out by the upgrade. Skipped for Postgres (fresh start)."""
+    global _legacy_imported
+    if _legacy_imported or _db.is_postgres():
+        return
+    _legacy_imported = True
+    path = _store_path()
     try:
-        with open(_store_path(), "r", encoding="utf-8") as f:
+        with open(path, "r", encoding="utf-8") as f:
             data = json.load(f)
-        if isinstance(data, dict):
-            data.setdefault("sessions", {})
-            data.setdefault("states", {})
-            return data
+    except Exception:
+        return
+    now = time.time()
+    try:
+        for sid, session in (data.get("sessions") or {}).items():
+            if session.get("expires", 0) > now:
+                _db.save_session(sid, session)
+        os.replace(path, path + ".migrated")
     except Exception:
         pass
-    return {"sessions": {}, "states": {}}
 
 
-def _save(data: dict) -> None:
-    path = _store_path()
-    parent = os.path.dirname(os.path.abspath(path))
-    os.makedirs(parent, exist_ok=True)
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(data, f)
+def _sid_cipher():
+    """Encrypt the raw session id in the short-lived pending-state row
+    (sessions themselves are keyed by hash). Key derives from the
+    Google client secret, which is always set when Gmail is on."""
+    import hashlib
+    from cryptography.fernet import Fernet
+    key = base64.urlsafe_b64encode(
+        hashlib.sha256(("trackly-sid:" + client_secret()).encode())
+        .digest())
+    return Fernet(key)
+
+
+def _encrypt_sid(sid: str) -> str:
     try:
-        os.chmod(tmp, 0o600)
-    except OSError:
-        pass
-    os.replace(tmp, path)
+        return _sid_cipher().encrypt(sid.encode()).decode()
+    except Exception:
+        return ""
 
 
-def _prune(data: dict) -> None:
-    now = time.time()
-    data["states"] = {k: v for k, v in data["states"].items()
-                      if v.get("expires", 0) > now}
-    data["sessions"] = {k: v for k, v in data["sessions"].items()
-                        if v.get("expires", 0) > now}
+def _decrypt_sid(value: Optional[str]) -> Optional[str]:
+    if not value:
+        return None
+    try:
+        return _sid_cipher().decrypt(value.encode()).decode()
+    except Exception:
+        return None
 
 
 def start_auth() -> dict:
@@ -123,13 +144,9 @@ def start_auth() -> dict:
     sid = secrets.token_urlsafe(32)
     state = secrets.token_urlsafe(32)
     with _lock:
-        data = _load(); _prune(data)
-        data["sessions"][sid] = {"connected": False,
-                                 "created": time.time(),
-                                 "expires": time.time() + SESSION_TTL}
-        data["states"][state] = {"sid": sid,
-                                 "expires": time.time() + STATE_TTL}
-        _save(data)
+        _import_legacy_json()
+        _db.create_pending_session(sid, state, SESSION_TTL, STATE_TTL,
+                                   sid_enc=_encrypt_sid(sid))
     params = urllib.parse.urlencode({
         "client_id": client_id(),
         "redirect_uri": redirect_uri(),
@@ -195,11 +212,10 @@ def complete_auth(code: str, state: str) -> str:
                          "Go back to Trackly and tap Connect Gmail again.")
     sid = None
     with _lock:
-        data = _load(); _prune(data)
-        entry = data["states"].pop(state, None) if state else None
+        _import_legacy_json()
+        entry = _db.consume_state(state) if state else None
         if entry:
-            sid = entry.get("sid")
-            _save(data)
+            sid = _decrypt_sid(entry.get("sid_enc"))
     if state and not sid:
         raise GmailError(400, "This sign-in link expired or was already "
                          "used. Go back to Trackly and tap Connect Gmail "
@@ -217,9 +233,8 @@ def complete_auth(code: str, state: str) -> str:
     except GmailError:
         pass
     with _lock:
-        data = _load(); _prune(data)
-        previous = data["sessions"].get(sid, {})
-        data["sessions"][sid] = {
+        previous = _db.get_session(sid) or {}
+        _db.save_session(sid, {
             "connected": True,
             "access_token": access,
             # Google only sends a refresh token on first consent; keep old.
@@ -227,10 +242,9 @@ def complete_auth(code: str, state: str) -> str:
                              or previous.get("refresh_token"),
             "token_expires": time.time() + int(tokens.get("expires_in", 3600)),
             "email": email,
-            "created": previous.get("created", time.time()),
+            "created": previous.get("created") or time.time(),
             "expires": time.time() + SESSION_TTL,
-        }
-        _save(data)
+        })
     return sid
 
 
@@ -238,9 +252,8 @@ def get_session(sid: Optional[str]) -> Optional[dict]:
     if not sid:
         return None
     with _lock:
-        data = _load(); _prune(data)
-        session = data["sessions"].get(sid)
-        return dict(session) if session else None
+        _import_legacy_json()
+        return _db.get_session(sid)
 
 
 def status(sid: Optional[str]) -> dict:
@@ -267,12 +280,9 @@ def _access_token(sid: str, session: dict) -> str:
         raise GmailError(401, "Gmail session expired. Tap Connect Gmail "
                          "again in Trackly.")
     with _lock:
-        data = _load(); _prune(data)
-        if sid in data["sessions"]:
-            data["sessions"][sid]["access_token"] = access
-            data["sessions"][sid]["token_expires"] = \
-                time.time() + int(tokens.get("expires_in", 3600))
-            _save(data)
+        _db.update_access_token(
+            sid, access,
+            time.time() + int(tokens.get("expires_in", 3600)))
     return access
 
 
@@ -280,9 +290,7 @@ def logout(sid: Optional[str]) -> dict:
     session = get_session(sid)
     if sid:
         with _lock:
-            data = _load(); _prune(data)
-            data["sessions"].pop(sid, None)
-            _save(data)
+            _db.delete_session(sid)
     token = (session or {}).get("refresh_token") or \
         (session or {}).get("access_token")
     if token:

@@ -44,7 +44,9 @@ export default function Add() {
 
   async function save() {
     if (busy) return;
-    if (trackingId.trim().length < 6) { setErr("Enter a valid tracking ID (at least 6 characters)."); return; }
+    if (!/^[A-Za-z0-9][A-Za-z0-9-]{4,49}$/.test(trackingId.trim().replace(/[\s_]+/g, ""))) {
+      setErr("Enter a valid tracking ID (5-50 letters/numbers)."); return;
+    }
     setErr("");
     setBusy(true);
     try {
@@ -87,7 +89,9 @@ export default function Add() {
       <Text style={s.label}>Tracking ID</Text>
       <TextInput style={s.input} value={trackingId} onChangeText={setTrackingId}
         placeholder="e.g. 2821234567890" placeholderTextColor={colors.placeholder}
-        autoCapitalize="characters" autoCorrect={false} editable={!busy} />
+        autoCapitalize="characters" autoCorrect={false} editable={!busy}
+        maxLength={50} accessibilityLabel="Tracking ID"
+        returnKeyType="done" onSubmitEditing={save} />
       <Text style={s.label}>Shipping partner</Text>
       <Pressable style={s.dropdown} disabled={busy} onPress={() => { setPartnerSearch(""); setPickerOpen(true); }}
         accessibilityRole="button" accessibilityLabel={`Shipping partner, ${courier}`}>
@@ -101,8 +105,11 @@ export default function Add() {
             : `This ID looks like ${topSuggestion.courier} (${topSuggestion.reason}). Tap partner to switch.`}
         </Text>
       )}
-      {!!err && <Text style={s.err}>{err}</Text>}
-      <Pressable style={[s.btn, busy && { opacity: 0.7 }]} onPress={save} disabled={busy}>
+      {!!err && <Text style={s.err} accessibilityLiveRegion="polite">{err}</Text>}
+      <Pressable style={[s.btn, busy && { opacity: 0.7 }]} onPress={save}
+        disabled={busy} accessibilityRole="button"
+        accessibilityLabel="Track parcel"
+        accessibilityState={{ disabled: busy, busy }}>
         {busy && <ActivityIndicator color={colors.onAccent} />}
         <Text style={s.btnT}>{busy ? `Fetching from ${courier}…` : "Track parcel"}</Text>
       </Pressable>

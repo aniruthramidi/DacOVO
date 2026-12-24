@@ -86,7 +86,7 @@ def test_lastscanned_alias_env_and_429(monkeypatch):
             "2821234567890",
             transport=lambda *a: (429, {"error": {"code": "rate_limited",
                                                   "message": "daily limit"}}))
-    assert e.value.status == 429 and "daily" in e.value.message
+    assert e.value.status == 429 and "daily" not in e.value.message
 
 
 def test_fallback_trace_fails_ship24_wins(monkeypatch):
@@ -110,26 +110,20 @@ def test_fallback_to_lastscanned_and_order_env(monkeypatch):
     assert r["provider"] == "lastscanned"  # trace/ship24 skipped: no keys
     monkeypatch.setenv("TRACKING_PROVIDERS", "lastscanned,trace")
     assert tracking.order() == ["lastscanned", "trace"]
-    assert [p["provider"] for p in tracking.status()["providers"]] == \
-        ["lastscanned", "trace"]
+    assert tracking.status() == {"anyConfigured": True}  # no provider detail
 
 
 def test_none_configured_503_and_status(monkeypatch):
     monkeypatch.setenv("SHIPTRACK_ENABLED", "false")
     st = tracking.status()
     assert st["anyConfigured"] is False
-    assert {p["provider"]: p["freeAllowance"] for p in st["providers"]} == {
-        "shiptrack": "Free, no key (Indian couriers)",
-        "trace": "200 lookups/month",
-        "ship24": "10 shipments/month or 100 calls/month (by plan)",
-        "lastscanned": "3 tracking numbers/day"}
     r = c.post("/api/tracking/track", json={"trackingNumber": "2821234567890"})
     assert r.status_code == 503 and "unavailable" in r.json()["detail"]
-    assert c.get("/api/tracking/status").json()["anyConfigured"] is False
-    assert c.get("/api/health").json()["tracking"]["anyConfigured"] is False
+    assert c.get("/api/tracking/status").status_code == 404
+    assert "tracking" not in c.get("/api/health").json()
 
 
-def test_routes_unified_and_ship24_still_works(monkeypatch):
+def test_routes_unified_provider_hidden(monkeypatch):
     monkeypatch.setenv("TRACE_API_KEY", "trc_test")
     monkeypatch.setenv("SHIP24_API_KEY", "s24_test")
     tracking.TRANSPORTS["shiptrack"] = lambda *a: (404, {"message": "not_found"})
@@ -138,18 +132,16 @@ def test_routes_unified_and_ship24_still_works(monkeypatch):
     monkeypatch.setattr(ship24, "_transport", fake_transport([]))
     r = c.post("/api/tracking/track", json={"trackingNumber": "2821234567890",
                                             "courier": "Delhivery"})
-    assert r.status_code == 200 and r.json()["provider"] == "trace"
+    assert r.status_code == 200 and "provider" not in r.json()
     r = c.get("/api/tracking/track/2821234567890")
     assert r.status_code == 200 and r.json()["currentCity"] == "Chennai"
-    # forced provider + legacy route unchanged
+    # Forcing a provider / legacy routes: not possible publicly.
     r = c.post("/api/tracking/track", json={"trackingNumber": "2821234567890",
                                             "provider": "ship24"})
-    assert r.json()["provider"] == "ship24"
+    assert "provider" not in r.json()
     assert c.post("/api/ship24/track",
-                  json={"trackingNumber": "2821234567890"}).status_code == 200
-    st = c.get("/api/tracking/status").json()
-    assert st["anyConfigured"] is True
-    assert [p["configured"] for p in st["providers"]] == [True, True, True, False]
+                  json={"trackingNumber": "2821234567890"}).status_code == 404
+    assert c.get("/api/tracking/status").status_code == 404
 
 
 SHIPTRACK_OK = {"carrier": "delhivery", "trackingNumber": "2821234567890",
@@ -178,10 +170,7 @@ def test_shiptrack_no_key_first_and_normalizes():
     assert r["provider"] == "shiptrack" and r["status"] == "out_for_delivery"
     assert r["currentCity"] == "Chennai" and r["originCity"] == "Bengaluru"
     assert r["destinationCity"] == "Chennai" and r["eta"] == "2026-12-25"
-    assert tracking.status()["providers"][0] == {
-        "provider": "shiptrack", "configured": True, "label": "ShipTrack",
-        "env": None, "freeAllowance": "Free, no key (Indian couriers)",
-        "signupUrl": "https://shiptrack.aswincloud.com"}
+    assert tracking.status() == {"anyConfigured": True}
 
 
 def test_shiptrack_slug_map_and_unknown_courier_skips(monkeypatch):

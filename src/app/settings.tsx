@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import Constants from "expo-constants";
 import { ACCENT_OPTIONS, accentOption, ThemeColors, ThemePreference, useTheme } from "@/lib/theme";
-import { clearAllParcels, COPYRIGHT, loadParcels } from "@/lib/parcels";
+import { buildLocalExport, clearAllLocalData, clearAllParcels, COPYRIGHT,
+  loadParcels } from "@/lib/parcels";
+import { hasGmailSession, privacyDelete, privacyExport } from "@/lib/backend";
+import { SUPPORT_EMAIL_PLACEHOLDER } from "@/lib/legal";
 
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
 function themeOptions(accentLabel: string):
@@ -25,6 +28,8 @@ export default function Settings() {
   const version = Constants.expoConfig?.version ?? "1.0.0";
   const [parcelCount, setParcelCount] = useState<number | null>(null);
   const [clearMsg, setClearMsg] = useState("");
+  const [privacyMsg, setPrivacyMsg] = useState("");
+  const [privacyBusy, setPrivacyBusy] = useState(false);
   useEffect(() => { loadParcels().then((p) => setParcelCount(p.length)); }, []);
   function confirmClearAll() {
     Alert.alert(
@@ -42,6 +47,53 @@ export default function Settings() {
         } },
       ],
     );
+  }
+
+  async function exportData() {
+    if (privacyBusy) return;
+    setPrivacyBusy(true); setPrivacyMsg("");
+    try {
+      const local = await buildLocalExport();
+      let server: unknown = null;
+      if (await hasGmailSession()) {
+        const r = await privacyExport();
+        server = r.ok ? r.data : { error: r.message };
+      }
+      const payload = JSON.stringify({ ...local, server }, null, 2);
+      await Share.share({ title: "Trackly data export", message: payload });
+    } catch {
+      setPrivacyMsg("Export failed. Please try again.");
+    } finally { setPrivacyBusy(false); }
+  }
+  function confirmDeleteData() {
+    Alert.alert(
+      "Delete my data?",
+      "This disconnects Gmail, revokes Google access, deletes your " +
+        "server-side session and parcels, and clears every parcel on " +
+        "this device. This cannot be undone.",
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Delete my data", style: "destructive", onPress: async () => {
+          setPrivacyBusy(true); setPrivacyMsg("");
+          let note = "";
+          if (await hasGmailSession()) {
+            const r = await privacyDelete();
+            if (!r.ok) note = ` Server delete: ${r.message}`;
+          }
+          await clearAllLocalData();
+          setParcelCount(0);
+          setPrivacyBusy(false);
+          setPrivacyMsg("Your data was deleted from this device." + note);
+        } },
+      ],
+    );
+  }
+  function support() {
+    Alert.alert("Support",
+      SUPPORT_EMAIL_PLACEHOLDER.startsWith("REPLACE")
+        ? "Support email will be added before public launch. " +
+          "For now, check Privacy & terms below."
+        : `Email ${SUPPORT_EMAIL_PLACEHOLDER}`);
   }
 
   return (
@@ -129,6 +181,56 @@ export default function Settings() {
         </Pressable>
       </View>
       {!!clearMsg && <Text style={s.clearMsg}>{clearMsg}</Text>}
+
+      <Text style={s.section}>Privacy &amp; data</Text>
+      <View style={s.card}>
+        {([
+          ["shield-checkmark-outline", "Privacy Policy",
+            "What Trackly uses and why", () =>
+              router.push({ pathname: "/legal", params: { doc: "privacy" } })],
+          ["document-text-outline", "Terms of Use",
+            "Rules for using Trackly", () =>
+              router.push({ pathname: "/legal", params: { doc: "terms" } })],
+          ["download-outline", "Export my data",
+            "Share a JSON copy of your parcels and account data", exportData],
+          ["help-circle-outline", "Support",
+            "Get help with Trackly", support],
+        ] as const).map(([icon, label, sub, onPress], i) => (
+          <Pressable key={label} onPress={onPress} disabled={privacyBusy}
+            style={({ pressed }) => [s.row, i > 0 && s.rowBorder,
+              pressed && s.rowPressed]}
+            accessibilityRole="button" accessibilityLabel={label}>
+            <View style={s.iconBox}>
+              <Ionicons name={icon} size={20} color={colors.textSecondary} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={s.rowLabel}>{label}</Text>
+              <Text style={s.rowSub}>{sub}</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18}
+              color={colors.placeholder} />
+          </Pressable>
+        ))}
+        <Pressable onPress={confirmDeleteData} disabled={privacyBusy}
+          style={({ pressed }) => [s.row, s.rowBorder, pressed && s.rowPressed]}
+          accessibilityRole="button" accessibilityLabel="Delete my data">
+          <View style={s.iconBox}>
+            <Ionicons name="trash-outline" size={20} color={colors.danger} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[s.rowLabel, { color: colors.danger }]}>
+              Delete my data</Text>
+            <Text style={s.rowSub}>
+              Disconnect Gmail, revoke access, delete server + device data
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18}
+            color={colors.placeholder} />
+        </Pressable>
+      </View>
+      {!!privacyMsg && <Text style={s.clearMsg}>{privacyMsg}</Text>}
+      <Text style={s.note}>Gmail is read-only, you approve every order
+        added, and tokens stay encrypted on the server — never in the app.</Text>
 
       <Text style={s.section}>About</Text>
       <View style={s.card}>

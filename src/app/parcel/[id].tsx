@@ -44,7 +44,14 @@ export default function Detail() {
     if (p) Animated.timing(anim, { toValue: STATUS_PROGRESS[p.status],
       duration: 500, useNativeDriver: true }).start();
   }, [anim, p]);
-  if (!p) return <View style={s.wrap}><Text style={s.sub}>Parcel not found.</Text></View>;
+  if (!p) return (
+    <View style={[s.wrap, { padding: 20, gap: 16 }]}>
+      <Text style={s.sub}>This parcel is no longer on this device.</Text>
+      <Pressable onPress={() => router.back()} accessibilityRole="button"
+        accessibilityLabel="Back to parcels">
+        <Text style={s.note}>← Back to parcels</Text>
+      </Pressable>
+    </View>);
   async function refresh() {
     if (!p) return;
     setRefreshing(true); setLiveMsg("");
@@ -165,7 +172,7 @@ export default function Detail() {
         <Ionicons name="refresh" size={18} color={colors.onAccent} />
         <Text style={s.refreshT}>{refreshing ? "Refreshing…" : "Refresh live status"}</Text>
       </Pressable>
-      {!!liveMsg && <Text style={s.note}>{liveMsg}</Text>}
+      {!!liveMsg && <Text style={s.note} accessibilityLiveRegion="polite">{liveMsg}</Text>}
       {!!p.liveEvents?.length && (
         <>
           <Text style={s.section}>Live updates</Text>

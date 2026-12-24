@@ -24,24 +24,68 @@ export interface TrackingResult {
 }
 export type TrackingOutcome =
   | { ok: true; result: TrackingResult }
-  | { ok: false; notConfigured: boolean; message: string };
+  | { ok: false; notConfigured: boolean; message: string;
+      retryAfterSeconds?: number };
+
+/** Client-side backoff: after a 429 (or a failure), identical calls are
+ * held locally instead of hammering the service. No automatic retries. */
+const cooldownUntil = new Map<string, number>();
+const inFlight = new Map<string, Promise<unknown>>();
+function cooldownMessage(key: string): string | null {
+  const until = cooldownUntil.get(key) ?? 0;
+  const wait = Math.ceil((until - Date.now()) / 1000);
+  return wait > 0
+    ? `Please wait ${wait} second${wait === 1 ? "" : "s"} and try again.`
+    : null;
+}
+function setCooldown(key: string, seconds: number) {
+  cooldownUntil.set(key, Date.now() + Math.max(1, seconds) * 1000);
+}
+function retryAfter(r: Response, data: any): number {
+  const header = Number(r.headers.get("retry-after"));
+  if (Number.isFinite(header) && header > 0) return Math.min(header, 3600);
+  const match = String(data?.detail ?? "").match(/wait (\d+) second/);
+  return match ? Number(match[1]) : 30;
+}
+const CLIENT_HEADERS = { "Content-Type": "application/json",
+  "X-Trackly-Client": "app" };
 
 async function call(path: string, init?: RequestInit): Promise<TrackingOutcome> {
-  try {
-    const base = SERVICE_URL;
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 70000);
-    const r = await fetch(`${base}${path}`, { ...init, signal: ctrl.signal,
-      headers: { "Content-Type": "application/json" } });
-    clearTimeout(timer);
-    const data = await r.json().catch(() => ({}));
-    if (r.ok) return { ok: true, result: data as TrackingResult };
-    const message = data.detail ?? `Backend error ${r.status}`;
-    return { ok: false, notConfigured: r.status === 503, message };
-  } catch {
-    return { ok: false, notConfigured: false,
-      message: "Could not reach Trackly. Check your connection and try again." };
-  }
+  const key = `${init?.method ?? "GET"}:${path}:${init?.body ?? ""}`;
+  const waiting = cooldownMessage(key);
+  if (waiting) return { ok: false, notConfigured: false, message: waiting };
+  const existing = inFlight.get(key) as Promise<TrackingOutcome> | undefined;
+  if (existing) return existing; // identical lookups share one request
+  const promise = (async (): Promise<TrackingOutcome> => {
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 45000);
+      const r = await fetch(`${SERVICE_URL}${path}`, { ...init,
+        signal: ctrl.signal, headers: CLIENT_HEADERS });
+      clearTimeout(timer);
+      const data = await r.json().catch(() => ({}));
+      if (r.ok) return { ok: true, result: data as TrackingResult };
+      if (r.status === 429) {
+        const wait = retryAfter(r, data);
+        setCooldown(key, wait);
+        return { ok: false, notConfigured: false, retryAfterSeconds: wait,
+          message: `Too many requests. Please wait ${wait} seconds and try again.` };
+      }
+      if (r.status >= 500) setCooldown(key, 20);
+      return { ok: false, notConfigured: r.status === 503,
+        message: typeof data.detail === "string" ? data.detail
+          : "Live tracking is unavailable right now. Try again later." };
+    } catch {
+      setCooldown(key, 15);
+      return { ok: false, notConfigured: false,
+        message: "You appear to be offline. Your parcels are saved on " +
+          "this device — reconnect and pull to refresh." };
+    } finally {
+      inFlight.delete(key);
+    }
+  })();
+  inFlight.set(key, promise);
+  return promise;
 }
 
 /** Live courier tracking; origin/current/destination cities come
@@ -68,7 +112,7 @@ export const ship24Refresh = trackingRefresh;
 const GMAIL_SESSION_KEY = "trackly.gmailSession.v1";
 
 export interface GmailStatus {
-  configured: boolean; missing: string[]; connected: boolean;
+  configured: boolean; connected: boolean;
   email: string | null; message: string | null;
 }
 export interface GmailParcel {
@@ -87,22 +131,42 @@ export type GmailOutcome<T> =
   | { ok: false; message: string };
 
 async function gmailCall<T>(path: string, init?: RequestInit): Promise<GmailOutcome<T>> {
-  try {
-    const base = SERVICE_URL;
-    const sid = await AsyncStorage.getItem(GMAIL_SESSION_KEY);
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 90000);
-    const r = await fetch(`${base}${path}`, { ...init, signal: ctrl.signal,
-      headers: { "Content-Type": "application/json",
-        ...(sid ? { "X-Trackly-Session": sid } : {}) } });
-    clearTimeout(timer);
-    const data = await r.json().catch(() => ({}));
-    if (r.ok) return { ok: true, data: data as T };
-    return { ok: false, message: data.detail ?? "Something went wrong. Please try again." };
-  } catch {
-    return { ok: false,
-      message: "Could not reach Trackly. Check your connection and try again." };
-  }
+  const key = `gmail:${init?.method ?? "GET"}:${path}`;
+  const waiting = cooldownMessage(key);
+  if (waiting) return { ok: false, message: waiting };
+  const existing = inFlight.get(key) as Promise<GmailOutcome<T>> | undefined;
+  if (existing && path === "/api/gmail/sync") return existing;
+  const promise = (async (): Promise<GmailOutcome<T>> => {
+    try {
+      const sid = await AsyncStorage.getItem(GMAIL_SESSION_KEY);
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 90000);
+      const r = await fetch(`${SERVICE_URL}${path}`, { ...init,
+        signal: ctrl.signal,
+        headers: { ...CLIENT_HEADERS,
+          ...(sid ? { "X-Trackly-Session": sid } : {}) } });
+      clearTimeout(timer);
+      const data = await r.json().catch(() => ({}));
+      if (r.ok) return { ok: true, data: data as T };
+      if (r.status === 429) {
+        const wait = retryAfter(r, data);
+        setCooldown(key, wait);
+        return { ok: false,
+          message: `Too many requests. Please wait ${wait} seconds and try again.` };
+      }
+      if (r.status >= 500) setCooldown(key, 20);
+      return { ok: false, message: typeof data.detail === "string"
+        ? data.detail : "Something went wrong. Please try again." };
+    } catch {
+      setCooldown(key, 15);
+      return { ok: false,
+        message: "You appear to be offline. Check your connection and try again." };
+    } finally {
+      inFlight.delete(key);
+    }
+  })();
+  if (path === "/api/gmail/sync") inFlight.set(key, promise);
+  return promise;
 }
 
 export async function gmailStart(): Promise<GmailOutcome<{ authUrl: string }>> {
@@ -126,4 +190,18 @@ export async function gmailLogout(): Promise<GmailOutcome<{ ok: boolean }>> {
     { method: "POST" });
   await AsyncStorage.removeItem(GMAIL_SESSION_KEY);
   return r;
+}
+
+// --- Privacy: export / delete my data ---
+export function privacyExport() {
+  return gmailCall<Record<string, unknown>>("/api/privacy/export");
+}
+export async function privacyDelete(): Promise<GmailOutcome<{ ok: boolean }>> {
+  const r = await gmailCall<{ ok: boolean }>("/api/privacy/delete",
+    { method: "POST" });
+  if (r.ok) await AsyncStorage.removeItem(GMAIL_SESSION_KEY);
+  return r;
+}
+export async function hasGmailSession(): Promise<boolean> {
+  return !!(await AsyncStorage.getItem(GMAIL_SESSION_KEY));
 }

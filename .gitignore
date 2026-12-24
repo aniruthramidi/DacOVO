@@ -1,8 +1,24 @@
 node_modules/
 .expo/
+dist/
+*.log
+# Secrets — never commit. Only backend/.env.example (blank) is tracked.
+.env
+.env.*
+!.env.example
 backend/.env
+backend/.env.*
+!backend/.env.example
+*.pem
+*.key
+*.p12
+*.keystore
+*.jks
+credentials.json
+service-account*.json
 backend/parcels.db
+backend/*.db
 __pycache__/
 .pytest_cache/
-dist/
 backend/.venv/
+.DS_Store

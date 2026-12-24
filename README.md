@@ -124,13 +124,12 @@ Provider/backend integration details are intentionally not shown in
 the app. Add a parcel or open one — live status and courier cities
 refresh automatically.
 
-Backend endpoints: `GET /api/tracking/status`,
-`POST /api/tracking/track {trackingNumber, courier?, provider?}`,
+Backend endpoints: `POST /api/tracking/track {trackingNumber, courier?}`,
 `GET /api/tracking/track/{trackingNumber}?courier=Delhivery`.
-Legacy Ship24-only routes still work: `GET /api/ship24/status`,
-`POST /api/ship24/track`, `GET /api/ship24/track/{trackingNumber}`,
-`GET /api/ship24/couriers`. With no provider able to answer, the app
-shows an honest banner; manual tracking keeps working.
+Provider names/keys/status are never exposed publicly, and there are
+no legacy provider routes to bypass the cache/quota guard. With no
+provider able to answer, the app shows an honest banner; manual
+tracking keeps working.
 
 ## Connect Gmail (review before adding) — Google Cloud setup
 
@@ -234,7 +233,9 @@ git, or the app — Vercel env vars only.**
    reconnect Gmail.
 5. Deployments → **Redeploy** (env changes need a redeploy).
 6. Verify: open `https://trackly-beta-three.vercel.app/api/health` →
-   `"database":"postgres","persistent":true,"databaseReachable":true,"tokenEncryption":true`.
+   `"persistent":true,"gmailConfigured":true` (health is intentionally
+   minimal — booleans only). Note: with `DATABASE_URL` set but no
+   `TOKEN_ENCRYPTION_KEY`, Gmail stays **off** by design.
    Then Connect Gmail in the app once more (old `/tmp` sessions do
    not carry over to Postgres) — after that, cold starts no longer
    log anyone out.
@@ -300,15 +301,33 @@ Deploy prints the service URL, e.g.
 
 ## API
 
-- `GET /api/health`
-- `POST /api/parse-email` `{subject, body, sender}` → tracking info
+- `GET /api/health` (minimal booleans only)
+- `POST /api/parse-email` (connected Gmail session required)
 - `GET/POST /api/parcels`, `PATCH/DELETE /api/parcels/{id}`
-  (Postgres if `DATABASE_URL` set, else SQLite)
+  (session-scoped to the owner; never a public list; create is
+  idempotent per owner + tracking ID)
 - `GET /api/gmail/auth/start`, `GET /api/gmail/auth/callback` (HTML page),
   `GET /api/gmail/status`, `POST /api/gmail/sync`, `POST /api/gmail/logout`
-  (session via secure cookie or `X-Trackly-Session` header)
-- `GET /api/tracking/status`, `POST /api/tracking/track`, `GET /api/tracking/track/{n}` (ShipTrack→Trace→Ship24→LastScanned)
-- `GET /api/ship24/status`, `POST /api/ship24/track`, `GET /api/ship24/track/{trackingNumber}`, `GET /api/ship24/couriers` (legacy)
+  (session via secure HttpOnly cookie or `X-Trackly-Session` header)
+- `GET /api/privacy/export`, `POST /api/privacy/delete`
+  (session-authenticated; delete revokes Google access)
+- `POST /api/tracking/track`, `GET /api/tracking/track/{n}`
+  (cached 12 min, concurrent lookups deduped, provider quota guard)
+
+## Security & abuse controls
+
+- Sliding-window rate limits per IP + session + endpoint (DB-backed
+  with Postgres): Gmail sync 3/10 min + 10/hour, auth start 5/10 min,
+  tracking 30/min + 10/min per parcel, privacy export/delete 3/hour;
+  `429` with `Retry-After`, and the app backs off instead of retrying.
+- Request-size caps, tracking-ID/courier validation, scanner-path
+  blocking (`.env`, `wp-admin`, … → 404), method allowlist, locked
+  CORS (native app needs none; `CORS_ORIGINS` for web), HSTS/CSP/
+  nosniff/frame/referrer/permissions headers, generic errors (no
+  provider names, raw errors, or stack traces), docs/OpenAPI off.
+- Audit log stores hashed IP + route template + status only (30 days);
+  no bodies, tracking IDs, or email content. Secrets only in Vercel
+  env vars; `npm run check:secrets` scans tracked files.
 
 ## Honest limitations
 

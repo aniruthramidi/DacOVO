@@ -91,7 +91,7 @@ def test_health_requires_id_and_secret(monkeypatch):
     monkeypatch.delenv("GOOGLE_CLIENT_SECRET")
     health = c.get("/api/health").json()
     assert health["gmailConfigured"] is False
-    assert health["gmailMissing"] == ["GOOGLE_CLIENT_SECRET"]
+    assert "gmailMissing" not in health  # env names never leak publicly
     r = c.get("/api/gmail/auth/start")
     assert r.status_code == 503
     assert "unavailable" in r.json()["detail"]  # no integration details leaked

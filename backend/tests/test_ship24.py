@@ -2,7 +2,7 @@ import json, os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import pytest
 from fastapi.testclient import TestClient
-from app import ship24
+from app import ship24, tracking
 from app.main import app
 
 c = TestClient(app)
@@ -82,9 +82,10 @@ def test_couriers_and_search():
 def test_not_configured_503(monkeypatch):
     monkeypatch.delenv("SHIP24_API_KEY", raising=False)
     assert ship24.status()["configured"] is False
+    # Legacy provider routes are gone (quota/cache bypass + key-name leak).
     r = c.post("/api/ship24/track", json={"trackingNumber": "2821234567890"})
-    assert r.status_code == 503 and "SHIP24_API_KEY" in r.json()["detail"]
-    assert c.get("/api/ship24/status").json()["configured"] is False
+    assert r.status_code == 404 and "SHIP24_API_KEY" not in r.text
+    assert c.get("/api/ship24/status").status_code == 404
 
 
 def test_api_error_passthrough(monkeypatch):
@@ -93,16 +94,16 @@ def test_api_error_passthrough(monkeypatch):
                      "errors": [{"code": "auth_invalid_api_key", "message": "bad key"}]}
     with pytest.raises(ship24.Ship24Error) as e:
         ship24.create_tracker("2821234567890", transport=bad)
-    assert e.value.status == 401
+    assert e.value.status == 401 and "bad key" not in e.value.message
 
 
 def test_routes_with_mocked_transport(monkeypatch):
     monkeypatch.setattr(ship24, "_transport", fake_transport([]))
-    assert c.get("/api/ship24/status").json()["configured"] is True
-    r = c.post("/api/ship24/track", json={"trackingNumber": "2821234567890",
+    # Unified route only; provider internals stripped from the response.
+    tracking.TRANSPORTS["shiptrack"] = lambda *a: (404, {})
+    r = c.post("/api/tracking/track", json={"trackingNumber": "2821234567890",
                                           "courier": "Delhivery"})
     assert r.status_code == 200 and r.json()["status"] == "out_for_delivery"
-    r = c.get("/api/ship24/track/2821234567890")
-    assert r.status_code == 200 and r.json()["currentCity"] == "Chennai"
-    assert c.get("/api/ship24/couriers").json()["couriers"][0]["courierName"] == "Delhivery"
-    assert c.get("/api/health").json()["ship24Configured"] is True
+    assert "provider" not in r.json() and "attempts" not in r.json()
+    assert c.get("/api/ship24/couriers").status_code == 404
+    assert "ship24Configured" not in c.get("/api/health").json()

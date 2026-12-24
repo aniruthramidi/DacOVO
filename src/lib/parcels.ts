@@ -367,14 +367,56 @@ function isLegacyDemoParcel(p: { id?: unknown; source?: unknown }): boolean {
   return p.source === "demo" || (typeof p.id === "string" && LEGACY_DEMO_IDS.has(p.id));
 }
 
+const VALID_STATUSES = new Set(["ordered", "shipped", "out_for_delivery",
+  "delivered", "exception"]);
+/** Crash-safe storage migration: salvage valid parcels from older or
+ * partially-corrupt saves instead of crashing or wiping everything. */
+function sanitizeParcel(raw: unknown): Parcel | null {
+  if (!raw || typeof raw !== "object") return null;
+  const p = raw as Record<string, unknown>;
+  const trackingId = typeof p.trackingId === "string"
+    ? p.trackingId.trim().toUpperCase().slice(0, 50) : "";
+  if (!trackingId) return null;
+  const courier = typeof p.courier === "string" && p.courier.trim()
+    ? p.courier.trim().slice(0, 40) : "Other";
+  const status = (VALID_STATUSES.has(String(p.status))
+    ? p.status : "shipped") as Status;
+  const str = (v: unknown, max = 300) => typeof v === "string" && v.trim()
+    ? v.trim().slice(0, max) : undefined;
+  const parcel: Parcel = {
+    ...(p as unknown as Parcel),
+    id: str(p.id, 80) ?? `parcel-${trackingId}`,
+    trackingId, courier, status,
+    source: p.source === "email" ? "email" : "manual",
+    item: displayItem(str(p.item), str(p.store, 120), courier),
+    eta: str(p.eta, 80) ?? "",
+    timeline: Array.isArray(p.timeline) ? p.timeline.filter(
+      (t: any) => t && typeof t.label === "string").slice(0, 12)
+      : makeTimeline(status),
+    routePoints: Array.isArray(p.routePoints)
+      ? p.routePoints.filter((r: any) => r && typeof r.city === "string"
+          && Number.isFinite(r.lat) && Number.isFinite(r.lng)).slice(0, 100)
+      : undefined,
+    liveEvents: Array.isArray(p.liveEvents)
+      ? p.liveEvents.filter((e: any) => e && typeof e.status === "string")
+          .slice(0, 100) : undefined,
+    productImageUrl: str(p.productImageUrl, 1000)?.startsWith("https://")
+      ? str(p.productImageUrl, 1000) : undefined,
+  };
+  if (!parcel.eta) parcel.eta = etaFor(parcel);
+  return parcel;
+}
+
 export async function loadParcels(): Promise<Parcel[]> {
   // Seed/load the blocked list even with no parcels, so purged IDs stay blocked.
   const blocked = await loadBlockedTrackingIds();
   const raw = await AsyncStorage.getItem(KEY);
   if (!raw) return [];
   try {
-    const stored = JSON.parse(raw) as Parcel[];
-    if (!Array.isArray(stored)) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) throw new Error("not an array");
+    const stored = parsed.map(sanitizeParcel)
+      .filter((p): p is Parcel => p !== null).slice(0, 500);
     const now = Date.now();
     const kept: Parcel[] = [];
     const removeAndBlock: string[] = [];
@@ -413,9 +455,19 @@ export async function loadParcels(): Promise<Parcel[]> {
     if (removeAndBlock.length) await blockTrackingIds(removeAndBlock);
     const parcels = sortParcels(kept);
     // Persist cleanup/renames so removed parcels never come back.
-    if (changed) await saveParcels(parcels);
+    if (changed || stored.length !== parsed.length) await saveParcels(parcels);
     return parcels;
-  } catch { return []; }
+  } catch {
+    // Keep a one-time backup of unreadable data, then start clean
+    // rather than crashing on every launch.
+    try {
+      if (!(await AsyncStorage.getItem(`${KEY}.backup`))) {
+        await AsyncStorage.setItem(`${KEY}.backup`, raw.slice(0, 500000));
+      }
+      await AsyncStorage.setItem(KEY, JSON.stringify([]));
+    } catch { /* storage unavailable: empty list still renders */ }
+    return [];
+  }
 }
 export async function saveParcels(p: Parcel[]) {
   const blocked = await loadBlockedTrackingIds();
@@ -519,3 +571,21 @@ export function applyShip24(p: Parcel, r: {
 }
 
 export const applyTracking = applyShip24;
+
+/** Delete-my-data (device side): parcels, blocked IDs, pending Gmail
+ * review, and the Gmail session id. Appearance choices are kept. */
+export async function clearAllLocalData(): Promise<void> {
+  await AsyncStorage.multiRemove([KEY, BLOCKED_KEY,
+    "trackly.gmailPending.v1", "trackly.gmailSession.v1",
+    `${KEY}.backup`]);
+}
+
+/** JSON export of everything stored on this device. */
+export async function buildLocalExport(): Promise<Record<string, unknown>> {
+  const [parcels, blocked] = await Promise.all([
+    loadParcels(), loadBlockedTrackingIds()]);
+  return {
+    app: "Trackly", exportedAt: new Date().toISOString(),
+    parcels, blockedTrackingIds: [...blocked],
+  };
+}

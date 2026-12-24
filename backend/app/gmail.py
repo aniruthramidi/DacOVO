@@ -67,7 +67,13 @@ def missing_env() -> list:
 
 
 def configured() -> bool:
-    return not missing_env()
+    if missing_env():
+        return False
+    # Production rule: persistent DB without token encryption at rest
+    # means Gmail stays off rather than storing usable tokens plainly.
+    if _db.is_postgres() and not _db.token_encryption_configured():
+        return False
+    return True
 
 
 def not_configured_message() -> str:
@@ -166,21 +172,21 @@ def _post_form(url: str, fields: dict) -> dict:
         headers={"Content-Type": "application/x-www-form-urlencoded"})
     try:
         with urllib.request.urlopen(req, timeout=20) as resp:
-            return json.loads(resp.read().decode("utf-8", "replace") or "{}")
+            return json.loads(resp.read(1_000_000).decode("utf-8", "replace") or "{}")
     except urllib.error.HTTPError as e:
         detail = ""
         try:
-            payload = json.loads(e.read().decode("utf-8", "replace"))
+            payload = json.loads(e.read(65536).decode("utf-8", "replace"))
             detail = payload.get("error_description") or payload.get("error") or ""
         except Exception:
             pass
         if "invalid_client" in detail or e.code == 401:
             raise GmailError(502, "Google sign-in could not be completed. "
                              "Please try connecting Gmail again.")
-        raise GmailError(502, f"Google token exchange failed ({e.code})"
-                         + (f": {detail}" if detail else ""))
-    except Exception as e:  # network etc.
-        raise GmailError(502, f"Could not reach Google: {e}")
+        raise GmailError(502, "Google sign-in could not be completed. "
+                             "Please try connecting Gmail again.")
+    except Exception:  # network etc. — no raw error leaks
+        raise GmailError(502, "Could not reach Google. Please try again.")
 
 
 def exchange_code(code: str) -> dict:
@@ -260,7 +266,6 @@ def status(sid: Optional[str]) -> dict:
     session = get_session(sid)
     connected = bool(session and session.get("connected"))
     return {"configured": configured(),
-            "missing": missing_env(),
             "connected": connected,
             "email": session.get("email") if connected else None,
             "message": None if configured() else not_configured_message()}
@@ -301,6 +306,23 @@ def logout(sid: Optional[str]) -> dict:
     return {"ok": True, "connected": False}
 
 
+def delete_my_data(sid: Optional[str]) -> dict:
+    """Revoke at Google (best effort), then delete session + backend
+    parcels. Idempotent for an existing session."""
+    session = get_session(sid)
+    token = (session or {}).get("refresh_token") or \
+        (session or {}).get("access_token")
+    if token:
+        try:
+            _post_form(REVOKE_URL, {"token": token})
+        except Exception:
+            pass
+    with _lock:
+        return _db.delete_user_data(sid) if sid else {
+            "parcelsDeleted": 0, "sessionDeleted": False,
+            "statesDeleted": 0}
+
+
 # --- Gmail API -------------------------------------------------------------
 def gmail_get(access_token: str, path: str, params: Optional[dict] = None) -> dict:
     """GET a Gmail API path. Mocked in tests."""
@@ -313,16 +335,17 @@ def gmail_get(access_token: str, path: str, params: Optional[dict] = None) -> di
     })
     try:
         with urllib.request.urlopen(req, timeout=30) as resp:
-            return json.loads(resp.read().decode("utf-8", "replace") or "{}")
+            return json.loads(resp.read(1_000_000).decode("utf-8", "replace") or "{}")
     except urllib.error.HTTPError as e:
         if e.code in (401, 403):
             raise GmailError(401, "Gmail access expired or was revoked. "
                              "Tap Connect Gmail again in Trackly.")
-        raise GmailError(502, f"Gmail API error ({e.code}). Try Sync again.")
+        raise GmailError(502, "Gmail is unavailable right now. "
+                         "Please try Sync again later.")
     except GmailError:
         raise
-    except Exception as e:
-        raise GmailError(502, f"Could not reach Gmail: {e}")
+    except Exception:
+        raise GmailError(502, "Could not reach Gmail. Please try again.")
 
 
 def _decode_body(data: str) -> str:

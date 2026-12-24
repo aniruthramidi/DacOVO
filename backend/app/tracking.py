@@ -54,7 +54,7 @@ import json, os, urllib.error, urllib.parse, urllib.request
 from .cities import find_cities_in_text, route_points
 from . import ship24
 
-TIMEOUT = 60  # Trace docs: allow up to ~90s per lookup; 60 is our cap.
+TIMEOUT = 30  # hard cap per provider call; cache absorbs repeats.
 TRANSPORTS: dict = {}  # tests may set {"trace": fn, "lastscanned": fn}
 
 PROVIDERS = {
@@ -100,26 +100,22 @@ def order() -> list[str]:
 
 
 def status() -> dict:
-    providers = [{**{"provider": name, "configured": configured(name)},
-                  **PROVIDERS[name]} for name in order()]
-    return {"providers": providers,
-            "anyConfigured": any(p["configured"] for p in providers),
-            "order": order()}
+    # Internal only — never expose provider names/keys/URLs publicly.
+    return {"anyConfigured": any(configured(n) for n in order())}
 
 
 def _transport(method: str, url: str, headers: dict, body: Optional[bytes]):
     req = urllib.request.Request(url, data=body, headers=headers, method=method)
     try:
         with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
-            return r.status, json.loads(r.read() or b"{}")
+            return r.status, json.loads(r.read(1_000_000) or b"{}")
     except urllib.error.HTTPError as e:
         try:
-            return e.code, json.loads(e.read() or b"{}")
+            return e.code, json.loads(e.read(65536) or b"{}")
         except Exception:
             return e.code, {}
     except (urllib.error.URLError, TimeoutError, OSError) as e:
-        raise TrackingError(502, f"Tracking provider unreachable: "
-                                 f"{e.reason if hasattr(e, 'reason') else e}")
+        raise TrackingError(502, "Live tracking is unavailable right now.")
 
 
 def _err_message(data: dict, fallback: str) -> str:
@@ -197,7 +193,7 @@ def trace_track(tracking_number: str, courier_name: Optional[str] = None,
                 transport=None) -> dict:
     key = _key("trace")
     if not key:
-        raise TrackingError(503, "Live tracking unavailable right now.")
+        raise TrackingError(503, "Live tracking is unavailable right now.")
     payload: dict = {"tracking_number": tracking_number.strip()}
     code = TRACE_CARRIER_CODES.get((courier_name or "").strip().lower())
     if code:
@@ -207,8 +203,8 @@ def trace_track(tracking_number: str, courier_name: Optional[str] = None,
         "POST", "https://api.traceapi.dev/v1/track", headers,
         json.dumps(payload).encode())
     if code_http >= 400:
-        raise TrackingError(code_http if code_http in (400, 401, 402, 404, 429) else 502,
-                            _err_message(data, f"Trace API error {code_http}"))
+        raise TrackingError(code_http if code_http in (400, 401, 402, 403, 404, 422, 429) else 502,
+                            "Live tracking is unavailable right now.")
     return normalize_trace(data or {})
 
 
@@ -244,15 +240,15 @@ LASTSCANNED_STATUS = {"label_created": "ordered", "in_transit": "shipped",
 def lastscanned_track(tracking_number: str, transport=None) -> dict:
     key = _key("lastscanned")
     if not key:
-        raise TrackingError(503, "Live tracking unavailable right now.")
+        raise TrackingError(503, "Live tracking is unavailable right now.")
     # No carrier slug guessed for Indian couriers (unverified); auto-detect.
     tn = urllib.parse.quote(tracking_number.strip(), safe="")
     headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
     code_http, data = (transport or TRANSPORTS.get("lastscanned") or _transport)(
         "GET", f"https://api.lastscanned.com/v1/track/{tn}", headers, None)
     if code_http >= 400:
-        raise TrackingError(code_http if code_http in (400, 401, 404, 429) else 502,
-                            _err_message(data, f"LastScanned error {code_http}"))
+        raise TrackingError(code_http if code_http in (400, 401, 402, 403, 404, 422, 429) else 502,
+                            "Live tracking is unavailable right now.")
     return normalize_lastscanned(data or {})
 
 
@@ -308,8 +304,8 @@ def shiptrack_track(tracking_number: str, courier_name: Optional[str] = None,
     code_http, data = (transport or TRANSPORTS.get("shiptrack") or _transport)(
         "GET", f"{base}/api/track/{slug}/{tn}", headers, None)
     if code_http >= 400:
-        raise TrackingError(code_http if code_http in (400, 404, 429) else 502,
-                            _err_message(data, f"ShipTrack error {code_http}"))
+        raise TrackingError(code_http if code_http in (400, 401, 402, 403, 404, 422, 429) else 502,
+                            "Live tracking is unavailable right now.")
     return normalize_shiptrack(data or {}, slug)
 
 
@@ -373,9 +369,10 @@ def track(tracking_number: str, courier_code: Optional[str] = None,
     if empty_result is not None:
         return {**empty_result, "attempts": attempts}
     if not errors:
-        raise TrackingError(503, "Live tracking unavailable right now.")
-    summary = "; ".join(f"{a['provider']}: {a['error']}"
-                        for a in attempts if a["error"] != "not configured")
+        raise TrackingError(503, "Live tracking is unavailable right now.")
     code = 429 if all(e.status in (402, 429) for e in errors) else \
         errors[-1].status if errors[-1].status in (404, 429) else 502
-    raise TrackingError(code, f"No tracking provider succeeded. {summary}")
+    raise TrackingError(code, "Live tracking is unavailable right now."
+                        if code != 404 else
+                        "No tracking found for this ID yet. Check the "
+                        "ID and shipping partner.")

@@ -1,143 +1,286 @@
 from __future__ import annotations
 from typing import Optional
-"""Trackly backend. Run: uvicorn app.main:app --reload --port 8000"""
-import time, uuid
+"""Trackly backend. Run: uvicorn app.main:app --reload --port 8000
+
+Production hardening: sliding-window rate limits (IP + session +
+endpoint), tracking cache + concurrent-request dedupe, provider quota
+guard, request-size caps, scanner-path blocking, locked CORS, security
+headers, generic errors (no provider names/raw errors/stack traces),
+minimal health, session-scoped parcel CRUD, privacy export/delete.
+Secrets live only in backend env vars — never in the app or git.
+"""
 import html as _html
+import re
+import threading
+import time
+import uuid
+
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from . import db as _db, gmail, security, tracking
+from .cities import CITIES, search_cities
 from .parser import parse_email
-from .cities import search_cities, CITIES
-from . import db as _db, gmail, ship24, tracking
 
 COPYRIGHT = "© 2026 Aniruth Reddy. All rights reserved."
 # Integration/API docs are not public pages: no Swagger/ReDoc/OpenAPI.
 app = FastAPI(title="Trackly", docs_url=None, redoc_url=None,
               openapi_url=None)
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(
+    CORSMiddleware, allow_origins=security.cors_origins(),
+    allow_methods=["GET", "POST", "PATCH", "DELETE"],
+    allow_headers=["Content-Type", "X-Trackly-Session",
+                   "X-Trackly-Client", "Idempotency-Key"],
+    allow_credentials=False, max_age=600)
+
+GENERIC = {
+    400: "That request could not be completed. Please try again.",
+    401: "Please connect Gmail again in Trackly.",
+    403: "That request is not allowed.",
+    404: "Not found.",
+    405: "Method not allowed.",
+    409: "That already exists.",
+    413: "That request is too large.",
+    422: "Please check the details and try again.",
+    429: "Too many requests. Please wait a bit and try again.",
+    502: "The courier service is unavailable right now. Try again later.",
+    503: "This feature is unavailable right now. Please try again later.",
+}
+# Safe, specific messages that may reach the user verbatim.
+_SAFE_PREFIXES = (
+    "Enter a valid tracking ID", "Choose a supported shipping partner",
+    "No tracking ID found", "Parcel already tracked", "Parcel not found",
+    "Gmail not connected", "Gmail session expired",
+    "Gmail access expired", "Gmail connection is unavailable",
+    "Live tracking is unavailable", "Select the courier",
+    "Too many requests", "Please wait", "This sign-in link expired",
+)
+
+
+def _safe_detail(status: int, detail) -> str:
+    text = detail if isinstance(detail, str) else ""
+    if any(text.startswith(p) for p in _SAFE_PREFIXES):
+        return text[:300]
+    return GENERIC.get(status, "Something went wrong. Please try again.")
+
+
+@app.exception_handler(StarletteHTTPException)
+async def _http_error(request, exc):
+    return JSONResponse({"detail": _safe_detail(exc.status_code, exc.detail)},
+                        status_code=exc.status_code,
+                        headers=getattr(exc, "headers", None) or {})
+
+
+@app.exception_handler(RequestValidationError)
+async def _validation_error(request, exc):
+    # Field names only — never echo submitted values back.
+    fields = sorted({str(e["loc"][-1]) for e in exc.errors()
+                     if e.get("loc")})
+    detail = "Please check: " + ", ".join(fields) if fields else GENERIC[422]
+    return JSONResponse({"detail": detail}, status_code=422)
+
+
+@app.exception_handler(Exception)
+async def _unhandled(request, exc):
+    return JSONResponse({"detail": GENERIC[502]}, status_code=500)
+
+
+def _json(status: int, detail: str, retry_after: int = 0) -> JSONResponse:
+    headers = {"Retry-After": str(retry_after)} if retry_after else {}
+    return JSONResponse({"detail": detail}, status_code=status,
+                        headers=headers)
+
 
 @app.middleware("http")
-async def _noindex(request, call_next):
-    response = await call_next(request)
-    response.headers["X-Robots-Tag"] = "noindex, nofollow"
-    return response
-# Storage: Postgres when DATABASE_URL is set (persistent), else SQLite
-# in /tmp on Vercel/Cloud Run (ephemeral). See app/db.py.
+async def _guard(request: Request, call_next):
+    path = request.url.path
+    method = request.method.upper()
+    ip = security.client_ip(request)
+    template = security.path_template(path)
+
+    def finish(response):
+        for name, value in security.SECURITY_HEADERS.items():
+            response.headers.setdefault(name, value)
+        if security.is_production():
+            response.headers["Strict-Transport-Security"] = \
+                security.SECURITY_HEADERS["Strict-Transport-Security"]
+        response.headers["X-Request-Id"] = uuid.uuid4().hex[:16]
+        _db.audit(ip, method, template, response.status_code)
+        return response
+
+    if method not in security.ALLOWED_METHODS:
+        return finish(_json(405, GENERIC[405]))
+    if security.is_scanner_path(path):
+        return finish(_json(404, GENERIC[404]))
+    if security.is_production() and \
+            request.headers.get("x-forwarded-proto", "https") == "http":
+        return finish(_json(403, "Use HTTPS."))
+    # Request-size cap (declared length; model field caps cover the rest).
+    length = request.headers.get("content-length")
+    if length and length.isdigit() and \
+            int(length) > security.body_limit(path):
+        return finish(_json(413, GENERIC[413]))
+
+    # Sliding-window rate limits: per IP, plus per session where present.
+    route = security.route_class(method, path)
+    sid = _gmail_sid(request)
+    buckets = [(f"ip:{ip}:{route}", route)]
+    if sid and route in ("gmail_sync", "privacy", "parcels_write",
+                         "parcels_read", "parse", "tracking"):
+        buckets.append((f"session:{sid}:{route}", route))
+    if route == "gmail_sync":
+        buckets.append((f"ip:{ip}:gmail_sync_hour", "gmail_sync_hour"))
+        if sid:
+            buckets.append((f"session:{sid}:gmail_sync_hour",
+                            "gmail_sync_hour"))
+    for bucket, name in (buckets if security.rate_limits_enabled() else []):
+        limit, window = security.limit_for(name)
+        try:
+            allowed, retry = _db.rate_limit_hit(bucket, limit, window)
+        except Exception:
+            allowed, retry = True, 0  # limiter outage must not kill API
+        if not allowed:
+            return finish(_json(
+                429, f"Too many requests. Please wait {retry} seconds "
+                     "and try again.", retry_after=retry))
+    try:
+        response = await call_next(request)
+    except Exception:
+        response = JSONResponse({"detail": GENERIC[502]}, status_code=500)
+    return finish(response)
+
+
+# --- validation models ------------------------------------------------------
+def _clean_text(value, limit):
+    if value is None:
+        return None
+    value = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "",
+                   str(value)).strip()
+    return value[:limit] or None
+
 
 class ParcelIn(BaseModel):
-    tracking_id: str; courier: str = "Other"; item: Optional[str] = None
-    status: str = "shipped"; source: str = "manual"
-    store: Optional[str] = None; order_id: Optional[str] = None
-    seller: Optional[str] = None; quantity: Optional[int] = None
-    amount: Optional[str] = None; cod_amount: Optional[str] = None
-    expected_delivery: Optional[str] = None
-    email_subject: Optional[str] = None; email_date: Optional[str] = None
-    product_image_url: Optional[str] = None
-class EmailIn(BaseModel):
-    subject: str = ""; body: str = ""; sender: str = ""
-    html: str = ""; email_date: Optional[str] = None
+    tracking_id: str = Field(min_length=5, max_length=64)
+    courier: str = Field(default="Other", max_length=40)
+    item: Optional[str] = Field(default=None, max_length=300)
+    status: str = Field(default="shipped", max_length=30)
+    source: str = Field(default="manual", max_length=20)
+    store: Optional[str] = Field(default=None, max_length=120)
+    order_id: Optional[str] = Field(default=None, max_length=80)
+    seller: Optional[str] = Field(default=None, max_length=160)
+    quantity: Optional[int] = Field(default=None, ge=1, le=1000)
+    amount: Optional[str] = Field(default=None, max_length=40)
+    cod_amount: Optional[str] = Field(default=None, max_length=40)
+    expected_delivery: Optional[str] = Field(default=None, max_length=80)
+    email_subject: Optional[str] = Field(default=None, max_length=500)
+    email_date: Optional[str] = Field(default=None, max_length=80)
+    product_image_url: Optional[str] = Field(default=None, max_length=1000)
 
+    @field_validator("tracking_id")
+    @classmethod
+    def _tid(cls, v):
+        return security.normalize_tracking_id(v)
+
+    @field_validator("courier")
+    @classmethod
+    def _courier(cls, v):
+        return security.normalize_courier(v)
+
+    @field_validator("status")
+    @classmethod
+    def _status(cls, v):
+        if v not in security.STATUSES:
+            raise ValueError("status")
+        return v
+
+    @field_validator("source")
+    @classmethod
+    def _source(cls, v):
+        if v not in security.SOURCES:
+            raise ValueError("source")
+        return v
+
+    @field_validator("product_image_url")
+    @classmethod
+    def _image(cls, v):
+        if v and not v.startswith("https://"):
+            raise ValueError("product_image_url")
+        return v
+
+
+class EmailIn(BaseModel):
+    subject: str = Field(default="", max_length=500)
+    body: str = Field(default="", max_length=200_000)
+    sender: str = Field(default="", max_length=320)
+    html: str = Field(default="", max_length=300_000)
+    email_date: Optional[str] = Field(default=None, max_length=80)
+
+
+class TrackingTrackIn(BaseModel):
+    trackingNumber: str = Field(min_length=5, max_length=64)
+    courier: Optional[str] = Field(default=None, max_length=40)
+
+    @field_validator("trackingNumber")
+    @classmethod
+    def _tid(cls, v):
+        return security.normalize_tracking_id(v)
+
+    @field_validator("courier")
+    @classmethod
+    def _courier(cls, v):
+        return security.normalize_courier(v) if v else None
+
+
+# --- public basics ----------------------------------------------------------
 @app.get("/")
 def root():
     return {"ok": True, "service": "Trackly", "copyright": COPYRIGHT}
+
 
 @app.get("/robots.txt")
 def robots():
     return PlainTextResponse("User-agent: *\nDisallow: /\n")
 
+
 @app.get("/api/health")
 def health():
-    return {"ok": True, "service": "Trackly", "copyright": COPYRIGHT,
+    # Minimal by design: booleans only, no config/provider/DB detail.
+    return {"ok": True, "service": "Trackly",
             "gmailConfigured": gmail.configured(),
-            "gmailMissing": gmail.missing_env(),
-            "ship24Configured": ship24.configured(),
-            "tracking": tracking.status(),
-            **_db.status()}
+            "persistent": _db.is_postgres()}
+
 
 @app.get("/api/cities")
 def cities(q: str = "", limit: int = 20):
-    """Major Indian cities with lat/lng, for the parcel map."""
-    return {"cities": search_cities(q, max(1, min(limit, 50))), "total": len(CITIES)}
-
-@app.post("/api/parse-email")
-def parse(payload: EmailIn):
-    result = parse_email(payload.subject, payload.body, payload.sender,
-                         html_body=payload.html, email_date=payload.email_date)
-    if not result:
-        raise HTTPException(422, "No tracking ID found in this email")
-    return result
-
-@app.get("/api/parcels")
-def list_parcels():
-    with _db.connection() as conn:
-        return conn.fetchall_dicts(
-            "SELECT * FROM parcels ORDER BY created_at DESC")
-
-@app.post("/api/parcels")
-def add_parcel(p: ParcelIn):
-    with _db.connection() as conn:
-        return _add_parcel(conn, p)
+    return {"cities": search_cities(q[:60], max(1, min(limit, 50))),
+            "total": len(CITIES)}
 
 
-def _add_parcel(conn, p: ParcelIn):
-    dup = conn.fetchone_dict(
-        "SELECT id FROM parcels WHERE tracking_id=?", (p.tracking_id,))
-    if dup:
-        raise HTTPException(409, "Parcel already tracked")
-    pid = uuid.uuid4().hex[:12]
-    conn.execute(
-        "INSERT INTO parcels(id, tracking_id, courier, item, status, source,"
-        " created_at, store, order_id, seller, quantity, amount, cod_amount,"
-        " expected_delivery, email_subject, email_date, product_image_url)"
-        " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-        (pid, p.tracking_id, p.courier, p.item, p.status, p.source, time.time(),
-         p.store, p.order_id, p.seller, p.quantity, p.amount, p.cod_amount,
-         p.expected_delivery, p.email_subject, p.email_date,
-         p.product_image_url))
-    return conn.fetchone_dict("SELECT * FROM parcels WHERE id=?", (pid,))
-
-@app.patch("/api/parcels/{pid}")
-def update_parcel(pid: str, p: ParcelIn):
-    with _db.connection() as conn:
-        return _update_parcel(conn, pid, p)
-
-
-def _update_parcel(conn, pid: str, p: ParcelIn):
-    cur = conn.execute(
-        "UPDATE parcels SET status=?, item=COALESCE(?, item),"
-        " store=COALESCE(?, store), order_id=COALESCE(?, order_id),"
-        " seller=COALESCE(?, seller), quantity=COALESCE(?, quantity),"
-        " amount=COALESCE(?, amount), cod_amount=COALESCE(?, cod_amount),"
-        " expected_delivery=COALESCE(?, expected_delivery),"
-        " email_subject=COALESCE(?, email_subject),"
-        " email_date=COALESCE(?, email_date),"
-        " product_image_url=COALESCE(?, product_image_url) WHERE id=?",
-        (p.status, p.item, p.store, p.order_id, p.seller, p.quantity,
-         p.amount, p.cod_amount, p.expected_delivery, p.email_subject,
-         p.email_date, p.product_image_url, pid))
-    if cur.rowcount == 0:
-        raise HTTPException(404, "Parcel not found")
-    return conn.fetchone_dict("SELECT * FROM parcels WHERE id=?", (pid,))
-
-@app.delete("/api/parcels/{pid}")
-def delete_parcel(pid: str):
-    with _db.connection() as conn:
-        cur = conn.execute("DELETE FROM parcels WHERE id=?", (pid,))
-        if cur.rowcount == 0:
-            raise HTTPException(404, "Parcel not found")
-    return {"deleted": pid}
-
-# --- Gmail OAuth + sync (read-only; secrets only in backend env vars) ---
-# GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET / GOOGLE_REDIRECT_URI live in
-# Vercel env vars, never in the app or git. Tokens stay server-side in a
-# database session store; the browser gets a secure HttpOnly cookie and the
-# app sends its session id as X-Trackly-Session (native apps don't share
-# the browser cookie jar).
-
+# --- session helpers ---------------------------------------------------------
 def _gmail_sid(request: Request):
-    return (request.headers.get(gmail.SESSION_HEADER)
-            or request.cookies.get(gmail.COOKIE_NAME))
+    sid = (request.headers.get(gmail.SESSION_HEADER)
+           or request.cookies.get(gmail.COOKIE_NAME) or "")
+    return sid[:128] or None
+
+
+def _require_session(request: Request, connected: bool = False) -> str:
+    sid = _gmail_sid(request)
+    session = gmail.get_session(sid) if sid else None
+    if not sid or not session or (connected and not session.get("connected")):
+        raise HTTPException(401, "Gmail not connected. Tap Connect Gmail "
+                                 "in Trackly first.")
+    # Cookie-only mutations need a custom header (CSRF defence); a
+    # session header is itself proof the request came from the app.
+    if request.method.upper() in ("POST", "PATCH", "DELETE") and \
+            not request.headers.get(gmail.SESSION_HEADER) and \
+            request.headers.get("x-trackly-client") != "app":
+        raise HTTPException(403, GENERIC[403])
+    return sid
+
 
 def _gmail(fn):
     try:
@@ -145,6 +288,107 @@ def _gmail(fn):
     except gmail.GmailError as e:
         raise HTTPException(e.status, e.message)
 
+
+@app.post("/api/parse-email")
+def parse(payload: EmailIn, request: Request):
+    _require_session(request, connected=True)
+    result = parse_email(payload.subject, payload.body, payload.sender,
+                         html_body=payload.html,
+                         email_date=payload.email_date)
+    if not result:
+        raise HTTPException(422, "No tracking ID found in this email")
+    result.pop("tracking_labelled", None)
+    return result
+
+
+# --- parcels: scoped to the owning session, never a public list -------------
+def _public_parcel(row: dict) -> dict:
+    return {k: v for k, v in row.items() if k != "owner_hash"}
+
+
+@app.get("/api/parcels")
+def list_parcels(request: Request):
+    sid = _require_session(request)
+    return [_public_parcel(p)
+            for p in _db.parcels_for_owner(_db.hash_id(sid))]
+
+
+@app.post("/api/parcels")
+def add_parcel(p: ParcelIn, request: Request):
+    sid = _require_session(request)
+    owner = _db.hash_id(sid)
+    with _db.connection() as conn:
+        dup = conn.fetchone_dict(
+            "SELECT * FROM parcels WHERE owner_hash=? AND tracking_id=?",
+            (owner, p.tracking_id))
+        if dup:
+            # Idempotent create: same owner + tracking ID returns the
+            # existing parcel instead of erroring or duplicating.
+            return _public_parcel(dup)
+        pid = uuid.uuid4().hex[:12]
+        conn.execute(
+            "INSERT INTO parcels(id, tracking_id, courier, item, status,"
+            " source, created_at, store, order_id, seller, quantity,"
+            " amount, cod_amount, expected_delivery, email_subject,"
+            " email_date, product_image_url, owner_hash)"
+            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (pid, p.tracking_id, p.courier, _clean_text(p.item, 300),
+             p.status, p.source, time.time(), _clean_text(p.store, 120),
+             _clean_text(p.order_id, 80), _clean_text(p.seller, 160),
+             p.quantity, _clean_text(p.amount, 40),
+             _clean_text(p.cod_amount, 40),
+             _clean_text(p.expected_delivery, 80),
+             _clean_text(p.email_subject, 500),
+             _clean_text(p.email_date, 80), p.product_image_url, owner))
+        return _public_parcel(conn.fetchone_dict(
+            "SELECT * FROM parcels WHERE id=? AND owner_hash=?",
+            (pid, owner)))
+
+
+@app.patch("/api/parcels/{pid}")
+def update_parcel(pid: str, p: ParcelIn, request: Request):
+    sid = _require_session(request)
+    owner = _db.hash_id(sid)
+    with _db.connection() as conn:
+        cur = conn.execute(
+            "UPDATE parcels SET status=?, item=COALESCE(?, item),"
+            " store=COALESCE(?, store), order_id=COALESCE(?, order_id),"
+            " seller=COALESCE(?, seller), quantity=COALESCE(?, quantity),"
+            " amount=COALESCE(?, amount),"
+            " cod_amount=COALESCE(?, cod_amount),"
+            " expected_delivery=COALESCE(?, expected_delivery),"
+            " email_subject=COALESCE(?, email_subject),"
+            " email_date=COALESCE(?, email_date),"
+            " product_image_url=COALESCE(?, product_image_url)"
+            " WHERE id=? AND owner_hash=?",
+            (p.status, _clean_text(p.item, 300), _clean_text(p.store, 120),
+             _clean_text(p.order_id, 80), _clean_text(p.seller, 160),
+             p.quantity, _clean_text(p.amount, 40),
+             _clean_text(p.cod_amount, 40),
+             _clean_text(p.expected_delivery, 80),
+             _clean_text(p.email_subject, 500),
+             _clean_text(p.email_date, 80), p.product_image_url,
+             pid[:64], owner))
+        if cur.rowcount == 0:
+            raise HTTPException(404, "Parcel not found")
+        return _public_parcel(conn.fetchone_dict(
+            "SELECT * FROM parcels WHERE id=? AND owner_hash=?",
+            (pid[:64], owner)))
+
+
+@app.delete("/api/parcels/{pid}")
+def delete_parcel(pid: str, request: Request):
+    sid = _require_session(request)
+    with _db.connection() as conn:
+        cur = conn.execute(
+            "DELETE FROM parcels WHERE id=? AND owner_hash=?",
+            (pid[:64], _db.hash_id(sid)))
+        if cur.rowcount == 0:
+            raise HTTPException(404, "Parcel not found")
+    return {"deleted": True}
+
+
+# --- Gmail OAuth + sync -------------------------------------------------------
 def _callback_page(title: str, message: str, ok: bool) -> HTMLResponse:
     icon = "&#10003;" if ok else "!"
     page = f"""<!doctype html>
@@ -172,124 +416,186 @@ def _callback_page(title: str, message: str, ok: bool) -> HTMLResponse:
 </div></body></html>"""
     return HTMLResponse(page, status_code=200 if ok else 400)
 
+
 @app.get("/api/gmail/auth/start")
 def gmail_start():
     return _gmail(gmail.start_auth)
 
+
 @app.get("/api/gmail/auth/callback")
 def gmail_callback(code: str = "", state: str = "", error: str = ""):
-    if error:
+    if error or not code:
         return _callback_page(
             "Gmail not connected",
-            "Google sign-in was cancelled or denied. Go back to Trackly "
-            "and tap Connect Gmail to try again.", ok=False)
+            "Google sign-in was cancelled or incomplete. Go back to "
+            "Trackly and tap Connect Gmail to try again.", ok=False)
     if not gmail.configured():
         return _callback_page("Gmail unavailable",
                               gmail.not_configured_message(), ok=False)
-    if not code:
-        return _callback_page(
-            "Gmail not connected",
-            "No authorization code from Google. Go back to Trackly and "
-            "tap Connect Gmail to start again.", ok=False)
     try:
-        sid = gmail.complete_auth(code, state)
+        sid = gmail.complete_auth(code[:512], state[:256])
     except gmail.GmailError as e:
-        return _callback_page("Gmail not connected", e.message, ok=False)
+        return _callback_page("Gmail not connected",
+                              _safe_detail(e.status, e.message), ok=False)
     response = _callback_page(
         "Gmail connected",
-        "All done. Go back to Trackly and tap Sync now - your shipping "
-        "emails from the last 45 days will become parcels automatically.",
-        ok=True)
+        "All done. Go back to Trackly and tap Sync now, then review "
+        "which orders to add.", ok=True)
     response.set_cookie(gmail.COOKIE_NAME, sid, max_age=gmail.SESSION_TTL,
                         httponly=True, secure=True, samesite="lax",
-                        path="/api/gmail")
+                        path="/api")
     return response
+
 
 @app.get("/api/gmail/status")
 def gmail_status(request: Request):
     return gmail.status(_gmail_sid(request))
 
+
 @app.post("/api/gmail/logout")
 def gmail_logout(request: Request):
+    if _gmail_sid(request):
+        _require_session(request)
     result = gmail.logout(_gmail_sid(request))
     response = JSONResponse(result)
+    response.delete_cookie(gmail.COOKIE_NAME, path="/api")
     response.delete_cookie(gmail.COOKIE_NAME, path="/api/gmail")
     return response
 
+
+_sync_locks: dict = {}
+_sync_locks_guard = threading.Lock()
+
+
 @app.post("/api/gmail/sync")
 def gmail_sync(request: Request):
-    return _gmail(lambda: gmail.sync(_gmail_sid(request)))
-
-
-# --- Ship24 live tracking (key only in backend/.env: SHIP24_API_KEY) ---
-class Ship24TrackIn(BaseModel):
-    trackingNumber: str
-    courierCode: Optional[str] = None
-    courier: Optional[str] = None
-
-def _ship24(fn):
+    sid = _require_session(request, connected=True)
+    # Dedupe concurrent syncs for one account (double-tap / retry storm).
+    with _sync_locks_guard:
+        lock = _sync_locks.setdefault(_db.hash_id(sid), threading.Lock())
+    if not lock.acquire(blocking=False):
+        raise HTTPException(429, "Too many requests. A sync is already "
+                                 "running — please wait for it to finish.")
     try:
-        return fn()
-    except ship24.Ship24Error as e:
-        raise HTTPException(e.status, e.message)
+        return _gmail(lambda: gmail.sync(sid))
+    finally:
+        lock.release()
 
-@app.get("/api/ship24/status")
-def ship24_status():
-    return ship24.status()
 
-@app.get("/api/ship24/couriers")
-def ship24_couriers():
-    return {"couriers": _ship24(lambda: ship24.list_couriers())}
+# --- privacy: export / delete my data (session-authenticated) ----------------
+@app.get("/api/privacy/export")
+def privacy_export(request: Request):
+    sid = _require_session(request)
+    session = gmail.get_session(sid) or {}
+    return {
+        "exportedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "account": {"email": session.get("email"),
+                    "gmailConnected": bool(session.get("connected"))},
+        "backendParcels": [_public_parcel(p) for p in
+                           _db.parcels_for_owner(_db.hash_id(sid))],
+        "note": "Parcels you added in the app are stored on your device; "
+                "use Export in Settings to include them. Tokens and "
+                "secrets are never exported.",
+    }
 
-@app.post("/api/ship24/track")
-def ship24_track(payload: Ship24TrackIn):
-    if len(payload.trackingNumber.strip()) < 5:
-        raise HTTPException(422, "trackingNumber too short (Ship24 needs 5-50 chars)")
-    return _ship24(lambda: ship24.track(payload.trackingNumber,
-                                         payload.courierCode, payload.courier))
 
-@app.get("/api/ship24/track/{tracking_number}")
-def ship24_refresh(tracking_number: str):
-    # Refresh: search existing tracker results; create first if not found.
-    def go():
+@app.post("/api/privacy/delete")
+def privacy_delete(request: Request):
+    sid = _require_session(request)
+    result = gmail.delete_my_data(sid)
+    response = JSONResponse({"ok": True, **result})
+    response.delete_cookie(gmail.COOKIE_NAME, path="/api")
+    response.delete_cookie(gmail.COOKIE_NAME, path="/api/gmail")
+    return response
+
+
+# --- live tracking: cache + dedupe + quota guard ------------------------------
+_tracking_locks: dict = {}
+_tracking_locks_guard = threading.Lock()
+CACHE_TTL = 12 * 60          # same parcel+courier: 12 minutes
+NEGATIVE_CACHE_TTL = 2 * 60  # failed lookups: brief, stops hammering
+
+
+def _public_tracking(result: dict) -> dict:
+    """Strip provider internals before anything reaches the app."""
+    out = {k: v for k, v in result.items()
+           if k not in ("provider", "attempts", "note")}
+    out["events"] = [{k: v for k, v in e.items() if k != "courierCode"}
+                     for e in (result.get("events") or [])][:100]
+    return out
+
+
+def _track_cached(tracking_number: str, courier: Optional[str]) -> dict:
+    cache_key = f"{(courier or '').lower()}:{tracking_number}"
+    cached = _db.tracking_cache_get(cache_key)
+    if cached:
+        status_code, payload = cached
+        if status_code == 200:
+            return payload
+        raise HTTPException(status_code, _safe_detail(status_code,
+                                                      payload.get("detail")))
+    with _tracking_locks_guard:
+        lock = _tracking_locks.setdefault(cache_key, threading.Lock())
+    with lock:  # concurrent identical lookups share one provider call
+        cached = _db.tracking_cache_get(cache_key)
+        if cached:
+            status_code, payload = cached
+            if status_code == 200:
+                return payload
+            raise HTTPException(status_code,
+                                _safe_detail(status_code,
+                                             payload.get("detail")))
+        # Global provider quota guard (only real provider calls count).
+        limit, window = security.limit_for("provider_global")
         try:
-            return ship24.get_results_by_number(tracking_number)
-        except ship24.Ship24Error as e:
-            if e.status == 404:
-                return ship24.track(tracking_number)
-            raise
-    return _ship24(go)
+            allowed, retry = _db.rate_limit_hit("global:provider",
+                                                limit, window)
+        except Exception:
+            allowed, retry = True, 0
+        if not allowed:
+            raise HTTPException(
+                429, f"Too many requests. Please wait {retry} seconds "
+                     "and try again.")
+        try:
+            result = _public_tracking(
+                tracking.track(tracking_number, courier_name=courier))
+        except tracking.TrackingError as e:
+            detail = _safe_detail(e.status, e.message)
+            if e.status in (404, 422, 502, 503):
+                _db.tracking_cache_set(cache_key, e.status,
+                                       {"detail": detail},
+                                       NEGATIVE_CACHE_TTL)
+            raise HTTPException(e.status, detail)
+        _db.tracking_cache_set(cache_key, 200, result, CACHE_TTL)
+        return result
 
-
-# --- Unified live tracking: Trace -> Ship24 -> LastScanned fallback ---
-# Keys only in backend/.env: TRACE_API_KEY / SHIP24_API_KEY /
-# LASTSCANNED_API_KEY. Order via TRACKING_PROVIDERS. Old /api/ship24/*
-# routes above keep working.
-class TrackingTrackIn(BaseModel):
-    trackingNumber: str
-    courierCode: Optional[str] = None
-    courier: Optional[str] = None
-    provider: Optional[str] = None
-
-def _tracking(fn):
-    try:
-        return fn()
-    except tracking.TrackingError as e:
-        raise HTTPException(e.status, e.message)
-
-@app.get("/api/tracking/status")
-def tracking_status():
-    return tracking.status()
 
 @app.post("/api/tracking/track")
-def tracking_track(payload: TrackingTrackIn):
-    if len(payload.trackingNumber.strip()) < 5:
-        raise HTTPException(422, "trackingNumber too short (needs 5+ chars)")
-    return _tracking(lambda: tracking.track(
-        payload.trackingNumber, payload.courierCode, payload.courier,
-        payload.provider))
+def tracking_track(payload: TrackingTrackIn, request: Request):
+    _per_parcel_limit(request, payload.trackingNumber)
+    return _track_cached(payload.trackingNumber, payload.courier)
+
 
 @app.get("/api/tracking/track/{tracking_number}")
-def tracking_refresh(tracking_number: str, courier: Optional[str] = None):
-    return _tracking(lambda: tracking.track(tracking_number,
-                                             courier_name=courier))
+def tracking_refresh(tracking_number: str, request: Request,
+                     courier: Optional[str] = None):
+    try:
+        tid = security.normalize_tracking_id(tracking_number)
+        partner = security.normalize_courier(courier) if courier else None
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    _per_parcel_limit(request, tid)
+    return _track_cached(tid, partner)
+
+
+def _per_parcel_limit(request: Request, tracking_number: str) -> None:
+    limit, window = security.limit_for("tracking_id")
+    bucket = f"ip:{security.client_ip(request)}:tracking:{tracking_number}"
+    try:
+        allowed, retry = _db.rate_limit_hit(bucket, limit, window)
+    except Exception:
+        allowed, retry = True, 0
+    if not allowed:
+        raise HTTPException(
+            429, f"Too many requests. Please wait {retry} seconds "
+                 "and try again.")

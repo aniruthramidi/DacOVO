@@ -61,6 +61,7 @@ export default function Gmail() {
   const refresh = useCallback(async () => {
     const r = await gmailStatus();
     if (r.ok) setStatus(r.data);
+    else setMsg(r.message);
   }, []);
 
   const persistPending = useCallback(async (cands: Candidate[], sel: Set<string>) => {
@@ -288,7 +289,8 @@ export default function Gmail() {
 
       {connected ? (
         <>
-          <Pressable style={s.btn} onPress={sync} disabled={busy !== null}>
+          <Pressable style={s.btn} onPress={sync} disabled={busy !== null}
+            accessibilityRole="button" accessibilityLabel="Sync Gmail now">
             {busy === "sync"
               ? <ActivityIndicator color={colors.onAccent} />
               : <Text style={s.btnT}>{candidates.length ? "Sync again" : "Sync now"}</Text>}
@@ -298,13 +300,14 @@ export default function Gmail() {
           </Pressable>
         </>
       ) : (
-        <Pressable style={s.btn} onPress={connect} disabled={busy !== null}>
+        <Pressable style={s.btn} onPress={connect} disabled={busy !== null}
+          accessibilityRole="button" accessibilityLabel="Connect Gmail">
           {busy === "connect"
             ? <ActivityIndicator color={colors.onAccent} />
             : <Text style={s.btnT}>Connect Gmail</Text>}
         </Pressable>
       )}
-      {!!msg && <Text style={s.msg}>{msg}</Text>}
+      {!!msg && <Text style={s.msg} accessibilityLiveRegion="polite">{msg}</Text>}
 
       {!!candidates.length && (
         <View style={s.review}>

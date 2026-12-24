@@ -59,21 +59,17 @@ def configured() -> bool:
 
 
 def status() -> dict:
-    ok = configured()
-    return {"configured": ok, "provider": "ship24",
-            "reason": None if ok else
-            "Add SHIP24_API_KEY to backend/.env (free plan at ship24.com, "
-            "key in dashboard.ship24.com/integrations/api-keys)"}
+    return {"configured": configured()}
 
 
 def _transport(method: str, url: str, headers: dict, body: Optional[bytes]):
     req = urllib.request.Request(url, data=body, headers=headers, method=method)
     try:
         with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
-            return r.status, json.loads(r.read() or b"{}")
+            return r.status, json.loads(r.read(1_000_000) or b"{}")
     except urllib.error.HTTPError as e:
         try:
-            return e.code, json.loads(e.read() or b"{}")
+            return e.code, json.loads(e.read(65536) or b"{}")
         except Exception:
             return e.code, {}
     except (urllib.error.URLError, TimeoutError, OSError) as e:
@@ -83,17 +79,13 @@ def _transport(method: str, url: str, headers: dict, body: Optional[bytes]):
 def _call(method: str, path: str, payload: Optional[dict] = None, transport=None):
     key = os.environ.get("SHIP24_API_KEY", "").strip()
     if not key:
-        raise Ship24Error(503, status()["reason"])
+        raise Ship24Error(503, "Live tracking is unavailable right now.")
     headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
     body = json.dumps(payload).encode() if payload is not None else None
     code, data = (transport or _transport)(method, BASE + path, headers, body)
     if code >= 400:
-        msg = (data or {}).get("message") or f"Ship24 error {code}"
-        errs = (data or {}).get("errors") or []
-        if errs and errs[0].get("message"):
-            msg = errs[0]["message"]
-        # Pass through meaningful codes; quota/no-plan -> 403/422 kept.
-        raise Ship24Error(code if code in (400, 401, 403, 404, 409, 422, 429) else 502, msg)
+        raise Ship24Error(code if code in (400, 401, 402, 403, 404, 422, 429) else 502,
+                          "Live tracking is unavailable right now.")
     return data or {}
 
 

@@ -31,6 +31,7 @@ export default function Home() {
   const [parcels, setParcels] = useState<Parcel[]>([]);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("All");
   const [refreshing, setRefreshing] = useState(false);
+  const [refreshMsg, setRefreshMsg] = useState("");
   const router = useRouter();
   const { colors, scheme } = useTheme();
   const insets = useSafeAreaInsets();
@@ -58,11 +59,15 @@ export default function Home() {
     if (!list.some(stale)) return list;
     refreshingLive.current = true;
     try {
+      let firstError = "";
       const updated = await Promise.all(list.map(async (p) => {
         if (!stale(p)) return p;
         const live = await trackingRefresh(p.trackingId, p.courier);
+        if (!live.ok && !firstError) firstError = live.message;
         return live.ok ? applyTracking(p, live.result) : p;
       }));
+      setRefreshMsg(firstError
+        ? `${firstError} Showing saved parcels.` : "");
       await saveParcels(updated);
       setParcels(updated);
       return updated;
@@ -150,6 +155,9 @@ export default function Home() {
               ))}
             </View>
 
+            {!!refreshMsg && (
+              <Text style={s.refreshMsg} accessibilityLiveRegion="polite">
+                {refreshMsg}</Text>)}
             <ScrollView ref={filterScroll} horizontal
               showsHorizontalScrollIndicator={false}
               style={s.filterScroll}
@@ -181,7 +189,8 @@ export default function Home() {
       />
       <View style={[s.actions, { bottom: insets.bottom + 16, left: layout.pagePadding, right: layout.pagePadding }]}>
         <Link href="/add" asChild>
-          <Pressable style={({ pressed }) => [s.btn, pressed && s.pressed]}>
+          <Pressable style={({ pressed }) => [s.btn, pressed && s.pressed]}
+            accessibilityRole="button" accessibilityLabel="Add parcel">
             <Ionicons name="add" size={20} color={colors.onAccent} />
             <Text style={s.btnT}>Add parcel</Text>
           </Pressable>
@@ -245,6 +254,7 @@ function makeStyles(c: ThemeColors) { return StyleSheet.create({
   statN: { color: c.text, fontSize: 20, fontWeight: "800" },
   statL: { color: c.textMuted, fontSize: 12, fontWeight: "600" },
   filterScroll: { marginBottom: 4 },
+  refreshMsg: { color: c.textMuted, lineHeight: 19, marginBottom: 10 },
   row: { flexDirection: "row", flexWrap: "nowrap", gap: 8, paddingRight: 4 },
   chip: { flexShrink: 0, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, borderRadius: 999, paddingHorizontal: 16, minHeight: 44, justifyContent: "center" },
   chipOn: { backgroundColor: c.accent, borderColor: c.accent },

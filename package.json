@@ -33,7 +33,8 @@
     "submit:production": "eas submit --profile production --platform all",
     "assets": "node scripts/generate_assets.js",
     "prestart": "node scripts/generate_assets.js",
-    "eas-build-post-install": "node scripts/generate_assets.js"
+    "eas-build-post-install": "node scripts/generate_assets.js",
+    "check:secrets": "node scripts/check_secrets.js"
   },
   "version": "1.0.0"
 }

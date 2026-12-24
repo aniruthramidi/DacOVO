@@ -17,7 +17,7 @@ TOKEN_ENCRYPTION_KEY is set (generate one, keep it only in Vercel env
 vars — see README). Session/state ids are always stored SHA-256
 hashed, so a database leak does not hand out usable session ids.
 """
-import hashlib, os, sqlite3, threading, time
+import hashlib, hmac, json, os, sqlite3, threading, time
 from contextlib import contextmanager
 
 PARCEL_COLUMNS = (
@@ -135,6 +135,18 @@ def _ddl() -> list:
         "ON parcels(tracking_id)",
         "CREATE INDEX IF NOT EXISTS idx_gmail_sessions_expires "
         "ON gmail_sessions(expires)",
+        """CREATE TABLE IF NOT EXISTS rate_limit_events(
+            bucket_hash TEXT, created_at %s)""" % real,
+        "CREATE INDEX IF NOT EXISTS idx_rate_limit_bucket_time "
+        "ON rate_limit_events(bucket_hash, created_at)",
+        """CREATE TABLE IF NOT EXISTS tracking_cache(
+            cache_key TEXT PRIMARY KEY, status_code INTEGER,
+            payload TEXT, expires_at %s)""" % real,
+        """CREATE TABLE IF NOT EXISTS audit_log(
+            created_at %s, ip_hash TEXT, method TEXT,
+            path_template TEXT, status_code INTEGER)""" % real,
+        "CREATE INDEX IF NOT EXISTS idx_audit_created "
+        "ON audit_log(created_at)",
     ]
 
 
@@ -179,6 +191,18 @@ def ensure_schema(conn: _Conn) -> None:
             if "sid_enc" not in cols:
                 conn.execute(
                     "ALTER TABLE gmail_states ADD COLUMN sid_enc TEXT")
+        if is_postgres():
+            conn.execute("ALTER TABLE parcels ADD COLUMN IF NOT EXISTS"
+                         " owner_hash TEXT")
+        else:
+            cols = {r[1] for r in conn.execute(
+                "PRAGMA table_info(parcels)").fetchall()}
+            if "owner_hash" not in cols:
+                conn.execute(
+                    "ALTER TABLE parcels ADD COLUMN owner_hash TEXT")
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_parcels_owner "
+            "ON parcels(owner_hash)")
         conn.raw.commit()
         _schema_ready.add(key)
 
@@ -385,3 +409,126 @@ def delete_session(sid: Optional[str]) -> None:
                      (hash_id(sid),))
         conn.execute("DELETE FROM gmail_states WHERE session_hash=?",
                      (hash_id(sid),))
+
+
+# --- abuse controls / cache / audit / privacy ------------------------------
+def _hash_key(value: str) -> str:
+    salt = (os.environ.get("RATE_LIMIT_SALT")
+            or os.environ.get("TOKEN_ENCRYPTION_KEY")
+            or os.environ.get("GOOGLE_CLIENT_SECRET")
+            or "trackly-local-rate-limit").encode()
+    return hmac.new(salt, value.encode(), hashlib.sha256).hexdigest()
+
+
+def rate_limit_hit(bucket: str, limit: int, window_seconds: int):
+    """Sliding-window limiter. Returns (allowed, retry_after_seconds).
+
+    Events live in Postgres when DATABASE_URL is set (shared across
+    serverless instances), otherwise the local SQLite fallback. Only an
+    HMAC of the bucket (IP/session/endpoint) is stored — never raw IPs,
+    session ids, tracking IDs, or email addresses.
+    """
+    if limit <= 0:
+        return True, 0
+    now = time.time()
+    cutoff = now - window_seconds
+    key = _hash_key(bucket)
+    with connection() as conn:
+        if is_postgres():
+            # Serialize same-bucket checks across instances.
+            conn.execute("SELECT pg_advisory_xact_lock(hashtext(?))", (key,))
+        conn.execute(
+            "DELETE FROM rate_limit_events WHERE bucket_hash=? "
+            "AND created_at<=?", (key, cutoff))
+        row = conn.fetchone_dict(
+            "SELECT COUNT(*) AS n, MIN(created_at) AS oldest "
+            "FROM rate_limit_events WHERE bucket_hash=?", (key,))
+        count = int((row or {}).get("n") or 0)
+        if count >= limit:
+            oldest = float((row or {}).get("oldest") or now)
+            return False, max(1, int(oldest + window_seconds - now) + 1)
+        conn.execute(
+            "INSERT INTO rate_limit_events(bucket_hash, created_at) "
+            "VALUES (?,?)", (key, now))
+        # Opportunistic global retention (bounded, indexed by time via
+        # bucket cleanup above; audit/cache pruned in audit()).
+        if int(now) % 97 == 0:
+            conn.execute(
+                "DELETE FROM rate_limit_events WHERE created_at<=?",
+                (now - 86400,))
+    return True, 0
+
+
+def tracking_cache_get(cache_key: str):
+    key = _hash_key("tracking:" + cache_key)
+    with connection() as conn:
+        row = conn.fetchone_dict(
+            "SELECT status_code, payload, expires_at FROM tracking_cache "
+            "WHERE cache_key=?", (key,))
+        if not row or float(row.get("expires_at") or 0) <= time.time():
+            if row:
+                conn.execute(
+                    "DELETE FROM tracking_cache WHERE cache_key=?", (key,))
+            return None
+        try:
+            return int(row["status_code"]), json.loads(row["payload"])
+        except Exception:
+            return None
+
+
+def tracking_cache_set(cache_key: str, status_code: int, payload: dict,
+                       ttl_seconds: int) -> None:
+    key = _hash_key("tracking:" + cache_key)
+    values = (key, int(status_code),
+              json.dumps(payload, separators=(",", ":"))[:200000],
+              time.time() + ttl_seconds)
+    with connection() as conn:
+        conn.execute(
+            "INSERT INTO tracking_cache(cache_key, status_code, payload,"
+            " expires_at) VALUES (?,?,?,?)"
+            " ON CONFLICT(cache_key) DO UPDATE SET"
+            " status_code=excluded.status_code,"
+            " payload=excluded.payload,"
+            " expires_at=excluded.expires_at", values)
+
+
+def audit(ip: str, method: str, path_template: str, status_code: int) -> None:
+    """Privacy-safe audit: hashed IP + route template + status only."""
+    try:
+        now = time.time()
+        with connection() as conn:
+            conn.execute(
+                "INSERT INTO audit_log(created_at, ip_hash, method,"
+                " path_template, status_code) VALUES (?,?,?,?,?)",
+                (now, _hash_key("ip:" + (ip or "unknown")),
+                 method[:10], path_template[:120], int(status_code)))
+            if int(now) % 101 == 0:
+                conn.execute("DELETE FROM audit_log WHERE created_at<=?",
+                             (now - 30 * 86400,))
+                conn.execute(
+                    "DELETE FROM tracking_cache WHERE expires_at<=?",
+                    (now,))
+    except Exception:
+        pass  # auditing must never break the request
+
+
+def parcels_for_owner(owner_hash: str) -> list:
+    with connection() as conn:
+        return conn.fetchall_dicts(
+            "SELECT * FROM parcels WHERE owner_hash=? "
+            "ORDER BY created_at DESC LIMIT 500", (owner_hash,))
+
+
+def delete_user_data(sid: str) -> dict:
+    owner = hash_id(sid)
+    with connection() as conn:
+        parcels = conn.execute(
+            "DELETE FROM parcels WHERE owner_hash=?", (owner,)).rowcount
+        sessions = conn.execute(
+            "DELETE FROM gmail_sessions WHERE session_hash=?",
+            (owner,)).rowcount
+        states = conn.execute(
+            "DELETE FROM gmail_states WHERE session_hash=?",
+            (owner,)).rowcount
+    return {"parcelsDeleted": max(0, parcels or 0),
+            "sessionDeleted": bool(sessions), "statesDeleted": max(0, states or 0)}

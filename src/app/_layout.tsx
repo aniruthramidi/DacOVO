@@ -22,6 +22,7 @@ function ThemedStack() {
         <Stack.Screen name="parcel/[id]" options={{ title: "Parcel" }} />
         <Stack.Screen name="gmail" options={{ title: "Connect Gmail" }} />
         <Stack.Screen name="settings" options={{ title: "Settings" }} />
+        <Stack.Screen name="legal" options={{ title: "Privacy & terms" }} />
       </Stack>
     </>
   );

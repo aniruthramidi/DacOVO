@@ -111,7 +111,7 @@ export default function Detail() {
       </View>
       <View style={s.statusRow}>
         <Text style={[s.status, { color: statusColor(p.status, scheme, colors.accent, colors.accentIcon) }]}>{STATUS_LABEL[p.status]}</Text>
-        <Text style={s.eta}><Ionicons name="time-outline" size={14} color={colors.textMuted} /> {etaFor(display).startsWith("ETA") || etaFor(display) === "Delivered" || etaFor(display) === "Today" ? etaFor(display) : `ETA ${etaFor(display)}`}</Text>
+        <Text style={s.eta}><Ionicons name="time-outline" size={14} color={colors.textMuted} /> {etaFor(display)}</Text>
       </View>
       <View style={s.track}>
         <Animated.View style={[s.fill, { backgroundColor: statusColor(p.status, scheme, colors.accent, colors.accentIcon),

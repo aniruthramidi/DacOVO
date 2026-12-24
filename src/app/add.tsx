@@ -61,7 +61,7 @@ export default function Add() {
         trackingId: trackingId.trim().toUpperCase(), courier,
         item: `${courier} parcel`,
         status: "shipped", source: "manual",
-        eta: "ETA updating", timeline: makeTimeline("shipped") };
+        eta: "", timeline: makeTimeline("shipped") };
       parcel.eta = etaFor(parcel);
       const live = await trackingTrack(parcel.trackingId, courier);
       const final = live.ok ? applyShip24(parcel, live.result) : parcel;

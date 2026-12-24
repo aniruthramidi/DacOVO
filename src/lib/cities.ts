@@ -102,11 +102,10 @@ export function distanceKm(a: City, b: City): number {
   return Math.round(2 * R * Math.asin(Math.sqrt(h)));
 }
 
-/** Rough road ETA: ~450 km/day for surface courier, same-day under 80 km. */
-export function etaEstimate(a?: City, b?: City): string | null {
+/** Rough road ETA in days: ~450 km/day for surface courier. */
+export function etaDaysEstimate(a?: City, b?: City): number | null {
   if (!a || !b) return null;
   const km = distanceKm(a, b);
-  if (km < 80) return "Same day / tomorrow";
-  const days = Math.max(1, Math.ceil(km / 450));
-  return days === 1 ? "~1 day" : `~${days} days`;
+  if (km < 80) return 1;
+  return Math.max(1, Math.ceil(km / 450));
 }

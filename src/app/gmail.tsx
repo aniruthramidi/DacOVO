@@ -231,9 +231,7 @@ export default function Gmail() {
     const checked = selected.has(c.key);
     const disabled = c.kind === "already";
     const image = !isBadProductImage(g.product_image_url) ? g.product_image_url : null;
-    const eta = g.status === "delivered" ? "Delivered"
-      : g.expected_delivery ? `Arriving ${g.expected_delivery}`
-      : etaFor(parcelFromGmail(g));
+    const eta = etaFor(parcelFromGmail(g));
     return (
       <Pressable key={c.key} onPress={() => toggle(c)} disabled={disabled || busy !== null}
         style={[s.cand, disabled && s.candDisabled]}

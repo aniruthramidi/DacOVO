@@ -35,6 +35,11 @@ TBA → Amazon, EE…IN → India Post, SF → Shadowfax, long numeric →
 Delhivery/Xpressbees, etc.): strong matches are pre-selected, the sheet
 shows a Recommended section with reasons plus a search bar, and a manual
 pick is never overridden.
+ETA is shown in one standard format everywhere (Home, detail, Gmail
+review): "Arriving today / tomorrow / in n days" from the courier or
+expected date, otherwise a status range (ordered 4-6 days, shipped
+3-5 days, out for delivery today). The exact expected date is only in
+Order details.
 
 ## Route + cities
 

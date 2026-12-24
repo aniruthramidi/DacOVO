@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { distanceKm, etaEstimate, findCity } from "./cities";
+import { distanceKm, etaDaysEstimate, findCity } from "./cities";
 
 export type Status = "ordered" | "shipped" | "out_for_delivery" | "delivered" | "exception";
 /** One stop on the route journey, chronological: shipment creation/first
@@ -73,12 +73,12 @@ export function sortParcels(list: Parcel[]): Parcel[] {
   return [...list].sort((a, b) => rank(a) - rank(b) || when(b) - when(a));
 }
 
-/** "Amazon · Order #403-… · Arriving 26 Dec" style recognition line. */
+/** "Amazon · Order #403-…" recognition line. Exact expected date is
+ * shown only in Order details; ETA elsewhere is "Arriving in n days". */
 export function orderSummary(p: Parcel): string | null {
   const parts = [
     p.store,
     p.orderId ? `Order #${p.orderId}` : undefined,
-    p.expectedDelivery ? `Arriving ${p.expectedDelivery}` : undefined,
     p.codAmount ? `COD ${p.codAmount}` : undefined,
   ].filter(Boolean);
   return parts.length ? parts.join(" · ") : null;
@@ -182,15 +182,79 @@ export function routeSummary(p: Parcel): string | null {
   return null;
 }
 
-export function etaFor(p: Parcel): string {
+const MONTHS: Record<string, number> = { jan: 0, feb: 1, mar: 2, apr: 3,
+  may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+
+/** Parse an expected-delivery value ("26 Dec", "Dec 26, 2026", ISO,
+ * "26/12/2026" day-first, "today"/"tomorrow") into a local date. */
+export function parseEtaDate(value: string | undefined | null,
+    now = new Date()): Date | null {
+  if (!value) return null;
+  const text = value.trim().toLowerCase()
+    .replace(/^(arriving|expected|eta)\s+(by\s+|on\s+)?/, "")
+    .replace(/^(mon|tue|wed|thu|fri|sat|sun)[a-z]*,?\s+/, "")
+    .replace(/(\d)(st|nd|rd|th)\b/g, "$1")
+    .replace(/\s+(by|before)\s+\d{1,2}(:\d{2})?\s*(am|pm)?$/, "");
+  const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  if (text === "today") return startOfDay(now);
+  if (text === "tomorrow") {
+    const d = startOfDay(now); d.setDate(d.getDate() + 1); return d;
+  }
+  const iso = text.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (iso) return new Date(+iso[1], +iso[2] - 1, +iso[3]);
+  const named = text.match(/^(\d{1,2})\s+([a-z]{3})[a-z]*(?:\s+(\d{4}))?$/)
+    ?? text.match(/^([a-z]{3})[a-z]*\s+(\d{1,2})(?:,?\s+(\d{4}))?$/);
+  if (named) {
+    const dayFirst = /^\d/.test(text);
+    const day = +(dayFirst ? named[1] : named[2]);
+    const month = MONTHS[dayFirst ? named[2] : named[1]];
+    if (month === undefined || day < 1 || day > 31) return null;
+    const year = named[3] ? +named[3] : now.getFullYear();
+    const date = new Date(year, month, day);
+    // No year given and long past: it means next year's date.
+    if (!named[3] && startOfDay(now).getTime() - date.getTime() > 30 * 86400000) {
+      date.setFullYear(year + 1);
+    }
+    return date;
+  }
+  const numeric = text.match(/^(\d{1,2})[-\/](\d{1,2})(?:[-\/](\d{2,4}))?$/);
+  if (numeric) {
+    const year = numeric[3]
+      ? (numeric[3].length === 2 ? 2000 + +numeric[3] : +numeric[3])
+      : now.getFullYear();
+    const date = new Date(year, +numeric[2] - 1, +numeric[1]); // day-first
+    if (!numeric[3] && startOfDay(now).getTime() - date.getTime() > 30 * 86400000) {
+      date.setFullYear(year + 1);
+    }
+    return date;
+  }
+  return null;
+}
+
+function arrivingIn(days: number): string {
+  if (days <= 0) return "Arriving today";
+  if (days === 1) return "Arriving tomorrow";
+  return `Arriving in ${days} days`;
+}
+
+/** Standard ETA everywhere: "Arriving today/tomorrow/in n days", or a
+ * status-based range when no date is known. Never "ETA checking/updating"
+ * or a raw date (exact date lives in Order details only). */
+export function etaFor(p: Parcel, now = new Date()): string {
   if (p.status === "delivered") return "Delivered";
-  if (p.status === "out_for_delivery") return "Today";
-  if (p.expectedDelivery) return p.expectedDelivery;
-  const estimate = etaEstimate(
+  if (p.status === "out_for_delivery") return "Arriving today";
+  const known = parseEtaDate(p.expectedDelivery, now) ?? parseEtaDate(p.eta, now);
+  if (known) {
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    return arrivingIn(Math.round((known.getTime() - today.getTime()) / 86400000));
+  }
+  const estimate = etaDaysEstimate(
     findCity(p.currentCity ?? p.originCity), findCity(p.destinationCity));
-  if (estimate) return estimate;
-  // No courier ETA yet (incl. legacy "Checking…" placeholders).
-  return p.eta && !/checking/i.test(p.eta) ? p.eta : "ETA updating";
+  if (estimate !== null) {
+    if (estimate <= 1) return arrivingIn(estimate);
+    return `Arriving in ${estimate}-${estimate + 2} days`;
+  }
+  return p.status === "ordered" ? "Arriving in 4-6 days" : "Arriving in 3-5 days";
 }
 
 /** Mark delivered by hand. Sticky: refresh/Gmail keep it delivered. */
@@ -436,11 +500,9 @@ export function applyShip24(p: Parcel, r: {
       ?? journey[journey.length - 1]?.city ?? p.currentCity,
   };
   const status: Status = p.manualDelivered ? "delivered" : r.status;
-  const eta = status === "delivered" ? "Delivered"
-    : r.eta ? new Date(r.eta).toLocaleDateString("en-IN",
-        { day: "numeric", month: "short" })
-    : p.eta && !/checking/i.test(p.eta) ? p.eta : "ETA updating";
-  const merged: Parcel = { ...p, ...route, status, eta,
+  // Keep the courier's raw ETA date; etaFor renders it as
+  // "Arriving in n days". No date -> status-based range.
+  const merged: Parcel = { ...p, ...route, status, eta: r.eta ?? "",
     routePoints: journey.length ? journey : p.routePoints,
     ship24TrackerId: r.trackerId ?? p.ship24TrackerId,
     liveUpdatedAt: new Date().toISOString(),
@@ -452,6 +514,7 @@ export function applyShip24(p: Parcel, r: {
         : null].filter(Boolean).join(" · "),
     })),
     timeline: makeTimeline(status, route) };
+  if (!r.eta) merged.eta = etaFor(merged);
   return merged;
 }
 

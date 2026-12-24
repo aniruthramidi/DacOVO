@@ -31,24 +31,24 @@ confirmation fills gaps), and re-syncing updates existing parcels
 instead of duplicating them. Manual Add stays minimal — tracking ID +
 shipping-partner dropdown only; order details fill in automatically.
 
-## Map + cities
+## Route + cities
 
-- Map lives only on the parcel tracking (detail) page: the journey is
-  drawn from where the shipment was created / first scanned, through
-  every scan city as the product moves, to the current city (solid
-  line, tappable marker per stop), with a dashed leg to the destination
-  when known. It re-fits and updates on refresh.
+- No map: the parcel page shows the route as a text journey — where the
+  shipment was created / first scanned, through every scan city as the
+  product moves, to the current city — plus origin / current /
+  destination cities and the status timeline.
 - Origin, current and delivery cities are fetched from the shipping
   partner when a parcel is added, opened, refreshed on Home, or imported
   from Gmail — users never enter cities. Email-derived cities are only a
   fallback until courier data arrives; courier data overrides them. If
   the courier has not shared a destination yet, the app shows
   "Destination: updating from courier".
-- 40 major Indian cities built in with coordinates (`src/lib/cities.ts`)
-  for the map.
-- Map uses `react-native-maps`, which is included in Expo Go on iOS/Android
-  (Apple Maps on iOS, Google Maps on Android — no API key needed in Expo Go).
-  A production Android build will need a Google Maps API key in app.json.
+- 40 major Indian cities built in (`src/lib/cities.ts`) for route
+  distance/ETA estimates.
+- **Mark as delivered** (parcel page, or long-press / ⋯ on a Home card)
+  sticks even if the courier/Gmail still says in transit; undo is in the
+  same place. **Delete order** asks first, then removes the parcel and
+  blocks its tracking ID from Gmail re-import.
 
 ## Menu, Gmail linking & dark mode
 
@@ -58,8 +58,7 @@ shipping-partner dropdown only; order details fill in automatically.
 - **Settings → Appearance:** Light / Dark / AMOLED Black (pure `#000`
   background, cyan accents) / System. Strict cyan + black theme;
   status colors are cyan/white/grey/black only. Default is Dark; the choice is saved on-device
-  (AsyncStorage) and applies to every screen, including the drawer
-  and map fallback card. System follows the phone's appearance.
+  (AsyncStorage) and applies to every screen, including the drawer. System follows the phone's appearance.
 
 ## Run the backend (Mac, second terminal)
 

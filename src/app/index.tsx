@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Animated, FlatList, Image, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { Alert, Animated, FlatList, Image, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { Link, useFocusEffect, useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
-import { applyTracking, etaFor, loadParcels, orderSummary, Parcel, routeSummary,
-  saveParcels, statusColor, STATUS_LABEL, STATUS_PROGRESS } from "@/lib/parcels";
+import { applyTracking, blockTrackingIds, etaFor, loadParcels, markDelivered,
+  orderSummary, Parcel, routeSummary, saveParcels, statusColor, STATUS_LABEL,
+  STATUS_PROGRESS, undoManualDelivered } from "@/lib/parcels";
 import { trackingRefresh } from "@/lib/backend";
 import { ThemeColors, useTheme } from "@/lib/theme";
 
@@ -69,6 +70,37 @@ export default function Home() {
     setRefreshing(false);
   }, [refreshLive]);
 
+  async function persistParcel(updated: Parcel) {
+    const all = await loadParcels();
+    const next = all.map((x) => (x.id === updated.id ? updated : x));
+    await saveParcels(next); setParcels(next);
+  }
+  function confirmDelete(p: Parcel) {
+    Alert.alert("Delete this order?",
+      `${p.item} (${p.trackingId}) will be removed and will not be re-added from Gmail.`,
+      [{ text: "Cancel", style: "cancel" },
+       { text: "Delete order", style: "destructive", onPress: async () => {
+          const all = await loadParcels();
+          await blockTrackingIds([p.trackingId]);
+          const next = all.filter((x) => x.id !== p.id);
+          await saveParcels(next); setParcels(next);
+        } }]);
+  }
+  function parcelMenu(p: Parcel) {
+    const buttons = [];
+    if (p.manualDelivered) {
+      buttons.push({ text: "Undo delivered",
+        onPress: () => persistParcel(undoManualDelivered(p)) });
+    } else if (p.status !== "delivered") {
+      buttons.push({ text: "Mark as delivered",
+        onPress: () => persistParcel(markDelivered(p)) });
+    }
+    buttons.push({ text: "Delete order", style: "destructive" as const,
+      onPress: () => confirmDelete(p) });
+    buttons.push({ text: "Cancel", style: "cancel" as const });
+    Alert.alert(p.item, `${p.courier} · ${p.trackingId}`, buttons);
+  }
+
   const shown = parcels.filter((p) => filter === "All" || STATUS_LABEL[p.status] === filter);
   const inTransit = parcels.filter((p) => p.status === "shipped" || p.status === "ordered").length;
   const outToday = parcels.filter((p) => p.status === "out_for_delivery").length;
@@ -128,6 +160,7 @@ export default function Home() {
         )}
         renderItem={({ item: p }) => (
           <Pressable onPress={() => router.push(`/parcel/${p.id}`)}
+            onLongPress={() => parcelMenu(p)}
             style={({ pressed }) => [s.card, pressed && s.cardPressed]}>
             <View style={s.cardTop}>
               {p.productImageUrl ? (
@@ -149,7 +182,11 @@ export default function Home() {
                   <Text style={s.route}><Ionicons name="location-outline" size={12} color={colors.accentIcon} /> {routeSummary(p)}</Text>
                 )}
               </View>
-              <View>
+              <View style={{ alignItems: "flex-end" }}>
+                <Pressable onPress={() => parcelMenu(p)} hitSlop={10}
+                  accessibilityLabel="Parcel options" style={s.menuBtn}>
+                  <Ionicons name="ellipsis-horizontal" size={18} color={colors.textMuted} />
+                </Pressable>
                 <Text style={[s.status, { color: statusColor(p.status, scheme) }]}>{STATUS_LABEL[p.status]}</Text>
                 <Text style={s.eta}>{etaFor(p)}</Text>
               </View>
@@ -198,6 +235,7 @@ function makeStyles(c: ThemeColors) { return StyleSheet.create({
   item: { color: c.text, fontSize: 16, fontWeight: "700" },
   meta: { color: c.textMuted, marginTop: 3, fontSize: 13 },
   route: { color: c.textSecondary, marginTop: 4, fontSize: 13, fontWeight: "600" },
+  menuBtn: { padding: 2, marginBottom: 2 },
   status: { fontWeight: "700", textAlign: "right", fontSize: 13 },
   eta: { color: c.textMuted, textAlign: "right", marginTop: 3, fontSize: 13 },
   track: { height: 6, borderRadius: 3, backgroundColor: c.track, overflow: "hidden" },

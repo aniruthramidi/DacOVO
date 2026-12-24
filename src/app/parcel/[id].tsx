@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Animated, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { applyShip24, blockTrackingIds, etaFor, loadParcels, Parcel, routeSummary, saveParcels,
-  statusColor, STATUS_LABEL, STATUS_PROGRESS } from "@/lib/parcels";
+import { applyShip24, blockTrackingIds, etaFor, loadParcels, markDelivered, Parcel,
+  routeSummary, saveParcels, statusColor, STATUS_LABEL, STATUS_PROGRESS,
+  undoManualDelivered } from "@/lib/parcels";
 import { NOT_CONFIGURED_MSG, trackingRefresh } from "@/lib/backend";
 import { distanceKm, findCity } from "@/lib/cities";
-import ParcelMap from "@/components/ParcelMap";
 import { ThemeColors, useTheme } from "@/lib/theme";
 
 export default function Detail() {
@@ -57,12 +57,27 @@ export default function Detail() {
       setLiveMsg(live.notConfigured ? NOT_CONFIGURED_MSG : live.message);
     }
   }
-  async function remove() {
-    if (!p) return;
+  async function persist(updated: Parcel) {
     const all = await loadParcels();
-    // Block the tracking ID so Gmail sync does not re-import this parcel.
-    await blockTrackingIds([p.trackingId]);
-    await saveParcels(all.filter((x) => x.id !== id)); router.back();
+    await saveParcels(all.map((x) => (x.id === id ? updated : x)));
+    setP(updated);
+  }
+  async function toggleDelivered() {
+    if (!p) return;
+    await persist(p.manualDelivered ? undoManualDelivered(p) : markDelivered(p));
+  }
+  function confirmDelete() {
+    if (!p) return;
+    Alert.alert("Delete this order?",
+      `${p.item} (${p.trackingId}) will be removed and will not be re-added from Gmail.`,
+      [{ text: "Cancel", style: "cancel" },
+       { text: "Delete order", style: "destructive", onPress: async () => {
+          const all = await loadParcels();
+          // Block the tracking ID so Gmail sync does not re-import it.
+          await blockTrackingIds([p.trackingId]);
+          await saveParcels(all.filter((x) => x.id !== id));
+          router.back();
+        } }]);
   }
   const origin = findCity(p.originCity), dest = findCity(p.destinationCity);
   const km = origin && dest ? distanceKm(origin, dest) : null;
@@ -89,9 +104,6 @@ export default function Detail() {
           width: anim.interpolate({ inputRange: [0, 1], outputRange: ["0%", "100%"] }) }]} />
       </View>
 
-      <View style={{ marginTop: 20 }}>
-        <ParcelMap parcel={p} height={300} />
-      </View>
       <View style={s.routeCard}>
         <Ionicons name="navigate-outline" size={20} color={colors.accentIcon} />
         <View style={{ flex: 1 }}>
@@ -104,6 +116,33 @@ export default function Detail() {
           <Text style={s.sub}>Destination: {p.destinationCity ?? "updating from courier"}</Text>
         </View>
       </View>
+
+      {!!p.routePoints?.length && (
+        <>
+          <Text style={s.section}>Route</Text>
+          <View style={s.card}>
+            {p.routePoints.map((pt, i) => (
+              <View key={`${pt.city}-${i}`} style={s.step}>
+                <View style={[s.dot, s.dotOn]}>
+                  <Ionicons name={i === p.routePoints!.length - 1 ? "location" : "checkmark"}
+                    size={10} color={colors.onAccent} />
+                </View>
+                {i < p.routePoints!.length - 1 && <View style={[s.line, s.lineOn]} />}
+                <View style={{ flex: 1, paddingBottom: 22 }}>
+                  <Text style={s.stepT}>{pt.city}
+                    {i === 0 ? " · Shipment created" : ""}
+                    {i === p.routePoints!.length - 1 && p.status !== "delivered" ? " · Current" : ""}</Text>
+                  {!!(pt.status || pt.datetime) && (
+                    <Text style={s.sub}>{[pt.status, pt.datetime
+                      ? new Date(pt.datetime).toLocaleString("en-IN",
+                          { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })
+                      : null].filter(Boolean).join(" · ")}</Text>
+                  )}
+                </View>
+              </View>))}
+          </View>
+        </>
+      )}
 
       <OrderDetails parcel={p} styles={s} colors={colors} />
 
@@ -139,10 +178,22 @@ export default function Detail() {
             </View>
           </View>))}
       </View>
-      <Text style={s.note}>Map shows the city-level route shared by the courier. Tap Refresh above for the latest update.</Text>
-      <Pressable style={({ pressed }) => [s.remove, pressed && { opacity: 0.7 }]} onPress={remove}>
-        <Text style={s.removeT}>Remove parcel</Text>
-      </Pressable>
+      <View style={s.actions}>
+        {p.status !== "delivered" || p.manualDelivered ? (
+          <Pressable style={({ pressed }) => [s.deliveredBtn, pressed && { opacity: 0.7 }]}
+            onPress={toggleDelivered}>
+            <Ionicons name={p.manualDelivered ? "arrow-undo" : "checkmark-done"}
+              size={18} color={colors.onAccent} />
+            <Text style={s.deliveredT}>
+              {p.manualDelivered ? "Undo delivered" : "Mark as delivered"}</Text>
+          </Pressable>
+        ) : null}
+        <Pressable style={({ pressed }) => [s.remove, pressed && { opacity: 0.7 }]}
+          onPress={confirmDelete}>
+          <Ionicons name="trash-outline" size={18} color={colors.danger} />
+          <Text style={s.removeT}>Delete order</Text>
+        </Pressable>
+      </View>
     </ScrollView>
   );
 }
@@ -213,7 +264,7 @@ function makeStyles(c: ThemeColors) { return StyleSheet.create({
   track: { height: 8, borderRadius: 4, backgroundColor: c.track, overflow: "hidden", marginTop: 12 },
   fill: { height: "100%", borderRadius: 4 },
   routeCard: { flexDirection: "row", gap: 12, alignItems: "center", backgroundColor: c.surface,
-    borderWidth: 1, borderColor: c.border, borderRadius: 18, padding: 16, marginTop: 14 },
+    borderWidth: 1, borderColor: c.border, borderRadius: 18, padding: 16, marginTop: 20 },
   routeT: { color: c.text, fontWeight: "800", fontSize: 16 },
   section: { color: c.text, fontWeight: "800", fontSize: 18, marginTop: 24, marginBottom: 12 },
   card: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderRadius: 20, padding: 20 },
@@ -227,6 +278,12 @@ function makeStyles(c: ThemeColors) { return StyleSheet.create({
   refresh: { flexDirection: "row", gap: 8, backgroundColor: c.accent, borderRadius: 16,
     padding: 16, alignItems: "center", justifyContent: "center", marginTop: 20 },
   refreshT: { color: c.onAccent, fontWeight: "800" },
-  remove: { borderWidth: 1, borderColor: c.dangerBorder, backgroundColor: c.surface, borderRadius: 16, padding: 16, alignItems: "center", marginTop: 20 },
+  actions: { gap: 12, marginTop: 24 },
+  deliveredBtn: { flexDirection: "row", gap: 8, backgroundColor: c.accent, borderRadius: 16,
+    padding: 16, alignItems: "center", justifyContent: "center" },
+  deliveredT: { color: c.onAccent, fontWeight: "800", fontSize: 16 },
+  remove: { flexDirection: "row", gap: 8, borderWidth: 1, borderColor: c.dangerBorder,
+    backgroundColor: c.surface, borderRadius: 16, padding: 16, alignItems: "center",
+    justifyContent: "center" },
   removeT: { color: c.danger, fontWeight: "700" },
 }); }

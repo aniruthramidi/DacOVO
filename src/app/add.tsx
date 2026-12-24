@@ -24,7 +24,7 @@ export default function Add() {
       setErr("This parcel is already tracked."); return;
     }
     // Everything else — order details, origin/current/delivery cities and
-    // the map journey — is fetched automatically from Gmail and the
+    // the route journey — is fetched automatically from Gmail and the
     // shipping partner. The user only gives tracking ID + partner.
     const parcel: Parcel = { id: Date.now().toString(),
       trackingId: trackingId.trim().toUpperCase(), courier,

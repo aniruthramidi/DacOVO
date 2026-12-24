@@ -2,7 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { distanceKm, etaEstimate, findCity } from "./cities";
 
 export type Status = "ordered" | "shipped" | "out_for_delivery" | "delivered" | "exception";
-/** One stop on the map journey, chronological: shipment creation/first
+/** One stop on the route journey, chronological: shipment creation/first
  * scan through every scan city to the current city. */
 export interface RoutePoint {
   city: string; lat: number; lng: number;
@@ -17,6 +17,9 @@ export interface Parcel {
   ship24TrackerId?: string; liveEvents?: { status: string; detail: string }[];
   routePoints?: RoutePoint[];
   liveUpdatedAt?: string;
+  /** User marked it delivered; courier/Gmail refresh must not revert it. */
+  manualDelivered?: boolean;
+  statusBeforeManualDelivered?: Status;
   // Order details (auto-filled from email) so the user can
   // recognise what is arriving. All optional / best-effort.
   store?: string; orderId?: string; seller?: string; quantity?: number;
@@ -150,6 +153,29 @@ export function etaFor(p: Parcel): string {
   return etaEstimate(findCity(p.currentCity ?? p.originCity), findCity(p.destinationCity)) ?? p.eta;
 }
 
+/** Mark delivered by hand. Sticky: refresh/Gmail keep it delivered. */
+export function markDelivered(p: Parcel): Parcel {
+  if (p.manualDelivered) return p;
+  const route = { originCity: p.originCity, destinationCity: p.destinationCity,
+    currentCity: p.currentCity };
+  return { ...p, status: "delivered", eta: "Delivered", manualDelivered: true,
+    statusBeforeManualDelivered: p.status === "delivered" ? undefined : p.status,
+    timeline: makeTimeline("delivered", route) };
+}
+
+/** Undo a manual delivered mark, back to the previous status. */
+export function undoManualDelivered(p: Parcel): Parcel {
+  if (!p.manualDelivered) return p;
+  const status = p.statusBeforeManualDelivered ?? "shipped";
+  const route = { originCity: p.originCity, destinationCity: p.destinationCity,
+    currentCity: p.currentCity };
+  const restored: Parcel = { ...p, status, manualDelivered: false,
+    statusBeforeManualDelivered: undefined, eta: "",
+    timeline: makeTimeline(status, route) };
+  restored.eta = etaFor(restored);
+  return restored;
+}
+
 /** Order details arriving from Gmail sync (snake_case backend payload). */
 export interface GmailOrderDetails {
   tracking_id: string; courier: string; item: string | null;
@@ -179,7 +205,7 @@ export function mergeGmailParcel(existing: Parcel, g: GmailOrderDetails): Parcel
     courier: g.courier || existing.courier,
     item: g.item && (isGenericItem(existing.item, existing.courier)
       || existing.source === "email") ? g.item : existing.item,
-    status: g.status,
+    status: existing.manualDelivered ? "delivered" : g.status,
     store: g.store ?? existing.store,
     orderId: g.order_id ?? existing.orderId,
     seller: g.seller ?? existing.seller,
@@ -190,7 +216,7 @@ export function mergeGmailParcel(existing: Parcel, g: GmailOrderDetails): Parcel
     emailSubject: g.email_subject ?? existing.emailSubject,
     emailDate: g.email_date ?? existing.emailDate,
     productImageUrl: g.product_image_url ?? existing.productImageUrl,
-    timeline: makeTimeline(g.status, route),
+    timeline: makeTimeline(existing.manualDelivered ? "delivered" : g.status, route),
   };
   merged.eta = etaFor(merged);
   return merged;
@@ -319,12 +345,13 @@ export function applyShip24(p: Parcel, r: {
     destinationCity: r.destinationCity ?? p.destinationCity,
     currentCity: r.currentCity ?? p.currentCity,
   };
-  const eta = r.status === "delivered" ? "Delivered"
+  const status: Status = p.manualDelivered ? "delivered" : r.status;
+  const eta = status === "delivered" ? "Delivered"
     : r.eta ? new Date(r.eta).toLocaleDateString("en-IN",
         { day: "numeric", month: "short" }) : p.eta;
   const journey = r.routePoints?.length ? r.routePoints
     : routePointsFromEvents(r.events, r.originCity);
-  const merged: Parcel = { ...p, ...route, status: r.status, eta,
+  const merged: Parcel = { ...p, ...route, status, eta,
     routePoints: journey.length ? journey : p.routePoints,
     ship24TrackerId: r.trackerId ?? p.ship24TrackerId,
     liveUpdatedAt: new Date().toISOString(),
@@ -335,7 +362,7 @@ export function applyShip24(p: Parcel, r: {
             { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })
         : null].filter(Boolean).join(" · "),
     })),
-    timeline: makeTimeline(r.status, route) };
+    timeline: makeTimeline(status, route) };
   return merged;
 }
 

@@ -88,7 +88,7 @@ export function DrawerProvider({ children }: { children: ReactNode }) {
                 <View style={s.logo}><Ionicons name="cube" size={22} color={colors.onAccent} /></View>
                 <View style={{ flex: 1 }}>
                   <Text style={s.appName}>Trackly</Text>
-                  <Text style={s.appSub}>Every parcel, one map.</Text>
+                  <Text style={s.appSub}>Every parcel, tracked.</Text>
                 </View>
                 <Pressable onPress={closeDrawer} hitSlop={12} accessibilityLabel="Close menu">
                   <Ionicons name="close" size={24} color={colors.textMuted} />

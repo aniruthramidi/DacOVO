@@ -17,6 +17,10 @@ export interface Parcel {
   ship24TrackerId?: string; liveEvents?: { status: string; detail: string }[];
   routePoints?: RoutePoint[];
   liveUpdatedAt?: string;
+  /** Backend change-detection fingerprint of the last courier update
+   * actually applied. Hourly refresh compares against this; unchanged
+   * parcels are not re-saved and do not notify. */
+  trackingFingerprint?: string;
   /** User marked it delivered; courier/Gmail refresh must not revert it. */
   manualDelivered?: boolean;
   statusBeforeManualDelivered?: Status;
@@ -534,6 +538,7 @@ export function routePointsFromEvents(
  * any email-derived fallback cities. */
 export function applyShip24(p: Parcel, r: {
   status: Status; eta: string | null; trackerId: string | null;
+  fingerprint?: string | null;
   currentCity: string | null; originCity: string | null; destinationCity: string | null;
   routePoints?: RoutePoint[] | null;
   events: { status: string | null; datetime: string | null; location: string | null;
@@ -557,6 +562,7 @@ export function applyShip24(p: Parcel, r: {
   const merged: Parcel = { ...p, ...route, status, eta: r.eta ?? "",
     routePoints: journey.length ? journey : p.routePoints,
     ship24TrackerId: r.trackerId ?? p.ship24TrackerId,
+    trackingFingerprint: r.fingerprint ?? p.trackingFingerprint,
     liveUpdatedAt: new Date().toISOString(),
     liveEvents: r.events.filter((e) => e.status).map((e) => ({
       status: e.status as string,
@@ -577,7 +583,7 @@ export const applyTracking = applyShip24;
 export async function clearAllLocalData(): Promise<void> {
   await AsyncStorage.multiRemove([KEY, BLOCKED_KEY,
     "trackly.gmailPending.v1", "trackly.gmailSession.v1",
-    `${KEY}.backup`]);
+    "trackly.refreshState.v1", `${KEY}.backup`]);
 }
 
 /** JSON export of everything stored on this device. */

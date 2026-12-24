@@ -21,6 +21,8 @@ export interface TrackingResult {
   originCity: string | null; destinationCity: string | null;
   routePoints?: RoutePoint[];
   events: TrackingEvent[]; note?: string;
+  /** Change-detection fingerprint (status/ETA/city/latest scan). */
+  fingerprint?: string;
 }
 export type TrackingOutcome =
   | { ok: true; result: TrackingResult }
@@ -204,4 +206,20 @@ export async function privacyDelete(): Promise<GmailOutcome<{ ok: boolean }>> {
 }
 export async function hasGmailSession(): Promise<boolean> {
   return !!(await AsyncStorage.getItem(GMAIL_SESSION_KEY));
+}
+
+// --- Hourly refresh batch (session-scoped, server rate-limited) ---
+export interface RefreshBatchResult {
+  checkedAt: number;
+  changed: { trackingNumber: string; fingerprint: string;
+    result: TrackingResult }[];
+  unchanged: string[];
+  errors: { trackingNumber: string; message: string }[];
+}
+export function trackingRefreshBatch(items: {
+  trackingNumber: string; courier?: string; fingerprint?: string;
+}[]) {
+  return gmailCall<RefreshBatchResult>("/api/tracking/refresh-batch", {
+    method: "POST", body: JSON.stringify({ items: items.slice(0, 20) }),
+  });
 }

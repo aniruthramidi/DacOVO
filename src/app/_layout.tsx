@@ -1,10 +1,22 @@
-import { Stack } from "expo-router";
+import { useEffect } from "react";
+import { Stack, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { ThemeProvider, useTheme } from "@/lib/theme";
 import { DrawerProvider, HamburgerButton } from "@/components/AppDrawer";
+// Importing refresh registers the hourly background task at top level.
+import { initNotifications, startForegroundScheduler } from "@/lib/refresh";
 
 function ThemedStack() {
   const { colors, scheme } = useTheme();
+  const router = useRouter();
+  useEffect(() => {
+    const stopNotifications = initNotifications((parcelId) =>
+      router.push(`/parcel/${parcelId}`));
+    const stopScheduler = startForegroundScheduler();
+    return () => { stopNotifications(); stopScheduler(); };
+    // Router identity is stable; run once on launch.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   return (
     <>
       <StatusBar style={scheme === "dark" ? "light" : "dark"} />

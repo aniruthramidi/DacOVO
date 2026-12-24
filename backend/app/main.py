@@ -130,7 +130,8 @@ async def _guard(request: Request, call_next):
     sid = _gmail_sid(request)
     buckets = [(f"ip:{ip}:{route}", route)]
     if sid and route in ("gmail_sync", "privacy", "parcels_write",
-                         "parcels_read", "parse", "tracking"):
+                         "parcels_read", "parse", "tracking",
+                         "tracking_batch"):
         buckets.append((f"session:{sid}:{route}", route))
     if route == "gmail_sync":
         buckets.append((f"ip:{ip}:gmail_sync_hour", "gmail_sync_hour"))
@@ -522,6 +523,8 @@ def _public_tracking(result: dict) -> dict:
            if k not in ("provider", "attempts", "note")}
     out["events"] = [{k: v for k, v in e.items() if k != "courierCode"}
                      for e in (result.get("events") or [])][:100]
+    # Change-detection fingerprint (status/ETA/city/latest scan).
+    out["fingerprint"] = tracking.fingerprint(out)
     return out
 
 
@@ -531,6 +534,7 @@ def _track_cached(tracking_number: str, courier: Optional[str]) -> dict:
     if cached:
         status_code, payload = cached
         if status_code == 200:
+            payload.setdefault("fingerprint", tracking.fingerprint(payload))
             return payload
         raise HTTPException(status_code, _safe_detail(status_code,
                                                       payload.get("detail")))
@@ -541,6 +545,8 @@ def _track_cached(tracking_number: str, courier: Optional[str]) -> dict:
         if cached:
             status_code, payload = cached
             if status_code == 200:
+                payload.setdefault("fingerprint",
+                                   tracking.fingerprint(payload))
                 return payload
             raise HTTPException(status_code,
                                 _safe_detail(status_code,
@@ -586,6 +592,67 @@ def tracking_refresh(tracking_number: str, request: Request,
         raise HTTPException(422, str(e))
     _per_parcel_limit(request, tid)
     return _track_cached(tid, partner)
+
+
+class RefreshBatchItem(BaseModel):
+    trackingNumber: str = Field(min_length=5, max_length=64)
+    courier: Optional[str] = Field(default=None, max_length=40)
+    fingerprint: Optional[str] = Field(default=None, max_length=64)
+
+    @field_validator("trackingNumber")
+    @classmethod
+    def _tid(cls, v):
+        return security.normalize_tracking_id(v)
+
+    @field_validator("courier")
+    @classmethod
+    def _courier(cls, v):
+        return security.normalize_courier(v) if v else None
+
+
+class RefreshBatchIn(BaseModel):
+    items: list = Field(min_length=1, max_length=20)
+
+
+@app.post("/api/tracking/refresh-batch")
+def tracking_refresh_batch(payload: RefreshBatchIn, request: Request):
+    """Hourly refresh: session-scoped, rate-limited (10/hour), cached.
+
+    The app sends the fingerprint it last saw per parcel; only parcels
+    whose status/scan/city/ETA actually changed come back in full.
+    Unchanged parcels return just their tracking number, so the app
+    does not touch the UI or notify for them.
+    """
+    _require_session(request)
+    items = []
+    seen = set()
+    for raw in payload.items:
+        try:
+            item = RefreshBatchItem(**raw) if isinstance(raw, dict) \
+                else RefreshBatchItem(trackingNumber=str(raw))
+        except Exception:
+            continue  # invalid entry: skip, never echo it back
+        key = f"{(item.courier or '').lower()}:{item.trackingNumber}"
+        if key in seen:
+            continue
+        seen.add(key)
+        items.append(item)
+    changed, unchanged, errors = [], [], []
+    for item in items:  # sequential: provider calls stay staggered
+        try:
+            result = _track_cached(item.trackingNumber, item.courier)
+        except HTTPException as e:
+            errors.append({"trackingNumber": item.trackingNumber,
+                           "message": _safe_detail(e.status_code, e.detail)})
+            continue
+        fp = result.get("fingerprint") or tracking.fingerprint(result)
+        if item.fingerprint and item.fingerprint == fp:
+            unchanged.append(item.trackingNumber)
+        else:
+            changed.append({"trackingNumber": item.trackingNumber,
+                            "fingerprint": fp, "result": result})
+    return {"checkedAt": int(time.time()), "changed": changed,
+            "unchanged": unchanged, "errors": errors}
 
 
 def _per_parcel_limit(request: Request, tracking_number: str) -> None:

@@ -50,7 +50,7 @@ TRACKING_PROVIDERS="shiptrack,trace,ship24,lastscanned" (default);
 first configured provider that succeeds wins. HTTP via stdlib urllib;
 transports injectable for tests (TRANSPORTS dict / transports arg).
 """
-import json, os, urllib.error, urllib.parse, urllib.request
+import hashlib, json, os, re, urllib.error, urllib.parse, urllib.request
 from .cities import find_cities_in_text, route_points
 from . import ship24
 
@@ -177,6 +177,39 @@ def _finish(base: dict, events: list[dict], destination_text: str = "",
             "destinationCity": destination,
             "routePoints": route_points(events, _city_text(origin_text)),
             "events": events}
+
+
+def _norm_text(value) -> str:
+    return re.sub(r"\s+", " ", str(value or "")).strip().lower()
+
+
+def fingerprint(result: dict) -> str:
+    """Change-detection fingerprint for hourly refresh.
+
+    Covers exactly what a user would notice: status/milestone, ETA,
+    current city, and the latest scan (time + text + location).
+    Provider noise (attempts, ordering of older events, casing,
+    extra whitespace) does not change it, so an unchanged parcel
+    produces no UI update and no notification.
+    """
+    events = [e for e in (result.get("events") or []) if isinstance(e, dict)]
+    latest = {}
+    if events:
+        dated = [e for e in events if e.get("datetime")]
+        # Events are newest-first; max() guards providers that are not.
+        latest = max(dated, key=lambda e: str(e.get("datetime"))) \
+            if dated else events[0]
+    parts = [
+        _norm_text(result.get("status")),
+        _norm_text(result.get("milestone")),
+        _norm_text(result.get("eta")),
+        _norm_text(result.get("currentCity")),
+        _norm_text(latest.get("datetime")),
+        _norm_text(latest.get("status")),
+        _norm_text(latest.get("location")),
+        _norm_text(latest.get("city")),
+    ]
+    return hashlib.sha256("\x1f".join(parts).encode()).hexdigest()[:32]
 
 
 # --- Trace API -------------------------------------------------------------

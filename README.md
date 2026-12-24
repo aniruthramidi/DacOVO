@@ -318,7 +318,10 @@ Deploy prints the service URL, e.g.
 - `GET /api/privacy/export`, `POST /api/privacy/delete`
   (session-authenticated; delete revokes Google access)
 - `POST /api/tracking/track`, `GET /api/tracking/track/{n}`
-  (cached 12 min, concurrent lookups deduped, provider quota guard)
+  (cached 12 min, concurrent lookups deduped, provider quota guard;
+  responses carry a change-detection `fingerprint`)
+- `POST /api/tracking/refresh-batch` (session-scoped, 10/hour: app
+  sends last-seen fingerprints, only changed parcels return in full)
 
 ## Security & abuse controls
 
@@ -352,14 +355,23 @@ Deploy prints the service URL, e.g.
   parcels + Gmail sessions are in Postgres when `DATABASE_URL` is set
   (Supabase free tier, see above), else ephemeral SQLite. User
   accounts + cross-device cloud sync are a later step.
-- Push notifications on status change are not in the MVP yet.
+- **Hourly refresh + notifications:** active parcels are checked about
+  every hour (foreground timer + OS background task, Settings →
+  Updates & notifications). A parcel only updates — and you are only
+  notified — when status, a scan, the city, or the ETA actually
+  changed; unchanged parcels are untouched. Notifications are local
+  (no push server/token), private by default (item + status + city,
+  never tracking ID/amount/address), with hide-details and quiet-hours
+  options; tapping opens the parcel. Expo Go limits background tasks
+  and Android notifications — a development/production build gets the
+  full hourly behaviour, and the OS decides exact background timing.
 
 ## Next steps
 
 1. Gmail review-before-adding is in — connect + Sync now, tick orders, Add selected.
 2. Live tracking is in (ShipTrack no-key + 3 free key providers) — test with a real parcel; add free keys for more coverage.
 3. Set `DATABASE_URL` + `TOKEN_ENCRYPTION_KEY` in Vercel (Supabase
-   free, steps above), then accounts + cloud sync, push notifications.
+   free, steps above), then accounts + cloud sync.
 4. Public release prep is in: icon/splash, `eas.json` (dev/preview/
    production AAB+iOS), bundle ID `com.aniruthreddy.trackly`, 120Hz
    ProMotion, foldable/tablet responsive layout, privacy/terms/store

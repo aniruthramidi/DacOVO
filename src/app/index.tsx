@@ -4,10 +4,10 @@ import { Link, useFocusEffect, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLayout } from "@/lib/responsive";
 import { Ionicons } from "@expo/vector-icons";
-import { applyTracking, blockTrackingIds, etaFor, loadParcels, markDelivered,
+import { blockTrackingIds, etaFor, loadParcels, markDelivered,
   orderSummary, Parcel, routeSummary, saveParcels, sortParcels, statusColor, STATUS_LABEL,
   STATUS_PROGRESS, undoManualDelivered } from "@/lib/parcels";
-import { trackingRefresh } from "@/lib/backend";
+import { runHourlyRefresh } from "@/lib/refresh";
 import { ThemeColors, useTheme } from "@/lib/theme";
 
 const FILTERS = ["All", "Shipped", "Out for delivery", "Delivered"] as const;
@@ -47,43 +47,30 @@ export default function Home() {
     }
   }, []);
 
-  const refreshingLive = useRef(false);
-  // Origin/current/destination cities come from the shipping partner.
-  // Refresh parcels missing courier cities, or not refreshed in 30 min.
-  const refreshLive = useCallback(async (list: Parcel[], force = false) => {
-    if (refreshingLive.current || !list.length) return list;
-    const stale = (p: Parcel) => p.status !== "delivered" && (force
-      || !p.originCity || !p.destinationCity || !p.routePoints?.length
-      || !p.liveUpdatedAt
-      || Date.now() - new Date(p.liveUpdatedAt).getTime() > 30 * 60 * 1000);
-    if (!list.some(stale)) return list;
-    refreshingLive.current = true;
-    try {
-      let firstError = "";
-      const updated = await Promise.all(list.map(async (p) => {
-        if (!stale(p)) return p;
-        const live = await trackingRefresh(p.trackingId, p.courier);
-        if (!live.ok && !firstError) firstError = live.message;
-        return live.ok ? applyTracking(p, live.result) : p;
-      }));
-      setRefreshMsg(firstError
-        ? `${firstError} Showing saved parcels.` : "");
-      await saveParcels(updated);
-      setParcels(updated);
-      return updated;
-    } finally { refreshingLive.current = false; }
+  // Courier cities/status come from the shipping partner. Hourly
+  // refresh (foreground timer + background task) checks active
+  // parcels and only updates/notifies when something changed;
+  // pull-to-refresh forces a check now.
+  const refreshLive = useCallback(async (force = false) => {
+    const summary = await runHourlyRefresh({ force });
+    if (summary.checked > 0) setParcels(await loadParcels());
+    if (summary.skipped === "offline") {
+      setRefreshMsg("You appear to be offline. Showing saved parcels.");
+    } else if (force && summary.checked > 0 && summary.changed === 0) {
+      setRefreshMsg("No courier updates — everything is as it was.");
+    } else if (summary.changed > 0) {
+      setRefreshMsg("");
+    }
   }, []);
   const load = useCallback(async () => {
-    const list = await loadParcels();
-    setParcels(list);
-    refreshLive(list);
+    setParcels(await loadParcels());
+    refreshLive();
   }, [refreshLive]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    const list = await loadParcels();
-    setParcels(list);
-    await refreshLive(list, true);
+    setParcels(await loadParcels());
+    await refreshLive(true);
     setRefreshing(false);
   }, [refreshLive]);
 

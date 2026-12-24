@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Alert, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, ScrollView, Share, StyleSheet, Switch, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import Constants from "expo-constants";
@@ -8,6 +8,9 @@ import { buildLocalExport, clearAllLocalData, clearAllParcels, COPYRIGHT,
   loadParcels } from "@/lib/parcels";
 import { hasGmailSession, privacyDelete, privacyExport } from "@/lib/backend";
 import { SUPPORT_EMAIL_PLACEHOLDER } from "@/lib/legal";
+import { lastCheckedAt, loadRefreshPrefs, RefreshPrefs,
+  requestNotificationPermission, runHourlyRefresh,
+  saveRefreshPrefs } from "@/lib/refresh";
 
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
 function themeOptions(accentLabel: string):
@@ -30,7 +33,46 @@ export default function Settings() {
   const [clearMsg, setClearMsg] = useState("");
   const [privacyMsg, setPrivacyMsg] = useState("");
   const [privacyBusy, setPrivacyBusy] = useState(false);
+  const [prefs, setPrefs] = useState<RefreshPrefs | null>(null);
+  const [checkedAt, setCheckedAt] = useState<string | null>(null);
+  const [updatesMsg, setUpdatesMsg] = useState("");
+  const [updatesBusy, setUpdatesBusy] = useState(false);
   useEffect(() => { loadParcels().then((p) => setParcelCount(p.length)); }, []);
+  useEffect(() => {
+    loadRefreshPrefs().then(setPrefs);
+    lastCheckedAt().then(setCheckedAt);
+  }, []);
+  async function updatePrefs(next: RefreshPrefs) {
+    setPrefs(next);
+    await saveRefreshPrefs(next);
+  }
+  async function toggleNotifications(on: boolean) {
+    if (!prefs) return;
+    if (!on) { updatePrefs({ ...prefs, notifications: false }); return; }
+    const granted = await requestNotificationPermission();
+    if (!granted) {
+      setUpdatesMsg("Notifications are off for Trackly in your phone " +
+        "settings. Allow them there, then turn this on again. " +
+        "(In Expo Go, notifications need a development build.)");
+      return;
+    }
+    setUpdatesMsg("");
+    updatePrefs({ ...prefs, notifications: true });
+  }
+  async function checkNow() {
+    if (updatesBusy) return;
+    setUpdatesBusy(true); setUpdatesMsg("");
+    const summary = await runHourlyRefresh({ force: true });
+    setCheckedAt(await lastCheckedAt());
+    setUpdatesBusy(false);
+    setUpdatesMsg(summary.skipped === "offline"
+      ? "You appear to be offline. Parcels were not checked."
+      : summary.checked === 0
+        ? "No active parcels to check."
+        : summary.changed === 0
+          ? `Checked ${summary.checked} parcel${summary.checked === 1 ? "" : "s"} — no courier updates.`
+          : `Checked ${summary.checked} parcels — ${summary.changed} updated.`);
+  }
   function confirmClearAll() {
     Alert.alert(
       "Clear all parcels?",
@@ -146,6 +188,68 @@ export default function Settings() {
         </View>
       </View>
       <Text style={s.note}>Buttons, highlights and status colours use this colour in every theme.</Text>
+
+      <Text style={s.section}>Updates &amp; notifications</Text>
+      <View style={s.card}>
+        {prefs && ([
+          ["time-outline", "Hourly refresh",
+            "Check couriers every hour for active parcels",
+            prefs.hourlyRefresh,
+            (on: boolean) => updatePrefs({ ...prefs, hourlyRefresh: on })],
+          ["notifications-outline", "Notifications",
+            "Tell me when a parcel is scanned, moves or changes status",
+            prefs.notifications, toggleNotifications],
+          ["eye-off-outline", "Hide details in notifications",
+            "Lock screen shows item, status and city only — never tracking ID",
+            prefs.hideDetails,
+            (on: boolean) => updatePrefs({ ...prefs, hideDetails: on })],
+          ["moon-outline", "Quiet hours",
+            "No notifications 10 PM – 7 AM (updates still apply)",
+            prefs.quietHours,
+            (on: boolean) => updatePrefs({ ...prefs, quietHours: on })],
+        ] as const).map(([icon, label, sub, value, onChange], i) => (
+          <View key={label} style={[s.row, i > 0 && s.rowBorder]}>
+            <View style={s.iconBox}>
+              <Ionicons name={icon} size={20} color={colors.textSecondary} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={s.rowLabel}>{label}</Text>
+              <Text style={s.rowSub}>{sub}</Text>
+            </View>
+            <Switch value={value} onValueChange={onChange}
+              accessibilityLabel={label}
+              trackColor={{ true: colors.accent }}
+              thumbColor={value ? colors.onAccent : undefined} />
+          </View>
+        ))}
+        <Pressable onPress={checkNow} disabled={updatesBusy}
+          style={({ pressed }) => [s.row, s.rowBorder, pressed && s.rowPressed]}
+          accessibilityRole="button" accessibilityLabel="Check for courier updates now">
+          <View style={s.iconBox}>
+            <Ionicons name="refresh-outline" size={20}
+              color={colors.textSecondary} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={s.rowLabel}>
+              {updatesBusy ? "Checking couriers…" : "Check now"}</Text>
+            <Text style={s.rowSub}>
+              {checkedAt
+                ? `Last checked ${new Date(checkedAt).toLocaleString("en-IN",
+                    { day: "numeric", month: "short", hour: "numeric",
+                      minute: "2-digit" })}`
+                : "Not checked yet"}
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18}
+            color={colors.placeholder} />
+        </Pressable>
+      </View>
+      {!!updatesMsg && <Text style={s.clearMsg}>{updatesMsg}</Text>}
+      <Text style={s.note}>Only real changes update a parcel or notify
+        you — if the courier has nothing new, nothing changes. Background
+        checks run about hourly; your phone decides exact timing, and
+        Expo Go limits background work (a development/production build
+        gets full hourly refresh).</Text>
 
       <Text style={s.section}>Account linking</Text>
       <View style={s.card}>

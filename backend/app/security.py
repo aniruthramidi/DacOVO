@@ -18,6 +18,7 @@ LIMITS = {
     "gmail_sync_hour": (10, 3600),
     "gmail_status": (60, 60),
     "tracking": (30, 60),
+    "tracking_batch": (10, 3600),  # hourly refresh: ~1/hour, headroom
     "tracking_id": (10, 60),      # same parcel hammered repeatedly
     "provider_global": (600, 3600),  # quota guard across all callers
     "parse": (10, 60),
@@ -119,6 +120,8 @@ def route_class(method: str, path: str) -> str:
         return "gmail_status"
     if path.startswith("/api/privacy/"):
         return "privacy"
+    if path == "/api/tracking/refresh-batch":
+        return "tracking_batch"
     if path.startswith("/api/tracking/"):
         return "tracking"
     if path == "/api/parse-email":

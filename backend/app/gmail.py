@@ -69,16 +69,7 @@ def configured() -> bool:
 
 
 def not_configured_message() -> str:
-    missing = missing_env()
-    if missing == ["GOOGLE_CLIENT_SECRET"]:
-        return ("Gmail is almost set up: add GOOGLE_CLIENT_SECRET in "
-                "Vercel → trackly project → Settings → Environment "
-                "Variables, then redeploy. Never paste the secret in "
-                "chat, the app, or git.")
-    return ("Gmail not configured: add " + " and ".join(missing) +
-            " in Vercel → trackly project → Settings → Environment "
-            "Variables, then redeploy. Never paste secrets in chat, "
-            "the app, or git.")
+    return "Gmail connection is unavailable right now. Please try again later."
 
 
 # --- /tmp session store (ephemeral on Vercel/Cloud Run) -------------------
@@ -167,10 +158,8 @@ def _post_form(url: str, fields: dict) -> dict:
         except Exception:
             pass
         if "invalid_client" in detail or e.code == 401:
-            raise GmailError(502, "Google rejected the client credentials. "
-                             "Check GOOGLE_CLIENT_SECRET in Vercel env vars "
-                             "(it must match the Trackly Backend OAuth "
-                             "client), then redeploy and reconnect.")
+            raise GmailError(502, "Google sign-in could not be completed. "
+                             "Please try connecting Gmail again.")
         raise GmailError(502, f"Google token exchange failed ({e.code})"
                          + (f": {detail}" if detail else ""))
     except Exception as e:  # network etc.

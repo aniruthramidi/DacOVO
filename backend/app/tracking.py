@@ -153,13 +153,32 @@ def _events(raw: list, get) -> list[dict]:
     return events
 
 
-def _finish(base: dict, events: list[dict], destination_text: str = "") -> dict:
+def _city_text(value) -> str:
+    """Flatten a provider origin/destination field (str or dict) to text."""
+    if isinstance(value, dict):
+        return " ".join(str(value.get(k) or "") for k in
+                        ("city", "name", "address", "state", "country"))
+    return str(value or "")
+
+
+def _finish(base: dict, events: list[dict], destination_text: str = "",
+            origin_text: str = "") -> dict:
+    """Cities come from the shipping partner only: origin = provider origin
+    field or earliest scan city, current = latest scan city, destination =
+    provider destination field, else latest city once out for delivery /
+    delivered. Events are newest-first."""
     with_city = [e for e in events if e["city"]]
-    dest = find_cities_in_text(destination_text or "")
+    dest = find_cities_in_text(_city_text(destination_text))
+    origin = find_cities_in_text(_city_text(origin_text))
+    destination = dest[0]["name"] if dest else None
+    if not destination and with_city and base.get("status") in (
+            "out_for_delivery", "delivered"):
+        destination = with_city[0]["city"]
     return {**base,
             "currentCity": with_city[0]["city"] if with_city else None,
-            "originCity": with_city[-1]["city"] if len(with_city) > 1 else None,
-            "destinationCity": dest[0]["name"] if dest else None,
+            "originCity": origin[0]["name"] if origin else (
+                with_city[-1]["city"] if with_city else None),
+            "destinationCity": destination,
             "events": events}
 
 
@@ -177,8 +196,7 @@ def trace_track(tracking_number: str, courier_name: Optional[str] = None,
                 transport=None) -> dict:
     key = _key("trace")
     if not key:
-        raise TrackingError(503, "Add TRACE_API_KEY to backend/.env "
-                                 "(free 200 lookups/month at traceapi.dev)")
+        raise TrackingError(503, "Live tracking unavailable right now.")
     payload: dict = {"tracking_number": tracking_number.strip()}
     code = TRACE_CARRIER_CODES.get((courier_name or "").strip().lower())
     if code:
@@ -211,7 +229,8 @@ def normalize_trace(data: dict) -> dict:
         "status": TRACE_STATUS.get(milestone, "shipped"), "milestone": milestone,
         "eta": data.get("estimated_delivery"),
         "courier": carrier.get("name") or carrier.get("code"),
-    }, events)
+    }, events, data.get("destination") or data.get("destination_city") or "",
+        data.get("origin") or data.get("origin_city") or "")
 
 
 # --- LastScanned -----------------------------------------------------------
@@ -224,8 +243,7 @@ LASTSCANNED_STATUS = {"label_created": "ordered", "in_transit": "shipped",
 def lastscanned_track(tracking_number: str, transport=None) -> dict:
     key = _key("lastscanned")
     if not key:
-        raise TrackingError(503, "Add LASTSCANNED_API_KEY to backend/.env "
-                                 "(free 3 tracking numbers/day at lastscanned.com)")
+        raise TrackingError(503, "Live tracking unavailable right now.")
     # No carrier slug guessed for Indian couriers (unverified); auto-detect.
     tn = urllib.parse.quote(tracking_number.strip(), safe="")
     headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
@@ -254,7 +272,7 @@ def normalize_lastscanned(data: dict) -> dict:
         "eta": data.get("estimatedDeliveryAt") or data.get("estimatedDelivery"),
         "courier": data.get("carrier"),
         "note": data.get("message") or data.get("statusDescription"),
-    }, events, dest.get("city") or "")
+    }, events, dest, data.get("origin") or "")
 
 
 
@@ -280,10 +298,7 @@ def shiptrack_track(tracking_number: str, courier_name: Optional[str] = None,
                     transport=None) -> dict:
     slug = SHIPTRACK_SLUGS.get((courier_name or "").strip().lower())
     if not slug:
-        raise TrackingError(422, "ShipTrack needs a known courier "
-                                 "(Delhivery/Blue Dart/DTDC/Ekart/India Post/"
-                                 "Amazon/Shiprocket/ST Courier/TPC/Franch/"
-                                 "AKR/Shree Maruti); pick the courier to use it")
+        raise TrackingError(422, "Select the courier to fetch live tracking.")
     base = os.environ.get("SHIPTRACK_BASE_URL",
                           "https://shiptrack.aswincloud.com").rstrip("/")
     tn = urllib.parse.quote(tracking_number.strip(), safe="")
@@ -313,10 +328,7 @@ def normalize_shiptrack(data: dict, slug: str = "") -> dict:
             milestone, "shipped" if events else "ordered"),
         "milestone": milestone, "eta": data.get("estimatedDelivery"),
         "courier": data.get("carrier") or slug,
-    }, events, data.get("destination") or "")
-    origin = find_cities_in_text(data.get("origin") or "")
-    if origin and not result["originCity"]:
-        result["originCity"] = origin[0]["name"]
+    }, events, data.get("destination") or "", data.get("origin") or "")
     return result
 
 # --- Unified fallback ------------------------------------------------------
@@ -360,11 +372,7 @@ def track(tracking_number: str, courier_code: Optional[str] = None,
     if empty_result is not None:
         return {**empty_result, "attempts": attempts}
     if not errors:
-        raise TrackingError(503, "Live tracking off: pick a ShipTrack "
-                                 "courier, or add TRACE_API_KEY, "
-                                 "SHIP24_API_KEY or LASTSCANNED_API_KEY to "
-                                 "backend/.env (all have free tiers, see README), "
-                                 "then restart the backend.")
+        raise TrackingError(503, "Live tracking unavailable right now.")
     summary = "; ".join(f"{a['provider']}: {a['error']}"
                         for a in attempts if a["error"] != "not configured")
     code = 429 if all(e.status in (402, 429) for e in errors) else \

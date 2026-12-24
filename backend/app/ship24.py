@@ -174,8 +174,14 @@ def normalize(tracking: dict) -> dict:
     # Current city = newest event with a known city; origin = oldest such.
     with_city = [e for e in events if e["city"]]
     recipient = shipment.get("recipient") or {}
-    dest_cities = find_cities_in_text(recipient.get("city") or "")
     delivery = shipment.get("delivery") or {}
+    dest_cities = find_cities_in_text(" ".join(str(x or "") for x in (
+        recipient.get("city"), recipient.get("address"),
+        delivery.get("city"), delivery.get("address"))))
+    sender = shipment.get("sender") or {}
+    origin_cities = find_cities_in_text(" ".join(str(x or "") for x in (
+        sender.get("city"), sender.get("address"),
+        shipment.get("originCity"), shipment.get("origin"))))
     courier_codes = tracker.get("courierCode") or []
     courier = (raw_events[0].get("courierCode") if raw_events else None) \
         or (courier_codes[0] if courier_codes else None)
@@ -190,7 +196,10 @@ def normalize(tracking: dict) -> dict:
         "originCountryCode": shipment.get("originCountryCode"),
         "destinationCountryCode": shipment.get("destinationCountryCode"),
         "currentCity": with_city[0]["city"] if with_city else None,
-        "originCity": with_city[-1]["city"] if len(with_city) > 1 else None,
-        "destinationCity": dest_cities[0]["name"] if dest_cities else None,
+        "originCity": origin_cities[0]["name"] if origin_cities else (
+            with_city[-1]["city"] if with_city else None),
+        "destinationCity": dest_cities[0]["name"] if dest_cities else (
+            with_city[0]["city"] if with_city and milestone in (
+                "out_for_delivery", "delivered") else None),
         "events": events,
     }

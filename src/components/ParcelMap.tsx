@@ -41,7 +41,7 @@ export default function ParcelMap({ parcel, height = 260, interactive = true }:
     return (
       <View style={[s.fallback, { height }]}>
         <Ionicons name="map-outline" size={28} color={colors.placeholder} />
-        <Text style={s.fallbackT}>Add origin / destination cities to see this parcel on a map.</Text>
+        <Text style={s.fallbackT}>Route map will appear when the courier shares the origin and delivery cities.</Text>
       </View>
     );
   }

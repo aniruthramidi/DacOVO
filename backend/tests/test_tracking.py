@@ -124,7 +124,7 @@ def test_none_configured_503_and_status(monkeypatch):
         "ship24": "10 shipments/month or 100 calls/month (by plan)",
         "lastscanned": "3 tracking numbers/day"}
     r = c.post("/api/tracking/track", json={"trackingNumber": "2821234567890"})
-    assert r.status_code == 503 and "TRACE_API_KEY" in r.json()["detail"]
+    assert r.status_code == 503 and "unavailable" in r.json()["detail"]
     assert c.get("/api/tracking/status").json()["anyConfigured"] is False
     assert c.get("/api/health").json()["tracking"]["anyConfigured"] is False
 
@@ -209,3 +209,24 @@ def test_shiptrack_base_url_override_and_error(monkeypatch):
                                  transport=lambda *a: (404, {"error": "not_found",
                                                               "message": "no record"}))
     assert e.value.status == 404
+
+def test_courier_cities_single_event_and_destination():
+    # One courier scan still gives origin/current; out-for-delivery scan
+    # city is the delivery city when provider has no destination field.
+    r = tracking.normalize_shiptrack({
+        "carrier": "delhivery", "trackingNumber": "123456",
+        "status": "out_for_delivery",
+        "events": [{"timestamp": "2026-12-25T09:00:00", "status": "out_for_delivery",
+                    "location": "Chennai Hub", "description": "Out for delivery"}]},
+        "delhivery")
+    assert r["originCity"] == "Chennai" and r["currentCity"] == "Chennai"
+    assert r["destinationCity"] == "Chennai"
+    # Explicit provider origin/destination override scan-derived cities.
+    r = tracking.normalize_shiptrack({
+        "carrier": "delhivery", "trackingNumber": "123456", "status": "in_transit",
+        "origin": "Mumbai", "destination": {"city": "Hyderabad"},
+        "events": [{"timestamp": "2026-12-25T09:00:00", "status": "in_transit",
+                    "location": "Bengaluru Hub", "description": "Arrived"}]},
+        "delhivery")
+    assert r["originCity"] == "Mumbai" and r["destinationCity"] == "Hyderabad"
+    assert r["currentCity"] == "Bengaluru"

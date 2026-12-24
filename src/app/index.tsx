@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, FlatList, Image, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { Link, useFocusEffect, useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
-import { etaFor, loadParcels, orderSummary, Parcel, routeSummary, statusColor, STATUS_LABEL, STATUS_PROGRESS } from "@/lib/parcels";
+import { applyTracking, etaFor, loadParcels, orderSummary, Parcel, routeSummary,
+  saveParcels, statusColor, STATUS_LABEL, STATUS_PROGRESS } from "@/lib/parcels";
+import { trackingRefresh } from "@/lib/backend";
 import { ThemeColors, useTheme } from "@/lib/theme";
 
 const FILTERS = ["All", "Shipped", "Out for delivery", "Delivered"] as const;
@@ -31,11 +33,40 @@ export default function Home() {
   const { colors, scheme } = useTheme();
   const s = useMemo(() => makeStyles(colors), [colors]);
 
-  const load = useCallback(async () => { setParcels(await loadParcels()); }, []);
+  const refreshingLive = useRef(false);
+  // Origin/current/destination cities come from the shipping partner.
+  // Refresh parcels missing courier cities, or not refreshed in 30 min.
+  const refreshLive = useCallback(async (list: Parcel[], force = false) => {
+    if (refreshingLive.current || !list.length) return list;
+    const stale = (p: Parcel) => p.status !== "delivered" && (force
+      || !p.originCity || !p.destinationCity || !p.liveUpdatedAt
+      || Date.now() - new Date(p.liveUpdatedAt).getTime() > 30 * 60 * 1000);
+    if (!list.some(stale)) return list;
+    refreshingLive.current = true;
+    try {
+      const updated = await Promise.all(list.map(async (p) => {
+        if (!stale(p)) return p;
+        const live = await trackingRefresh(p.trackingId, p.courier);
+        return live.ok ? applyTracking(p, live.result) : p;
+      }));
+      await saveParcels(updated);
+      setParcels(updated);
+      return updated;
+    } finally { refreshingLive.current = false; }
+  }, []);
+  const load = useCallback(async () => {
+    const list = await loadParcels();
+    setParcels(list);
+    refreshLive(list);
+  }, [refreshLive]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
   const onRefresh = useCallback(async () => {
-    setRefreshing(true); await load(); setRefreshing(false);
-  }, [load]);
+    setRefreshing(true);
+    const list = await loadParcels();
+    setParcels(list);
+    await refreshLive(list, true);
+    setRefreshing(false);
+  }, [refreshLive]);
 
   const shown = parcels.filter((p) => filter === "All" || STATUS_LABEL[p.status] === filter);
   const inTransit = parcels.filter((p) => p.status === "shipped" || p.status === "ordered").length;

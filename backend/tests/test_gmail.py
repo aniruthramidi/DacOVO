@@ -92,10 +92,11 @@ def test_health_requires_id_and_secret(monkeypatch):
     assert health["gmailMissing"] == ["GOOGLE_CLIENT_SECRET"]
     r = c.get("/api/gmail/auth/start")
     assert r.status_code == 503
-    assert "GOOGLE_CLIENT_SECRET" in r.json()["detail"]
-    assert "Vercel" in r.json()["detail"]
+    assert "unavailable" in r.json()["detail"]  # no integration details leaked
+    assert "Vercel" not in r.json()["detail"]
     cb = c.get("/api/gmail/auth/callback", params={"code": "x"})
-    assert "GOOGLE_CLIENT_SECRET" in cb.text and "Vercel" in cb.text
+    assert "GOOGLE_CLIENT_SECRET" not in cb.text and "Vercel" not in cb.text
+    assert "noindex" in cb.text and "Aniruth Reddy" in cb.text
 
 
 def test_callback_no_code_is_html_not_stub():

@@ -5,14 +5,23 @@ import os, sqlite3, time, uuid
 import html as _html
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel
 from .parser import parse_email
 from .cities import search_cities, CITIES
 from . import gmail, ship24, tracking
 
-app = FastAPI(title="Trackly API")
+COPYRIGHT = "© 2026 Aniruth Reddy. All rights reserved."
+# Integration/API docs are not public pages: no Swagger/ReDoc/OpenAPI.
+app = FastAPI(title="Trackly", docs_url=None, redoc_url=None,
+              openapi_url=None)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+
+@app.middleware("http")
+async def _noindex(request, call_next):
+    response = await call_next(request)
+    response.headers["X-Robots-Tag"] = "noindex, nofollow"
+    return response
 # Cloud Run: only /tmp is reliably writable (K_SERVICE is set there);
 # Dockerfile also sets PARCELTRACK_DB=/tmp/parcels.db. Ephemeral either way.
 _default_db = ("/tmp/parcels.db" if (os.environ.get("K_SERVICE")
@@ -54,12 +63,15 @@ class EmailIn(BaseModel):
 
 @app.get("/")
 def root():
-    return {"ok": True, "service": "trackly-backend",
-            "health": "/api/health", "docs": "/docs"}
+    return {"ok": True, "service": "Trackly", "copyright": COPYRIGHT}
+
+@app.get("/robots.txt")
+def robots():
+    return PlainTextResponse("User-agent: *\nDisallow: /\n")
 
 @app.get("/api/health")
 def health():
-    return {"ok": True, "service": "trackly-backend",
+    return {"ok": True, "service": "Trackly", "copyright": COPYRIGHT,
             "gmailConfigured": gmail.configured(),
             "gmailMissing": gmail.missing_env(),
             "ship24Configured": ship24.configured(),
@@ -67,7 +79,7 @@ def health():
 
 @app.get("/api/cities")
 def cities(q: str = "", limit: int = 20):
-    """Major Indian cities with lat/lng, for map + city picker."""
+    """Major Indian cities with lat/lng, for the parcel map."""
     return {"cities": search_cities(q, max(1, min(limit, 50))), "total": len(CITIES)}
 
 @app.post("/api/parse-email")
@@ -151,6 +163,7 @@ def _callback_page(title: str, message: str, ok: bool) -> HTMLResponse:
     page = f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
 <title>{_html.escape(title)} - Trackly</title>
 <style>
   body{{margin:0;min-height:100vh;display:flex;align-items:center;
@@ -168,6 +181,7 @@ def _callback_page(title: str, message: str, ok: bool) -> HTMLResponse:
 <div class="icon">{icon}</div>
 <h1>{_html.escape(title)}</h1>
 <p>{_html.escape(message)}</p>
+<p style="margin-top:24px;color:#9E9E9E;font-size:12px">{COPYRIGHT}</p>
 </div></body></html>"""
     return HTMLResponse(page, status_code=200 if ok else 400)
 
@@ -183,7 +197,7 @@ def gmail_callback(code: str = "", state: str = "", error: str = ""):
             "Google sign-in was cancelled or denied. Go back to Trackly "
             "and tap Connect Gmail to try again.", ok=False)
     if not gmail.configured():
-        return _callback_page("Gmail almost set up",
+        return _callback_page("Gmail unavailable",
                               gmail.not_configured_message(), ok=False)
     if not code:
         return _callback_page(

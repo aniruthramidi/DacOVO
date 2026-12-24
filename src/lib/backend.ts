@@ -1,36 +1,12 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { Status } from "./parcels";
 
-/** Backend base URL, editable in Settings (persisted).
- * Default is the live Vercel backend. Any stored local address
- * (localhost / 127.0.0.1, any port or trailing slash) is migrated
- * to it automatically — phones cannot reach a laptop that way. */
-export const DEFAULT_BACKEND_URL = "https://trackly-beta-three.vercel.app";
-function isLocalUrl(url: string): boolean {
-  const host = url.trim().toLowerCase()
-    .replace(/^https?:\/\//, "").split(/[\/:?#]/)[0].replace(/^\[|\]$/g, "");
-  return host === "localhost" || host === "127.0.0.1" || host === "::1" || host === "0.0.0.0";
-}
-function normalize(url: string): string {
-  const clean = url.trim().replace(/\/+$/, "");
-  return !clean || isLocalUrl(clean) ? DEFAULT_BACKEND_URL : clean;
-}
-const KEY = "trackly.backendUrl.v1";
-let cached: string | null = null;
-
-export async function getBackendUrl(): Promise<string> {
-  if (cached) return cached;
-  const stored = await AsyncStorage.getItem(KEY);
-  cached = normalize(stored ?? "");
-  if (stored !== cached) await AsyncStorage.setItem(KEY, cached);
-  return cached;
-}
-export async function setBackendUrl(url: string): Promise<string> {
-  const clean = normalize(url);
-  cached = clean;
-  await AsyncStorage.setItem(KEY, clean);
-  return clean;
-}
+/** Integrated service endpoint (internal only — no user-facing setting).
+ * EXPO_PUBLIC_TRACKLY_BACKEND_URL may override it at build time. */
+export const DEFAULT_BACKEND_URL =
+  process.env.EXPO_PUBLIC_TRACKLY_BACKEND_URL?.replace(/\/+$/, "") ||
+  "https://trackly-beta-three.vercel.app";
+const SERVICE_URL = DEFAULT_BACKEND_URL;
 
 export interface TrackingEvent {
   status: string | null; datetime: string | null; location: string | null;
@@ -50,7 +26,7 @@ export type TrackingOutcome =
 
 async function call(path: string, init?: RequestInit): Promise<TrackingOutcome> {
   try {
-    const base = await getBackendUrl();
+    const base = SERVICE_URL;
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 70000);
     const r = await fetch(`${base}${path}`, { ...init, signal: ctrl.signal,
@@ -62,12 +38,12 @@ async function call(path: string, init?: RequestInit): Promise<TrackingOutcome> 
     return { ok: false, notConfigured: r.status === 503, message };
   } catch {
     return { ok: false, notConfigured: false,
-      message: "Backend not reachable. Check your connection, or set Backend URL in Settings." };
+      message: "Could not reach Trackly. Check your connection and try again." };
   }
 }
 
-/** Unified live tracking: ShipTrack (no key) -> Trace -> Ship24 ->
- * LastScanned, first success wins (backend decides). */
+/** Live courier tracking; origin/current/destination cities come
+ * from the shipping partner, never from user entry. */
 export function trackingTrack(trackingNumber: string, courier: string) {
   return call("/api/tracking/track", { method: "POST",
     body: JSON.stringify({ trackingNumber, courier }) });
@@ -76,29 +52,16 @@ export function trackingRefresh(trackingNumber: string, courier?: string) {
   const q = courier ? `?courier=${encodeURIComponent(courier)}` : "";
   return call(`/api/tracking/track/${encodeURIComponent(trackingNumber)}${q}`);
 }
-export interface ProviderStatus {
-  provider: string; label: string; configured: boolean;
-  freeAllowance: string; env: string | null; signupUrl: string;
-}
-export async function trackingStatus(): Promise<
-  { providers: ProviderStatus[]; anyConfigured: boolean } | null> {
-  try {
-    const base = await getBackendUrl();
-    const r = await fetch(`${base}/api/tracking/status`);
-    if (!r.ok) return null;
-    return await r.json();
-  } catch { return null; }
-}
 export const NOT_CONFIGURED_MSG =
-  "Live tracking off: pick a ShipTrack courier (Delhivery, Blue Dart, DTDC, Ekart, India Post, Amazon…), or add TRACE_API_KEY / SHIP24_API_KEY / LASTSCANNED_API_KEY in Vercel env vars (all free tiers). Never paste keys in the app or chat.";
+  "Live tracking is unavailable for this parcel right now. Its order details are still saved.";
 // Back-compat aliases
 export type Ship24Result = TrackingResult;
 export type Ship24Outcome = TrackingOutcome;
 export const ship24Track = trackingTrack;
 export const ship24Refresh = trackingRefresh;
 
-// --- Gmail auto-add (read-only; tokens stay on the backend) ---
-// The app keeps only the backend session id and sends it as a header,
+// --- Gmail auto-add (read-only) ---
+// The app keeps only a session id and sends it as a header,
 // because native apps don't share the browser's cookie jar.
 const GMAIL_SESSION_KEY = "trackly.gmailSession.v1";
 
@@ -122,7 +85,7 @@ export type GmailOutcome<T> =
 
 async function gmailCall<T>(path: string, init?: RequestInit): Promise<GmailOutcome<T>> {
   try {
-    const base = await getBackendUrl();
+    const base = SERVICE_URL;
     const sid = await AsyncStorage.getItem(GMAIL_SESSION_KEY);
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 90000);
@@ -132,10 +95,10 @@ async function gmailCall<T>(path: string, init?: RequestInit): Promise<GmailOutc
     clearTimeout(timer);
     const data = await r.json().catch(() => ({}));
     if (r.ok) return { ok: true, data: data as T };
-    return { ok: false, message: data.detail ?? `Backend error ${r.status}` };
+    return { ok: false, message: data.detail ?? "Something went wrong. Please try again." };
   } catch {
     return { ok: false,
-      message: "Backend not reachable. Check your connection and try again." };
+      message: "Could not reach Trackly. Check your connection and try again." };
   }
 }
 

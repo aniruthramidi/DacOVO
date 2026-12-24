@@ -4,7 +4,6 @@ import { useRouter } from "expo-router";
 import { applyShip24, COURIERS, etaFor, loadParcels, makeTimeline,
   normalizeTrackingId, Parcel, saveParcels, unblockTrackingId } from "@/lib/parcels";
 import { NOT_CONFIGURED_MSG, trackingTrack } from "@/lib/backend";
-import CityPicker from "@/components/CityPicker";
 import { ThemeColors, useTheme } from "@/lib/theme";
 
 export default function Add() {
@@ -18,9 +17,6 @@ export default function Add() {
   const [amount, setAmount] = useState("");
   const [codAmount, setCodAmount] = useState("");
   const [expectedDelivery, setExpectedDelivery] = useState("");
-  const [originCity, setOriginCity] = useState("");
-  const [destinationCity, setDestinationCity] = useState("");
-  const [currentCity, setCurrentCity] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const router = useRouter();
@@ -32,9 +28,9 @@ export default function Add() {
     if (parcels.some((p) => normalizeTrackingId(p.trackingId) === normalizeTrackingId(trackingId))) {
       setErr("This parcel is already tracked."); return;
     }
-    const route = { originCity: originCity || undefined,
-      destinationCity: destinationCity || undefined,
-      currentCity: currentCity || originCity || undefined };
+    // Origin/destination/current city are fetched from the courier below,
+    // never entered by the user.
+    const route = {};
     const parcel: Parcel = { id: Date.now().toString(),
       trackingId: trackingId.trim().toUpperCase(), courier,
       item: item.trim() || (store.trim() ? `${store.trim()} order` : `${courier} parcel`),
@@ -112,14 +108,8 @@ export default function Add() {
             placeholder="e.g. ₹450" placeholderTextColor={colors.placeholder} />
         </View>
       </View>
-      <CityPicker label="Shipped from (origin city)" value={originCity}
-        onChange={setOriginCity} placeholder="Select origin city" />
-      <CityPicker label="Delivering to (destination city)" value={destinationCity}
-        onChange={setDestinationCity} placeholder="Select destination city" />
-      <CityPicker label="Currently in (optional)" value={currentCity}
-        onChange={setCurrentCity} placeholder="Select current city" />
       {!!err && <Text style={s.err}>{err}</Text>}
-      <Text style={s.note}>Live status (ShipTrack free/no-key first, then Trace/Ship24/LastScanned) is fetched automatically through your backend.</Text>
+      <Text style={s.note}>Origin, current and delivery cities are fetched automatically from the shipping partner — you do not need to enter them.</Text>
       <Pressable style={s.btn} onPress={save} disabled={busy}>
         <Text style={s.btnT}>{busy ? "Checking live status…" : "Track parcel"}</Text></Pressable>
     </ScrollView>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -18,7 +18,25 @@ export default function Detail() {
   const { colors, scheme } = useTheme();
   const s = useMemo(() => makeStyles(colors), [colors]);
   const [anim] = useState(() => new Animated.Value(0));
-  useEffect(() => { loadParcels().then((all) => setP(all.find((x) => x.id === id) ?? null)); }, [id]);
+  const autoRefreshed = useRef<string | null>(null);
+  useEffect(() => {
+    loadParcels().then(async (all) => {
+      const found = all.find((x) => x.id === id) ?? null;
+      setP(found);
+      // Auto-fetch origin/current/destination from the shipping partner.
+      if (found && autoRefreshed.current !== found.id
+          && found.status !== "delivered") {
+        autoRefreshed.current = found.id;
+        const live = await trackingRefresh(found.trackingId, found.courier);
+        if (live.ok) {
+          const updated = applyShip24(found, live.result);
+          const latest = await loadParcels();
+          await saveParcels(latest.map((x) => (x.id === id ? updated : x)));
+          setP(updated);
+        }
+      }
+    });
+  }, [id]);
   useEffect(() => {
     if (p) Animated.timing(anim, { toValue: STATUS_PROGRESS[p.status],
       duration: 800, useNativeDriver: false }).start();
@@ -34,7 +52,7 @@ export default function Detail() {
       const all = await loadParcels();
       await saveParcels(all.map((x) => (x.id === id ? updated : x)));
       setP(updated);
-      setLiveMsg(live.result.note ?? `Live status updated via ${live.result.provider ?? "tracking"}.`);
+      setLiveMsg(live.result.note ?? "Live status updated from the courier.");
     } else {
       setLiveMsg(live.notConfigured ? NOT_CONFIGURED_MSG : live.message);
     }
@@ -74,18 +92,18 @@ export default function Detail() {
       <View style={{ marginTop: 20 }}>
         <ParcelMap parcel={p} height={300} />
       </View>
-      {!!routeSummary(p) && (
-        <View style={s.routeCard}>
-          <Ionicons name="navigate-outline" size={20} color={colors.accentIcon} />
-          <View style={{ flex: 1 }}>
-            <Text style={s.routeT}>{routeSummary(p)}</Text>
-            <Text style={s.sub}>
-              {p.currentCity ? `Currently in ${p.currentCity}` : "Route estimate"}
-              {km ? ` · ${km} km total` : ""}
-            </Text>
-          </View>
+      <View style={s.routeCard}>
+        <Ionicons name="navigate-outline" size={20} color={colors.accentIcon} />
+        <View style={{ flex: 1 }}>
+          <Text style={s.routeT}>{routeSummary(p) ?? "Route updating from courier"}</Text>
+          <Text style={s.sub}>Origin: {p.originCity ?? "updating from courier"}</Text>
+          <Text style={s.sub}>
+            {p.currentCity ? `Currently in ${p.currentCity}` : "Current city: updating from courier"}
+            {km ? ` · ${km} km total` : ""}
+          </Text>
+          <Text style={s.sub}>Destination: {p.destinationCity ?? "updating from courier"}</Text>
         </View>
-      )}
+      </View>
 
       <OrderDetails parcel={p} styles={s} colors={colors} />
 
@@ -121,7 +139,7 @@ export default function Detail() {
             </View>
           </View>))}
       </View>
-      <Text style={s.note}>Map shows city-level route. Live status comes via your backend (ShipTrack → Trace → Ship24 → LastScanned) — tap Refresh above.</Text>
+      <Text style={s.note}>Map shows the city-level route shared by the courier. Tap Refresh above for the latest update.</Text>
       <Pressable style={({ pressed }) => [s.remove, pressed && { opacity: 0.7 }]} onPress={remove}>
         <Text style={s.removeT}>Remove parcel</Text>
       </Pressable>

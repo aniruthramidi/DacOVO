@@ -56,8 +56,7 @@ export function statusColor(status: Status, scheme: "light" | "dark"): string {
 }
 export const STATUS_PROGRESS: Record<Status, number> = {
   ordered: 0.15, shipped: 0.5, out_for_delivery: 0.85, delivered: 1, exception: 0.6 };
-// Backend URL is editable in Settings (src/lib/backend.ts); this is the default.
-export { DEFAULT_BACKEND_URL as BACKEND_URL } from "./backend";
+export const COPYRIGHT = "© 2026 Aniruth Reddy. All rights reserved.";
 const KEY = "trackly.parcels.v1";
 const BLOCKED_KEY = "trackly.blockedTrackingIds.v1";
 
@@ -129,8 +128,10 @@ export function makeTimeline(status: Status, route: RouteCities = {}) {
 export function routeSummary(p: Parcel): string | null {
   const o = findCity(p.originCity), d = findCity(p.destinationCity);
   if (o && d) return `${o.name} → ${d.name} · ${distanceKm(o, d)} km`;
+  if (o && p.currentCity) return `${o.name} → ${p.currentCity}`;
   if (p.currentCity) return `Now in ${p.currentCity}`;
   if (d) return `To ${d.name}`;
+  if (o) return `From ${o.name}`;
   return null;
 }
 
@@ -255,7 +256,8 @@ export async function clearAllParcels(): Promise<number> {
   return current.length;
 }
 
-/** Merge a Ship24 result (from src/lib/backend.ts) into a parcel. */
+/** Merge live courier tracking into a parcel. Courier cities override
+ * any email-derived fallback cities. */
 export function applyShip24(p: Parcel, r: {
   status: Status; eta: string | null; trackerId: string | null;
   currentCity: string | null; originCity: string | null; destinationCity: string | null;

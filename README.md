@@ -34,11 +34,14 @@ instead of duplicating them. Manual Add has the same fields optional.
 
 - Map lives only on the parcel tracking (detail) page: full route map with tappable markers (origin → current → destination),
   dashed route line, distance and ETA estimate.
-- 40 major Indian cities built in with coordinates (`src/lib/cities.ts`),
-  searchable in the Add screen (origin / destination / current city).
-  Backend mirrors it: `GET /api/cities?q=beng` → matches with lat/lng, and
-  the email parser extracts origin/destination/current city from shipping
-  emails when mentioned.
+- Origin, current and delivery cities are fetched from the shipping
+  partner when a parcel is added, opened, refreshed on Home, or imported
+  from Gmail — users never enter cities. Email-derived cities are only a
+  fallback until courier data arrives; courier data overrides them. If
+  the courier has not shared a destination yet, the app shows
+  "Destination: updating from courier".
+- 40 major Indian cities built in with coordinates (`src/lib/cities.ts`)
+  for the map.
 - Map uses `react-native-maps`, which is included in Expo Go on iOS/Android
   (Apple Maps on iOS, Google Maps on Android — no API key needed in Expo Go).
   A production Android build will need a Google Maps API key in app.json.
@@ -65,10 +68,8 @@ uvicorn app.main:app --reload --port 8000
 
 Tests: `python -m pytest -q`
 
-You normally do not need to run this: the app's default Backend URL is
-the live backend `https://trackly-beta-three.vercel.app` — no setup
-needed. Any old local Backend URL saved in the app is migrated to the
-live backend automatically.
+You normally do not need to run this: the service is integrated into
+the app (no user-facing backend settings or integration pages).
 
 ## Live tracking (4 free providers, fallback chain)
 
@@ -101,12 +102,11 @@ never in chat/GitHub.
    https://app.lastscanned.com/login?via=api, key (`lsk_live_...`)
    in the dashboard → `LASTSCANNED_API_KEY=`.
 
-Setup: add any keys you have (none needed for ShipTrack) in Vercel →
-Project → Settings → Environment Variables, then redeploy.
-Settings → Live tracking providers shows
-each provider connected/off + its free limit. Add a parcel (live
-status fetched automatically) or open a parcel → **Refresh live
-status**; the result says which provider answered.
+Setup (owner only): add any keys you have (none needed for ShipTrack)
+in Vercel → Project → Settings → Environment Variables, then redeploy.
+Provider/backend integration details are intentionally not shown in
+the app. Add a parcel or open one — live status and courier cities
+refresh automatically.
 
 Backend endpoints: `GET /api/tracking/status`,
 `POST /api/tracking/track {trackingNumber, courier?, provider?}`,
@@ -159,16 +159,16 @@ resets on cold start until a real DB is added).
      (ShipTrack needs no key)
 4. **Deploy.** Live URL: `https://trackly-beta-three.vercel.app`.
    Check `https://trackly-beta-three.vercel.app/api/health` → `{"ok": true, ...}`
-   (root `/` also returns service info).
+   (root `/` returns only a minimal ok/copyright response; API docs
+   pages are disabled and responses send `X-Robots-Tag: noindex`).
 5. Google Cloud Console → Credentials → Trackly Backend OAuth client →
    add Authorized redirect URI:
    `https://<your-url>/api/gmail/auth/callback`
 6. Vercel → Project → Settings → Environment Variables → add
    `GOOGLE_REDIRECT_URI=https://<your-url>/api/gmail/auth/callback`
    → Deployments → **Redeploy** (env changes need a redeploy).
-7. In the app the default Backend URL is already
-   `https://trackly-beta-three.vercel.app` (any old local default
-   auto-migrates).
+7. The app is already integrated with the live service; there is no
+   backend setting for users to change.
 
 Every push to GitHub `main` auto-redeploys after that.
 
@@ -228,8 +228,8 @@ Deploy prints the service URL, e.g.
      --update-env-vars GOOGLE_REDIRECT_URI=https://<cloud-run-url>/api/gmail/auth/callback
    ```
 
-4. In the app: **Settings → Backend URL** =
-   `https://<cloud-run-url>` (no trailing slash needed).
+4. Point the build-time `EXPO_PUBLIC_TRACKLY_BACKEND_URL` override at
+   `https://<cloud-run-url>` if you ever switch hosts (internal only).
 
 ## API
 
@@ -265,3 +265,7 @@ Deploy prints the service URL, e.g.
 2. Live tracking is in (ShipTrack no-key + 3 free key providers) — test with a real parcel; add free keys for more coverage.
 3. Accounts + Supabase sync, push notifications.
 4. App icon, EAS builds for Play Store / App Store.
+
+---
+
+© 2026 Aniruth Reddy. All rights reserved.

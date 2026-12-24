@@ -32,3 +32,14 @@ def test_cities_endpoint():
     assert "Bengaluru" in names
     assert r.json()["total"] >= 25
     assert c.get("/api/cities").json()["cities"]
+
+def test_integration_docs_hidden_and_copyright():
+    assert c.get("/docs").status_code == 404
+    assert c.get("/redoc").status_code == 404
+    assert c.get("/openapi.json").status_code == 404
+    root = c.get("/")
+    assert root.json() == {"ok": True, "service": "Trackly",
+        "copyright": "© 2026 Aniruth Reddy. All rights reserved."}
+    assert root.headers["x-robots-tag"] == "noindex, nofollow"
+    assert "Disallow: /" in c.get("/robots.txt").text
+    assert c.get("/api/health").json()["copyright"].startswith("© 2026 Aniruth Reddy")

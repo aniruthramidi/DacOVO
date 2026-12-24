@@ -17,6 +17,7 @@
     "scheme": "trackly",
     "slug": "trackly",
     "userInterfaceStyle": "automatic",
-    "version": "1.0.0"
+    "version": "1.0.0",
+    "owner": "aniruthreddy"
   }
 }

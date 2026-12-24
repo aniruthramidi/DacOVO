@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, AppState, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { gmailLogout, gmailStart, gmailStatus, gmailSync, GmailStatus } from "@/lib/backend";
-import { loadBlockedTrackingIds, loadParcels, mergeGmailParcel,
+import { gmailLogout, gmailStart, gmailStatus, gmailSync, GmailStatus,
+  trackingRefresh } from "@/lib/backend";
+import { applyTracking, loadBlockedTrackingIds, loadParcels, mergeGmailParcel,
   normalizeTrackingId, parcelFromGmail, saveParcels } from "@/lib/parcels";
 import { ThemeColors, useTheme } from "@/lib/theme";
 
@@ -64,7 +65,15 @@ export default function Gmail() {
     }
     if (added || updated) {
       const existingIds = new Set(existing.map((p) => p.id));
-      const all = [...byKey.values()];
+      let all = [...byKey.values()];
+      // Fetch origin/current/destination cities from the shipping partner;
+      // courier data overrides any email-derived fallback cities.
+      all = await Promise.all(all.map(async (parcel) => {
+        if (parcel.status === "delivered" && parcel.originCity
+            && parcel.destinationCity) return parcel;
+        const live = await trackingRefresh(parcel.trackingId, parcel.courier);
+        return live.ok ? applyTracking(parcel, live.result) : parcel;
+      }));
       // New additions first, existing order otherwise preserved.
       await saveParcels([...all.filter((p) => !existingIds.has(p.id)),
         ...all.filter((p) => existingIds.has(p.id))]);
@@ -107,14 +116,14 @@ export default function Gmail() {
         <Text style={s.statusLabel}>
           {status === null ? "Checking connection…"
             : connected ? `Connected${status.email ? ` · ${status.email}` : ""}`
-            : notConfigured ? "Backend not set up yet"
+            : notConfigured ? "Gmail unavailable right now"
             : "Not connected"}
         </Text>
         <Text style={s.statusSub}>
           {connected
             ? "Tap Sync now to import parcels from the last 90 days of shipping emails."
             : notConfigured
-              ? status.message ?? "Add the Google env vars in Vercel, then redeploy."
+              ? "Please try again later."
               : "1. Tap Connect Gmail\n2. Sign in with Google and allow read-only access\n3. Come back and tap Sync now"}
         </Text>
       </View>
@@ -138,8 +147,8 @@ export default function Gmail() {
         </Pressable>
       )}
       {!!msg && <Text style={s.msg}>{msg}</Text>}
-      <Text style={s.note}>Google credentials and tokens live only in the backend
-        (Vercel env vars). No secrets ever go in the app.</Text>
+      <Text style={s.note}>Read-only access. Trackly never sends or deletes
+        your mail, and you can disconnect anytime.</Text>
     </ScrollView>
   );
 }

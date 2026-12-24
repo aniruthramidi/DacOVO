@@ -1,5 +1,5 @@
 # DRAFT ONLY — DO NOT SUBMIT.
-# Blocked: Trackly's LICENSE is currently proprietary. F-Droid and
+# Blocked: Xkargo's LICENSE is currently proprietary. F-Droid and
 # IzzyOnDroid require a free/open-source licence. Only use this
 # after the owner chooses one (e.g. MIT / Apache-2.0 / GPL-3.0)
 # and updates LICENSE + the License field below. Nothing here has
@@ -12,10 +12,10 @@ AuthorName: Aniruth Reddy
 SourceCode: https://github.com/aniruthramidi/Trackly
 IssueTracker: https://github.com/aniruthramidi/Trackly/issues
 
-AutoName: Trackly
+AutoName: Xkargo
 Summary: Track Indian parcels, review Gmail orders before adding
 Description: |-
-  Trackly keeps every Indian parcel in one clean list.
+  Xkargo keeps every Indian parcel in one clean list.
 
   * Add by tracking ID — courier suggested automatically (Delhivery,
     Ekart, Blue Dart, DTDC, India Post, Amazon, Shadowfax, Xpressbees,
@@ -28,7 +28,7 @@ Description: |-
   * AMOLED/black themes with accent colours, 120Hz-friendly,
     foldable/tablet layout.
 
-  Requires the Trackly backend service for live status and Gmail
+  Requires the Xkargo backend service for live status and Gmail
   sync. Not affiliated with any courier or store.
 
 RepoType: git

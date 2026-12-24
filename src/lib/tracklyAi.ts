@@ -1,5 +1,5 @@
 /**
- * Trackly AI — a small on-device delivery-window model.
+ * Xkargo AI — a small on-device delivery-window model.
  *
  * No external AI API, nothing leaves the phone. It blends courier
  * priors, route distance, current status, time since the last scan,

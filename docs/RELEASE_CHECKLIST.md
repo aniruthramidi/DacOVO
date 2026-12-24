@@ -1,4 +1,4 @@
-# Trackly public release checklist
+# Xkargo public release checklist
 
 ## Done in repo
 - [x] Bundle ID / package: `com.aniruthreddy.trackly`, v1.0.0, build 1 / versionCode 1
@@ -25,7 +25,7 @@
 - [x] Hourly courier refresh, change-only updates, private local
       notifications (hide-details default, quiet hours)
 - [x] User isolation + IDOR tests, session rotation on login
-- [x] Trackly AI on-device delivery/delay prediction (no external AI)
+- [x] Xkargo AI on-device delivery/delay prediction (no external AI)
 - [x] Support: Discord linked; WhatsApp link still to add
 - [x] Liquid Glass toggle, 10 accent colours, AMOLED
 
@@ -48,7 +48,7 @@ paid-store steps below are optional/future only. Exact free steps:
    → replaces `extra.eas.projectId` placeholder in app.json, then
    `eas build --platform android --profile preview` for the APK
    (keep the same EAS signing key for every release).
-2. GitHub Release `v1.0.0` with `trackly.apk` attached.
+2. GitHub Release `v1.0.0` with `xkargo.apk` attached.
 3. PWA: second Vercel project (root `.`, root `vercel.json` builds
    `dist/`), then set `CORS_ORIGINS=https://<pwa-domain>` on the
    backend Vercel project and redeploy it. Privacy URL becomes

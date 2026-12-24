@@ -1,18 +1,18 @@
-# Trackly — Store listing copy
+# Xkargo — Store listing copy
 
-**Name:** Trackly — Parcel Tracker
+**Name:** Xkargo — Parcel Tracker
 **Subtitle (iOS, 30 chars):** Every parcel, tracked.
 **Short description (Play, 80 chars):** Track Delhivery, Ekart, Blue Dart & more. Orders from Gmail, with your OK.
 **Category:** Shopping (alt: Productivity) · **Age:** 4+ / Everyone
 
 ## Full description
-Trackly keeps every Indian parcel in one clean list.
+Xkargo keeps every Indian parcel in one clean list.
 
-• Add by tracking ID — Trackly suggests the courier automatically
+• Add by tracking ID — Xkargo suggests the courier automatically
   (Delhivery, Ekart, Blue Dart, DTDC, India Post, Amazon, Shadowfax,
   Xpressbees, Shiprocket and more) and fetches status, route cities and
   ETA from the shipping partner.
-• Orders from Gmail (optional, read-only): Trackly finds shipping emails
+• Orders from Gmail (optional, read-only): Xkargo finds shipping emails
   and shows them for your review — nothing is added without your OK.
   No random or old orders.
 • Recognise every order: product photo, store, order ID, COD and
@@ -21,7 +21,7 @@ Trackly keeps every Indian parcel in one clean list.
 • Cyan-on-black design with AMOLED mode and accent colours, smooth
   120Hz scrolling, foldable/tablet-ready layout.
 
-Trackly is not affiliated with any courier or store. Status comes from
+Xkargo is not affiliated with any courier or store. Status comes from
 couriers and may vary.
 
 **Keywords:** parcel tracker, courier tracking, Delhivery, Ekart, Blue Dart,

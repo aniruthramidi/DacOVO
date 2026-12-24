@@ -179,7 +179,7 @@ export default function Detail() {
               color={colors.accentIcon} />
             <View style={{ flex: 1 }}>
               <Text style={s.routeT}>
-                Trackly AI: likely {ai.windowLabel} · delay risk {ai.delayRisk}
+                Xkargo AI: likely {ai.windowLabel} · delay risk {ai.delayRisk}
               </Text>
               <Text style={s.sub}>
                 Based on {ai.basis}. On-device estimate, not a guarantee.

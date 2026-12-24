@@ -53,7 +53,7 @@ def test_integration_docs_hidden_and_copyright():
     assert c.get("/redoc").status_code == 404
     assert c.get("/openapi.json").status_code == 404
     root = c.get("/")
-    assert root.json() == {"ok": True, "service": "Trackly",
+    assert root.json() == {"ok": True, "service": "Xkargo",
         "copyright": "© 2026 Aniruth Reddy. All rights reserved."}
     assert root.headers["x-robots-tag"] == "noindex, nofollow"
     assert "Disallow: /" in c.get("/robots.txt").text

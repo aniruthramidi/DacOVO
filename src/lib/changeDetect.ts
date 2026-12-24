@@ -50,7 +50,7 @@ export function notificationText(p: NotificationParcel,
     { title: string; body: string } {
   const city = p.currentCity ? ` · ${p.currentCity}` : "";
   if (hideDetails) {
-    return { title: "Trackly update",
+    return { title: "Xkargo update",
       body: `${p.item} — ${statusLabel}${city}` };
   }
   const scan = p.liveEvents?.[0]?.status;

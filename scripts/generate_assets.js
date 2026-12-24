@@ -1,4 +1,4 @@
-// Dependency-free Trackly icon/splash generator (cyan parcel on black).
+// Dependency-free Xkargo icon/splash generator (cyan parcel on black).
 // Runs on prestart + EAS post-install so assets exist even though the
 // GitHub snapshot push cannot carry binary PNGs.
 const fs = require("fs"), zlib = require("zlib"), path = require("path");

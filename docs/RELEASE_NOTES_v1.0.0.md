@@ -3,9 +3,12 @@
 
 <div align="center">
 
-# 📦 Trackly v1.0.0
+# 📦 Xkargo v1.0.0
 
 ### Every parcel, tracked.
+
+> Xkargo was formerly Trackly — URLs and the `Trackly.apk` /
+> `Trackly.ipa` asset names below still use the old name.
 
 [![PWA](https://img.shields.io/badge/PWA-Live_now-00E5FF?style=for-the-badge&logo=googlechrome&logoColor=black)](https://trackly-pwa.vercel.app)
 [![iOS IPA](https://img.shields.io/badge/iOS-IPA_12.3_MB-000000?style=for-the-badge&logo=apple&logoColor=white)](#-download)
@@ -14,7 +17,7 @@
 
 </div>
 
-First public release of **Trackly** — parcel tracking built for India,
+First public release of **Xkargo** — parcel tracking built for India,
 free on every platform, no app store needed.
 
 ## 🚀 Download
@@ -39,7 +42,7 @@ free on every platform, no app store needed.
 - 📦 **Order details** — product, store, order ID, COD amount, expected
   delivery date, straight from the email
 - ⏱️ **Standard ETA** — "Arriving today / tomorrow / in 3–5 days"
-- 🤖 **Trackly AI** — on-device delivery window + delay risk
+- 🤖 **Xkargo AI** — on-device delivery window + delay risk
 - 🔔 **Hourly refresh + private notifications** — only when something
   actually changes; quiet hours supported
 - 🎨 **Light / Dark / AMOLED Black**, 10 accent colours, Liquid Glass

@@ -1,4 +1,4 @@
-"""Vercel serverless entry point for the Trackly FastAPI backend.
+"""Vercel serverless entry point for the Xkargo FastAPI backend.
 
 Same shape as Tunely's working Vercel deploy: project Root Directory =
 backend, vercel.json with no rewrites (Vercel's native FastAPI routing).

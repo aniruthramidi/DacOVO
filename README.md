@@ -1,10 +1,14 @@
-# Trackly
+# Xkargo
 
 Track parcels on iOS + Android, orders reviewed from Gmail shipping emails before adding.
 Expo React Native app + FastAPI backend. India couriers first: Delhivery,
 Blue Dart, DTDC, Ekart, India Post, Amazon, Flipkart, Xpressbees, Shadowfax.
 
-## ⬇️ Download Trackly
+> Xkargo was formerly named Trackly. The GitHub repo, PWA/backend URLs,
+> package/bundle ID and on-device storage keys still say `trackly` —
+> same app, so updates install over the old one and data is kept.
+
+## ⬇️ Download Xkargo
 
 [![PWA](https://img.shields.io/badge/PWA-Live_now-00E5FF?style=for-the-badge&logo=googlechrome&logoColor=black)](https://trackly-pwa.vercel.app)
 [![iOS IPA](https://img.shields.io/badge/iOS-IPA_12.3_MB-000000?style=for-the-badge&logo=apple&logoColor=white)](docs/DOWNLOAD.md#-ios--ipa-sideload-altstoresidestore)
@@ -26,7 +30,7 @@ Support: [Discord](https://discord.gg/AHTXnRV5Xb)
 ## Run the app (Mac)
 
 ```bash
-cd trackly
+cd Trackly
 npm install
 npx expo start
 ```
@@ -101,7 +105,7 @@ Order details.
 ## Run the backend (Mac, second terminal)
 
 ```bash
-cd trackly/backend
+cd Trackly/backend
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt -r requirements-dev.txt
 uvicorn app.main:app --reload --port 8000
@@ -158,7 +162,7 @@ tracking keeps working.
 
 ## Connect Gmail (review before adding) — Google Cloud setup
 
-1. Go to https://console.cloud.google.com → create a project "Trackly".
+1. Go to https://console.cloud.google.com → create a project "Xkargo".
 2. APIs & Services → Library → enable **Gmail API**.
 3. OAuth consent screen → External → add your own email as a **test user**
    (works immediately for testing; public launch needs Google verification).
@@ -204,7 +208,7 @@ native FastAPI routing) are ready. Storage: Postgres when
 2. **Root Directory: `backend`** (important). Framework preset:
    leave auto-detected / Other. No build command needed.
 3. Environment Variables (add before first deploy):
-   - `GOOGLE_CLIENT_ID` = your Trackly OAuth client ID
+   - `GOOGLE_CLIENT_ID` = your Xkargo OAuth client ID
    - `GOOGLE_CLIENT_SECRET` = your client secret (only here,
      never in git/chat/app)
    - Optional: `TRACE_API_KEY`, `SHIP24_API_KEY`, `LASTSCANNED_API_KEY`
@@ -214,7 +218,7 @@ native FastAPI routing) are ready. Storage: Postgres when
    Check `https://trackly-beta-three.vercel.app/api/health` → `{"ok": true, ...}`
    (root `/` returns only a minimal ok/copyright response; API docs
    pages are disabled and responses send `X-Robots-Tag: noindex`).
-5. Google Cloud Console → Credentials → Trackly Backend OAuth client →
+5. Google Cloud Console → Credentials → Xkargo Backend OAuth client →
    add Authorized redirect URI:
    `https://<your-url>/api/gmail/auth/callback`
 6. Vercel → Project → Settings → Environment Variables → add
@@ -250,7 +254,7 @@ git, or the app — Vercel env vars only.**
 3. Generate the token-encryption key on your Mac:
    `python3 -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`
    (needs `pip install cryptography`, or use the backend venv.)
-4. Vercel → Trackly project → Settings → Environment Variables →
+4. Vercel → Xkargo project → Settings → Environment Variables →
    add `DATABASE_URL` = the pooler URI and `TOKEN_ENCRYPTION_KEY` =
    the generated key (Production). **Required in production:** without
    the key, Gmail tokens would be stored unencrypted in Postgres.
@@ -310,7 +314,7 @@ Deploy prints the service URL, e.g.
 `https://trackly-backend-xxxx-el.a.run.app`. Then:
 
 1. Check: open `https://<cloud-run-url>/api/health` → `{"ok": true, ...}`
-2. Google Cloud Console → Credentials → Trackly Backend OAuth client →
+2. Google Cloud Console → Credentials → Xkargo Backend OAuth client →
    add Authorized redirect URI:
    `https://<cloud-run-url>/api/gmail/auth/callback`
 3. Set the same on the service and redeploy env only:
@@ -357,7 +361,7 @@ Deploy prints the service URL, e.g.
   no bodies, tracking IDs, or email content. Secrets only in Vercel
   env vars; `npm run check:secrets` scans tracked files.
 
-## Trackly AI (on-device)
+## Xkargo AI (on-device)
 
 Delivery-window estimate + delay risk in parcel detail and home ETA,
 computed locally — no external AI API, nothing leaves the phone. It

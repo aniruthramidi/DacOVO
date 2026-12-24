@@ -1,6 +1,6 @@
-/* Trackly PWA service worker: app-shell cache only.
+/* Xkargo PWA service worker: app-shell cache only.
    API/Gmail/backend requests are never cached. */
-const CACHE = "trackly-pwa-v1";
+const CACHE = "xkargo-pwa-v2";
 const SHELL = ["/", "/manifest.json", "/icons/icon-192.png",
   "/icons/icon-512.png", "/icons/maskable-512.png",
   "/icons/apple-touch-icon.png", "/privacy.html", "/terms.html"];

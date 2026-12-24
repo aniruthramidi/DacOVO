@@ -1,6 +1,6 @@
 # Native iOS + Android folders
 
-Trackly is one Expo React Native codebase (`src/`, `app.json`) with the
+Xkargo is one Expo React Native codebase (`src/`, `app.json`) with the
 generated native projects committed in distinct folders at the repo root:
 
 - `ios/` — Xcode project (`ios/Trackly.xcodeproj`, bundle ID
@@ -8,6 +8,11 @@ generated native projects committed in distinct folders at the repo root:
   `CADisableMinimumFrameDurationOnPhone` in `ios/Trackly/Info.plist`)
 - `android/` — Gradle project (package `com.aniruthreddy.trackly`,
   Hermes + New Architecture on)
+
+Display name is **Xkargo** (`app.json`, Android `app_name`, iOS
+`CFBundleDisplayName`); the native target/folder names, bundle/package
+ID, URL scheme and storage keys intentionally still say `trackly` so
+existing installs, sessions and saved parcels keep working.
 
 ## One-time setup on a fresh clone (Mac)
 

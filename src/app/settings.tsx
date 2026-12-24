@@ -52,7 +52,7 @@ export default function Settings() {
     if (!on) { updatePrefs({ ...prefs, notifications: false }); return; }
     const granted = await requestNotificationPermission();
     if (!granted) {
-      setUpdatesMsg("Notifications are off for Trackly in your phone " +
+      setUpdatesMsg("Notifications are off for Xkargo in your phone " +
         "settings. Allow them there, then turn this on again. " +
         (Platform.OS === "web"
           ? "(The web/PWA version refreshes while open; notifications need the Android app.)"
@@ -79,7 +79,7 @@ export default function Settings() {
   function confirmClearAll() {
     Alert.alert(
       "Clear all parcels?",
-      "This removes every parcel from Trackly. Cleared tracking IDs will not " +
+      "This removes every parcel from Xkargo. Cleared tracking IDs will not " +
         "be re-imported from Gmail. You can still add a parcel manually later.",
       [
         { text: "Cancel", style: "cancel" },
@@ -109,11 +109,11 @@ export default function Settings() {
         const url = URL.createObjectURL(new Blob([payload],
           { type: "application/json" }));
         const a = document.createElement("a");
-        a.href = url; a.download = "trackly-data-export.json"; a.click();
+        a.href = url; a.download = "xkargo-data-export.json"; a.click();
         URL.revokeObjectURL(url);
-        setPrivacyMsg("Export downloaded as trackly-data-export.json.");
+        setPrivacyMsg("Export downloaded as xkargo-data-export.json.");
       } else {
-        await Share.share({ title: "Trackly data export", message: payload });
+        await Share.share({ title: "Xkargo data export", message: payload });
       }
     } catch {
       setPrivacyMsg("Export failed. Please try again.");
@@ -194,7 +194,7 @@ export default function Settings() {
         </View>
       </View>
       <Text style={s.note}>Your choice is saved on this device and applied
-        everywhere in Trackly. Liquid Glass stays off in AMOLED Black
+        everywhere in Xkargo. Liquid Glass stays off in AMOLED Black
         (battery) and when Reduce Transparency is on; Android uses
         translucency without live blur to keep scrolling smooth.</Text>
 
@@ -325,10 +325,10 @@ export default function Settings() {
       <View style={s.card}>
         {([
           ["shield-checkmark-outline", "Privacy Policy",
-            "What Trackly uses and why", () =>
+            "What Xkargo uses and why", () =>
               router.push({ pathname: "/legal", params: { doc: "privacy" } })],
           ["document-text-outline", "Terms of Use",
-            "Rules for using Trackly", () =>
+            "Rules for using Xkargo", () =>
               router.push({ pathname: "/legal", params: { doc: "terms" } })],
           ["download-outline", "Export my data",
             "Share a JSON copy of your parcels and account data", exportData],
@@ -405,7 +405,7 @@ export default function Settings() {
           </View>
           <View style={s.rowText}>
             <Text style={s.rowLabel}>Support email</Text>
-            <Text style={s.rowSub}>Get help with Trackly</Text>
+            <Text style={s.rowSub}>Get help with Xkargo</Text>
           </View>
           <Ionicons name="chevron-forward" size={18}
             color={colors.placeholder} />
@@ -419,7 +419,7 @@ export default function Settings() {
             <Ionicons name="cube" size={20} color={colors.onAccent} />
           </View>
           <View style={s.rowText}>
-            <Text style={s.rowLabel}>Trackly</Text>
+            <Text style={s.rowLabel}>Xkargo</Text>
             <Text style={s.rowSub}>Version {version}</Text>
             <Text style={s.rowSub}>{COPYRIGHT}</Text>
           </View>

@@ -21,7 +21,7 @@
       },
       "deploymentTarget": "17.0"
     },
-    "name": "Trackly",
+    "name": "Xkargo",
     "orientation": "default",
     "plugins": [
       "expo-router",
@@ -54,8 +54,8 @@
       "bundler": "metro",
       "output": "single",
       "favicon": "./assets/icon.png",
-      "name": "Trackly \u2014 Parcel Tracker",
-      "shortName": "Trackly",
+      "name": "Xkargo \u2014 Parcel Tracker",
+      "shortName": "Xkargo",
       "lang": "en",
       "scope": "/",
       "themeColor": "#000000",

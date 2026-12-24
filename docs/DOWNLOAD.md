@@ -1,8 +1,11 @@
 <div align="center">
 
-# 📦 Trackly — Download
+# 📦 Xkargo — Download
 
 ### Every parcel, tracked.
+
+> Xkargo was formerly Trackly — the download URLs and the v1.0.0
+> `Trackly.apk` / `Trackly.ipa` file names still use the old name.
 
 Track parcels from Delhivery, Blue Dart, DTDC, Ekart, India Post, Amazon,
 Flipkart, Xpressbees, Shadowfax and more — with Gmail auto-import,
@@ -23,7 +26,7 @@ courier route cities, hourly refresh and private notifications.
 
 | Platform | Download | Size | Install time | Notes |
 |---|---|---|---|---|
-| 🌐 **iPhone / Android / Desktop** | [**Open Trackly PWA →**](https://trackly-pwa.vercel.app) | — | 10 seconds | Recommended for most people, auto-updates |
+| 🌐 **iPhone / Android / Desktop** | [**Open Xkargo PWA →**](https://trackly-pwa.vercel.app) | — | 10 seconds | Recommended for most people, auto-updates |
 | 🍎 **iPhone / iPad** | [`Trackly.ipa`](https://github.com/aniruthramidi/Trackly/releases/tag/v1.0.0) | 12.3 MB | 5 minutes | AltStore / SideStore sideload, re-sign every 7 days |
 | 🤖 **Android** | [`Trackly.apk`](https://github.com/aniruthramidi/Trackly/releases/tag/v1.0.0) | 88 MB | 1 minute | Direct install, no Play Store needed |
 
@@ -36,7 +39,7 @@ courier route cities, hourly refresh and private notifications.
 ### iPhone / iPad
 1. Open the link in **Safari**
 2. Tap **Share** ⬆️ → **Add to Home Screen**
-3. Tap **Add** — Trackly now opens like a normal app
+3. Tap **Add** — Xkargo now opens like a normal app
 
 ### Android
 1. Open the link in **Chrome**
@@ -56,16 +59,16 @@ Open the link in Chrome/Edge → click the **install icon** in the address bar.
 The IPA is **unsigned**: you sign it with your own Apple ID, so it
 installs only on your device and **expires after 7 days** (free Apple
 ID limit) — AltStore/SideStore can refresh it automatically over Wi-Fi.
-This is normal for sideloading, not a Trackly bug.
+This is normal for sideloading, not a Xkargo bug.
 
 1. Install [AltStore](https://altstore.io) or [SideStore](https://sidestore.io) on your iPhone (follow their setup guide once)
 2. Download **`Trackly.ipa`** (12.3 MB) from the [latest Release](https://github.com/aniruthramidi/Trackly/releases/tag/v1.0.0)
 3. Open AltStore/SideStore → **My Apps** → **＋** → select `Trackly.ipa`
-4. Sign in with your Apple ID when asked → Trackly installs
+4. Sign in with your Apple ID when asked → Xkargo installs
 5. Keep AltServer/SideStore refresh on so it re-signs before day 7
 
 > ⚠️ Never enter your Apple ID password anywhere except AltStore/SideStore
-> itself. Trackly will never ask for it.
+> itself. Xkargo will never ask for it.
 
 ---
 
@@ -81,15 +84,15 @@ Download **`Trackly.apk`** (88 MB) from the
    tap **Settings** → turn on **Allow from this source**
    (**Install unknown apps**) → go back
 3. Tap **Install** → **Open**
-4. If Play Protect asks, tap **Install anyway** — Trackly is distributed
+4. If Play Protect asks, tap **Install anyway** — Xkargo is distributed
    directly from GitHub, not the Play Store, so this prompt is expected
 
 > Updates: download the newer `Trackly.apk` and install it over the old
 > version — your parcels and settings stay. Only install APKs from this
-> GitHub repo; never from random sites claiming to be Trackly.
+> GitHub repo; never from random sites claiming to be Xkargo.
 
 Prefer no download? The [PWA](#-pwa--recommended-works-everywhere) gives
-the full Trackly experience on Android too.
+the full Xkargo experience on Android too.
 
 ---
 
@@ -102,7 +105,7 @@ the full Trackly experience on Android too.
 | 🧭 **Courier route** | Origin → scan cities → current city, fetched from the shipping partner — you never type cities |
 | 📦 **Order details** | Product, store, order ID, COD amount, expected date — recognised from the email |
 | ⏱️ **Standard ETA** | "Arriving today / tomorrow / in 3–5 days", same format everywhere |
-| 🤖 **Trackly AI** | On-device delivery window + delay risk, learns from your delivered parcels |
+| 🤖 **Xkargo AI** | On-device delivery window + delay risk, learns from your delivered parcels |
 | 🔔 **Hourly refresh** | Checks couriers every hour, notifies only when something actually changes |
 | 🎨 **Your look** | Light / Dark / AMOLED Black, 10 accent colours, optional Liquid Glass |
 | 🔒 **Private by design** | Your parcels are yours — other users can't see them, even by guessing IDs |
@@ -117,13 +120,13 @@ the full Trackly experience on Android too.
 - In-app: **Settings → Privacy & data** to export or delete your data anytime
 
 Gmail access is read-only and only for finding shipping emails.
-Trackly never sells your data.
+Xkargo never sells your data.
 
 ---
 
 <div align="center">
 
-**Trackly** · [Open the app](https://trackly-pwa.vercel.app) · [Releases](https://github.com/aniruthramidi/Trackly/releases) · [Discord](https://discord.gg/AHTXnRV5Xb)
+**Xkargo** · [Open the app](https://trackly-pwa.vercel.app) · [Releases](https://github.com/aniruthramidi/Trackly/releases) · [Discord](https://discord.gg/AHTXnRV5Xb)
 
 © 2026 Aniruth Reddy. All rights reserved.
 

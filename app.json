@@ -1,1 +1,22 @@
-{"expo":{"android":{"package":"com.trackly.app","versionCode":1},"backgroundColor":"#0B0F14","ios":{"bundleIdentifier":"com.trackly.app","supportsTablet":true},"name":"Trackly","orientation":"portrait","plugins":["expo-router"],"scheme":"trackly","slug":"trackly","userInterfaceStyle":"dark","version":"1.0.0"}}
+{
+  "expo": {
+    "android": {
+      "package": "com.trackly.app",
+      "versionCode": 1
+    },
+    "backgroundColor": "#0B0F14",
+    "ios": {
+      "bundleIdentifier": "com.trackly.app",
+      "supportsTablet": true
+    },
+    "name": "Trackly",
+    "orientation": "portrait",
+    "plugins": [
+      "expo-router"
+    ],
+    "scheme": "trackly",
+    "slug": "trackly",
+    "userInterfaceStyle": "automatic",
+    "version": "1.0.0"
+  }
+}

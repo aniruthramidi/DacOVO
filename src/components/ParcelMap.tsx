@@ -3,6 +3,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { City, distanceKm, findCity } from "@/lib/cities";
 import { Parcel, STATUS_COLOR, STATUS_LABEL } from "@/lib/parcels";
+import { ThemeColors, useTheme } from "@/lib/theme";
 
 // react-native-maps ships with Expo Go on iOS/Android; guard for web/unsupported.
 let MapView: any = null, Marker: any = null, Polyline: any = null, Callout: any = null;
@@ -32,12 +33,14 @@ export function parcelStops(p: Parcel): Stop[] {
 export default function ParcelMap({ parcel, height = 260, interactive = true }:
   { parcel: Parcel; height?: number; interactive?: boolean }) {
   const stops = useMemo(() => parcelStops(parcel), [parcel]);
+  const { colors, scheme } = useTheme();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   const mapRef = useRef<any>(null);
 
   if (!stops.length) {
     return (
       <View style={[s.fallback, { height }]}>
-        <Ionicons name="map-outline" size={28} color="#5C6B7E" />
+        <Ionicons name="map-outline" size={28} color={colors.placeholder} />
         <Text style={s.fallbackT}>Add origin / destination cities to see this parcel on a map.</Text>
       </View>
     );
@@ -56,7 +59,7 @@ export default function ParcelMap({ parcel, height = 260, interactive = true }:
   if (!MapView) {
     return (
       <View style={[s.fallback, { height }]}>
-        <Ionicons name="navigate-outline" size={28} color="#FFB020" />
+        <Ionicons name="navigate-outline" size={28} color={colors.accentIcon} />
         <Text style={s.routeT}>{stops.map((st) => st.city.name).join("  →  ")}</Text>
         <Text style={s.fallbackT}>
           {routeKm ? `${routeKm} km · ` : ""}{STATUS_LABEL[parcel.status]} (map needs iOS/Android)
@@ -76,6 +79,7 @@ export default function ParcelMap({ parcel, height = 260, interactive = true }:
         pitchEnabled={false}
         rotateEnabled={false}
         toolbarEnabled={false}
+        userInterfaceStyle={scheme}
         onMapReady={() => {
           if (coords.length > 1) {
             mapRef.current?.fitToCoordinates(coords, {
@@ -84,7 +88,7 @@ export default function ParcelMap({ parcel, height = 260, interactive = true }:
         }}
       >
         {coords.length > 1 && (
-          <Polyline coordinates={coords} strokeColor="#FFB020" strokeWidth={3}
+          <Polyline coordinates={coords} strokeColor={colors.accent} strokeWidth={3}
             lineDashPattern={[8, 6]} />
         )}
         {stops.map((st) => (
@@ -101,31 +105,31 @@ export default function ParcelMap({ parcel, height = 260, interactive = true }:
       </MapView>
       {!!routeKm && (
         <View style={s.badge}>
-          <Ionicons name="navigate" size={13} color="#111" />
+          <Ionicons name="navigate" size={13} color={colors.onAccent} />
           <Text style={s.badgeT}>{stops[0].city.name} → {stops[stops.length - 1].city.name} · {routeKm} km</Text>
         </View>
       )}
       {interactive && (
         <Pressable style={s.recenter} onPress={() => mapRef.current?.animateToRegion(region, 600)}>
-          <Ionicons name="locate" size={18} color="#fff" />
+          <Ionicons name="locate" size={18} color="#FFFFFF" />
         </Pressable>
       )}
     </View>
   );
 }
 
-const s = StyleSheet.create({
-  wrap: { borderRadius: 20, overflow: "hidden", borderWidth: 1, borderColor: "#223041" },
-  fallback: { borderRadius: 20, borderWidth: 1, borderColor: "#223041", backgroundColor: "#10161F",
+function makeStyles(c: ThemeColors) { return StyleSheet.create({
+  wrap: { borderRadius: 20, overflow: "hidden", borderWidth: 1, borderColor: c.border },
+  fallback: { borderRadius: 20, borderWidth: 1, borderColor: c.border, backgroundColor: c.surfaceAlt,
     alignItems: "center", justifyContent: "center", gap: 8, padding: 20 },
-  fallbackT: { color: "#8B9BB4", textAlign: "center", lineHeight: 20 },
-  routeT: { color: "#fff", fontWeight: "800", fontSize: 16, textAlign: "center" },
+  fallbackT: { color: c.textMuted, textAlign: "center", lineHeight: 20 },
+  routeT: { color: c.text, fontWeight: "800", fontSize: 16, textAlign: "center" },
   badge: { position: "absolute", left: 12, bottom: 12, flexDirection: "row", alignItems: "center",
-    gap: 6, backgroundColor: "#FFB020", borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
-  badgeT: { color: "#111", fontWeight: "800", fontSize: 12 },
+    gap: 6, backgroundColor: c.accent, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
+  badgeT: { color: c.onAccent, fontWeight: "800", fontSize: 12 },
   recenter: { position: "absolute", right: 12, top: 12, width: 38, height: 38, borderRadius: 19,
     backgroundColor: "rgba(11,15,20,0.85)", alignItems: "center", justifyContent: "center" },
   callout: { padding: 4, minWidth: 140 },
   calloutTitle: { fontWeight: "800", color: "#111" },
   calloutSub: { color: "#555", marginTop: 2, fontSize: 12 },
-});
+}); }

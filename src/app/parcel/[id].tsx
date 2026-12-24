@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -6,11 +6,14 @@ import { etaFor, loadParcels, Parcel, routeSummary, saveParcels,
   STATUS_COLOR, STATUS_LABEL, STATUS_PROGRESS } from "@/lib/parcels";
 import { distanceKm, findCity } from "@/lib/cities";
 import ParcelMap from "@/components/ParcelMap";
+import { ThemeColors, useTheme } from "@/lib/theme";
 
 export default function Detail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [p, setP] = useState<Parcel | null>(null);
   const router = useRouter();
+  const { colors } = useTheme();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   const [anim] = useState(() => new Animated.Value(0));
   useEffect(() => { loadParcels().then((all) => setP(all.find((x) => x.id === id) ?? null)); }, [id]);
   useEffect(() => {
@@ -30,7 +33,7 @@ export default function Detail() {
       <Text style={s.sub}>{p.courier} · {p.trackingId}{p.source === "demo" ? " · DEMO" : ""}</Text>
       <View style={s.statusRow}>
         <Text style={[s.status, { color: STATUS_COLOR[p.status] }]}>{STATUS_LABEL[p.status]}</Text>
-        <Text style={s.eta}><Ionicons name="time-outline" size={14} color="#8B9BB4" /> ETA {etaFor(p)}</Text>
+        <Text style={s.eta}><Ionicons name="time-outline" size={14} color={colors.textMuted} /> ETA {etaFor(p)}</Text>
       </View>
       <View style={s.track}>
         <Animated.View style={[s.fill, { backgroundColor: STATUS_COLOR[p.status],
@@ -42,7 +45,7 @@ export default function Detail() {
       </View>
       {!!routeSummary(p) && (
         <View style={s.routeCard}>
-          <Ionicons name="navigate-outline" size={20} color="#FFB020" />
+          <Ionicons name="navigate-outline" size={20} color={colors.accentIcon} />
           <View style={{ flex: 1 }}>
             <Text style={s.routeT}>{routeSummary(p)}</Text>
             <Text style={s.sub}>
@@ -58,7 +61,7 @@ export default function Detail() {
         {p.timeline.map((t, i) => (
           <View key={t.label} style={s.step}>
             <View style={[s.dot, t.done && s.dotOn]}>
-              {t.done && <Ionicons name="checkmark" size={10} color="#111" />}
+              {t.done && <Ionicons name="checkmark" size={10} color={colors.onAccent} />}
             </View>
             {i < p.timeline.length - 1 && <View style={[s.line, t.done && s.lineOn]} />}
             <View style={{ flex: 1, paddingBottom: 26 }}>
@@ -74,25 +77,25 @@ export default function Detail() {
     </ScrollView>
   );
 }
-const s = StyleSheet.create({
-  wrap: { flex: 1, padding: 20 }, item: { color: "#fff", fontSize: 26, fontWeight: "800" },
-  sub: { color: "#8B9BB4", marginTop: 4 },
+function makeStyles(c: ThemeColors) { return StyleSheet.create({
+  wrap: { flex: 1, backgroundColor: c.bg, padding: 20 }, item: { color: c.text, fontSize: 26, fontWeight: "800" },
+  sub: { color: c.textMuted, marginTop: 4 },
   statusRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 16 },
-  status: { fontWeight: "800", fontSize: 17 }, eta: { color: "#8B9BB4", fontWeight: "600" },
-  track: { height: 8, borderRadius: 4, backgroundColor: "#223041", overflow: "hidden", marginTop: 12 },
+  status: { fontWeight: "800", fontSize: 17 }, eta: { color: c.textMuted, fontWeight: "600" },
+  track: { height: 8, borderRadius: 4, backgroundColor: c.track, overflow: "hidden", marginTop: 12 },
   fill: { height: "100%", borderRadius: 4 },
-  routeCard: { flexDirection: "row", gap: 12, alignItems: "center", backgroundColor: "#141B24",
-    borderWidth: 1, borderColor: "#223041", borderRadius: 18, padding: 16, marginTop: 14 },
-  routeT: { color: "#fff", fontWeight: "800", fontSize: 16 },
-  section: { color: "#fff", fontWeight: "800", fontSize: 18, marginTop: 24, marginBottom: 12 },
-  card: { backgroundColor: "#141B24", borderWidth: 1, borderColor: "#223041", borderRadius: 20, padding: 20 },
+  routeCard: { flexDirection: "row", gap: 12, alignItems: "center", backgroundColor: c.surface,
+    borderWidth: 1, borderColor: c.border, borderRadius: 18, padding: 16, marginTop: 14 },
+  routeT: { color: c.text, fontWeight: "800", fontSize: 16 },
+  section: { color: c.text, fontWeight: "800", fontSize: 18, marginTop: 24, marginBottom: 12 },
+  card: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderRadius: 20, padding: 20 },
   step: { flexDirection: "row", gap: 14 },
-  dot: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: "#33465C",
-    alignItems: "center", justifyContent: "center", marginTop: 1, zIndex: 1, backgroundColor: "#141B24" },
-  dotOn: { backgroundColor: "#FFB020", borderColor: "#FFB020" },
-  line: { position: "absolute", left: 9, top: 24, bottom: 0, width: 2, backgroundColor: "#26303D" },
-  lineOn: { backgroundColor: "#FFB020" }, stepT: { color: "#fff", fontWeight: "700", fontSize: 16 },
-  dim: { color: "#5C6B7E" }, note: { color: "#8B9BB4", marginTop: 16, lineHeight: 20 },
-  remove: { borderWidth: 1, borderColor: "#5C2B2B", borderRadius: 16, padding: 16, alignItems: "center", marginTop: 20 },
-  removeT: { color: "#FF6B6B", fontWeight: "700" },
-});
+  dot: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: c.borderStrong,
+    alignItems: "center", justifyContent: "center", marginTop: 1, zIndex: 1, backgroundColor: c.surface },
+  dotOn: { backgroundColor: c.accent, borderColor: c.accent },
+  line: { position: "absolute", left: 9, top: 24, bottom: 0, width: 2, backgroundColor: c.border },
+  lineOn: { backgroundColor: c.accent }, stepT: { color: c.text, fontWeight: "700", fontSize: 16 },
+  dim: { color: c.placeholder }, note: { color: c.textMuted, marginTop: 16, lineHeight: 20 },
+  remove: { borderWidth: 1, borderColor: c.dangerBorder, backgroundColor: c.surface, borderRadius: 16, padding: 16, alignItems: "center", marginTop: 20 },
+  removeT: { color: c.danger, fontWeight: "700" },
+}); }

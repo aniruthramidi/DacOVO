@@ -30,6 +30,16 @@ Add a parcel manually, tap it for the timeline, filter by status.
   (Apple Maps on iOS, Google Maps on Android — no API key needed in Expo Go).
   A production Android build will need a Google Maps API key in app.json.
 
+## Menu, Gmail linking & dark mode
+
+- Tap the ☰ hamburger (top-left on Home) for the slide-in menu: Home,
+  Add parcel, **Connect Gmail** (account linking lives here now, not on
+  Home), Settings, and About/version.
+- **Settings → Appearance:** Light / Dark / System. Default is Dark
+  (Trackly's original look); the choice is saved on-device
+  (AsyncStorage) and applies to every screen, including the drawer
+  and map fallback card. System follows the phone's appearance.
+
 ## Run the backend (Mac, second terminal)
 
 ```bash
@@ -56,7 +66,7 @@ For the phone to reach the backend, set `BACKEND_URL` in
    Authorized redirect URI: `http://localhost:8000/api/gmail/auth/callback`
 5. Copy `backend/.env.example` to `backend/.env`, paste client ID + secret
    there only. **Never put secrets in the app or commit `.env`.**
-6. Restart backend, open the app → Connect Gmail.
+6. Restart backend, open the app → ☰ menu → Connect Gmail.
 
 Current state: auth start returns the real Google consent URL; callback token
 exchange and inbox sync are stubs (`/api/gmail/auth/callback`, `/api/gmail/sync`)

@@ -1,9 +1,12 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { BACKEND_URL } from "@/lib/parcels";
+import { ThemeColors, useTheme } from "@/lib/theme";
 
 export default function Gmail() {
   const [msg, setMsg] = useState("");
+  const { colors } = useTheme();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   async function connect() {
     try {
       const r = await fetch(`${BACKEND_URL}/api/gmail/auth/start`);
@@ -30,13 +33,13 @@ export default function Gmail() {
     </ScrollView>
   );
 }
-const s = StyleSheet.create({
-  wrap: { flex: 1, padding: 20 }, h: { color: "#fff", fontSize: 26, fontWeight: "800" },
-  body: { color: "#C7D2E0", lineHeight: 22, marginTop: 12 },
-  card: { backgroundColor: "#141B24", borderWidth: 1, borderColor: "#223041", borderRadius: 18, padding: 20, marginTop: 20, gap: 12 },
-  step: { color: "#fff", fontSize: 15 },
-  btn: { backgroundColor: "#FFB020", borderRadius: 16, padding: 18, alignItems: "center", marginTop: 24 },
-  btnT: { color: "#111", fontWeight: "800", fontSize: 16 },
-  msg: { color: "#FFB020", marginTop: 16, lineHeight: 21 },
-  note: { color: "#8B9BB4", marginTop: 20, lineHeight: 20 },
-});
+function makeStyles(c: ThemeColors) { return StyleSheet.create({
+  wrap: { flex: 1, backgroundColor: c.bg, padding: 20 }, h: { color: c.text, fontSize: 26, fontWeight: "800" },
+  body: { color: c.textSecondary, lineHeight: 22, marginTop: 12 },
+  card: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderRadius: 18, padding: 20, marginTop: 20, gap: 12 },
+  step: { color: c.text, fontSize: 15 },
+  btn: { backgroundColor: c.accent, borderRadius: 16, padding: 18, alignItems: "center", marginTop: 24 },
+  btnT: { color: c.onAccent, fontWeight: "800", fontSize: 16 },
+  msg: { color: c.accentIcon, marginTop: 16, lineHeight: 21 },
+  note: { color: c.textMuted, marginTop: 20, lineHeight: 20 },
+}); }

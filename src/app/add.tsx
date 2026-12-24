@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
 import { COURIERS, etaFor, loadParcels, makeTimeline, Parcel, saveParcels } from "@/lib/parcels";
 import CityPicker from "@/components/CityPicker";
+import { ThemeColors, useTheme } from "@/lib/theme";
 
 export default function Add() {
   const [trackingId, setTrackingId] = useState("");
@@ -13,6 +14,8 @@ export default function Add() {
   const [currentCity, setCurrentCity] = useState("");
   const [err, setErr] = useState("");
   const router = useRouter();
+  const { colors } = useTheme();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   async function save() {
     if (trackingId.trim().length < 6) { setErr("Enter a valid tracking ID (at least 6 characters)."); return; }
     const parcels = await loadParcels();
@@ -34,10 +37,10 @@ export default function Add() {
     <ScrollView style={s.wrap} contentContainerStyle={{ paddingBottom: 40 }}>
       <Text style={s.label}>Tracking ID</Text>
       <TextInput style={s.input} value={trackingId} onChangeText={setTrackingId}
-        placeholder="e.g. 2821234567890" placeholderTextColor="#5C6B7E" autoCapitalize="characters" />
+        placeholder="e.g. 2821234567890" placeholderTextColor={colors.placeholder} autoCapitalize="characters" />
       <Text style={s.label}>Item name (optional)</Text>
       <TextInput style={s.input} value={item} onChangeText={setItem}
-        placeholder="e.g. Running shoes" placeholderTextColor="#5C6B7E" />
+        placeholder="e.g. Running shoes" placeholderTextColor={colors.placeholder} />
       <Text style={s.label}>Courier</Text>
       <View style={s.grid}>
         {COURIERS.map((c) => (
@@ -56,15 +59,15 @@ export default function Add() {
     </ScrollView>
   );
 }
-const s = StyleSheet.create({
-  wrap: { flex: 1, padding: 20 }, label: { color: "#C7D2E0", fontWeight: "700", marginTop: 18, marginBottom: 8 },
-  input: { backgroundColor: "#141B24", borderWidth: 1, borderColor: "#26303D", borderRadius: 14,
-    color: "#fff", padding: 16, fontSize: 16 },
+function makeStyles(c: ThemeColors) { return StyleSheet.create({
+  wrap: { flex: 1, backgroundColor: c.bg, padding: 20 }, label: { color: c.textSecondary, fontWeight: "700", marginTop: 18, marginBottom: 8 },
+  input: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderRadius: 14,
+    color: c.text, padding: 16, fontSize: 16 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chip: { borderWidth: 1, borderColor: "#26303D", borderRadius: 999, paddingHorizontal: 14, paddingVertical: 10 },
-  chipOn: { backgroundColor: "#FFB020", borderColor: "#FFB020" },
-  chipT: { color: "#C7D2E0", fontWeight: "600" }, chipTOn: { color: "#111" },
-  err: { color: "#FF6B6B", marginTop: 16 },
-  btn: { backgroundColor: "#FFB020", borderRadius: 16, padding: 18, alignItems: "center", marginTop: 28 },
-  btnT: { color: "#111", fontWeight: "800", fontSize: 16 },
-});
+  chip: { borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 10 },
+  chipOn: { backgroundColor: c.accent, borderColor: c.accent },
+  chipT: { color: c.textSecondary, fontWeight: "600" }, chipTOn: { color: c.onAccent },
+  err: { color: c.danger, marginTop: 16 },
+  btn: { backgroundColor: c.accent, borderRadius: 16, padding: 18, alignItems: "center", marginTop: 28 },
+  btnT: { color: c.onAccent, fontWeight: "800", fontSize: 16 },
+}); }

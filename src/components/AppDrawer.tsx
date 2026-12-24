@@ -1,0 +1,157 @@
+import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { Animated, Dimensions, Pressable, StyleSheet, Text, View } from "react-native";
+import { usePathname, useRouter } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
+import Constants from "expo-constants";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ThemeColors, useTheme } from "@/lib/theme";
+
+const DRAWER_WIDTH = Math.min(300, Dimensions.get("window").width * 0.82);
+
+const DrawerContext = createContext<{ openDrawer: () => void; closeDrawer: () => void }>({
+  openDrawer: () => {},
+  closeDrawer: () => {},
+});
+
+export function useDrawer() {
+  return useContext(DrawerContext);
+}
+
+export function HamburgerButton() {
+  const { openDrawer } = useDrawer();
+  const { colors } = useTheme();
+  return (
+    <Pressable onPress={openDrawer} hitSlop={12} accessibilityLabel="Open menu"
+      style={({ pressed }) => [hb.btn, pressed && { opacity: 0.6 }]}>
+      <Ionicons name="menu" size={26} color={colors.text} />
+    </Pressable>
+  );
+}
+const hb = StyleSheet.create({ btn: { paddingHorizontal: 4, paddingVertical: 2 } });
+
+type IconName = React.ComponentProps<typeof Ionicons>["name"];
+interface Item { label: string; sub?: string; icon: IconName; href: string }
+
+const ITEMS: Item[] = [
+  { label: "Home", icon: "home-outline", href: "/" },
+  { label: "Add parcel", icon: "add-circle-outline", href: "/add" },
+  { label: "Connect Gmail", sub: "Account linking · auto-add from email", icon: "mail-outline", href: "/gmail" },
+  { label: "Settings", sub: "Dark mode & appearance", icon: "settings-outline", href: "/settings" },
+];
+
+export function DrawerProvider({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  const [anim] = useState(() => new Animated.Value(0));
+  const router = useRouter();
+  const pathname = usePathname();
+  const insets = useSafeAreaInsets();
+  const { colors, preference } = useTheme();
+  const s = useMemo(() => makeStyles(colors), [colors]);
+
+  const openDrawer = useCallback(() => { setMounted(true); setOpen(true); }, []);
+  const closeDrawer = useCallback(() => setOpen(false), []);
+
+  useEffect(() => {
+    Animated.timing(anim, {
+      toValue: open ? 1 : 0, duration: 240, useNativeDriver: true,
+    }).start(({ finished }) => { if (finished && !open) setMounted(false); });
+  }, [anim, open]);
+
+  const go = (href: string) => {
+    closeDrawer();
+    if (pathname === href) return;
+    if (href === "/") router.navigate("/");
+    else router.push(href as never);
+  };
+
+  const version = Constants.expoConfig?.version ?? "1.0.0";
+  const themeLabel = preference === "system" ? "System" : preference === "dark" ? "Dark" : "Light";
+
+  return (
+    <DrawerContext.Provider value={{ openDrawer, closeDrawer }}>
+      <View style={{ flex: 1, backgroundColor: colors.bg }}>
+        {children}
+        {mounted && (
+          <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+            <Animated.View style={[s.overlay, { opacity: anim }]}>
+              <Pressable style={StyleSheet.absoluteFill} onPress={closeDrawer}
+                accessibilityLabel="Close menu" />
+            </Animated.View>
+            <Animated.View style={[s.drawer, {
+              paddingTop: insets.top + 20,
+              paddingBottom: insets.bottom + 20,
+              transform: [{ translateX: anim.interpolate({
+                inputRange: [0, 1], outputRange: [-DRAWER_WIDTH - 24, 0] }) }],
+            }]}>
+              <View style={s.head}>
+                <View style={s.logo}><Ionicons name="cube" size={22} color={colors.onAccent} /></View>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.appName}>Trackly</Text>
+                  <Text style={s.appSub}>Every parcel, one map.</Text>
+                </View>
+                <Pressable onPress={closeDrawer} hitSlop={12} accessibilityLabel="Close menu">
+                  <Ionicons name="close" size={24} color={colors.textMuted} />
+                </Pressable>
+              </View>
+
+              <View style={s.items}>
+                {ITEMS.map((item) => {
+                  const active = pathname === item.href;
+                  return (
+                    <Pressable key={item.href} onPress={() => go(item.href)}
+                      style={({ pressed }) => [s.item, active && s.itemActive, pressed && s.itemPressed]}>
+                      <Ionicons name={item.icon} size={22}
+                        color={active ? colors.accentIcon : colors.textSecondary} />
+                      <View style={{ flex: 1 }}>
+                        <Text style={[s.itemLabel, active && s.itemLabelActive]}>{item.label}</Text>
+                        {!!item.sub && <Text style={s.itemSub}>{item.sub}</Text>}
+                      </View>
+                      {item.href === "/settings" && <Text style={s.itemSub}>{themeLabel}</Text>}
+                      <Ionicons name="chevron-forward" size={16} color={colors.placeholder} />
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              <View style={s.footer}>
+                <Text style={s.about}>About</Text>
+                <Text style={s.itemSub}>
+                  Trackly v{version} — track parcels across India, auto-added from your email.
+                </Text>
+              </View>
+            </Animated.View>
+          </View>
+        )}
+      </View>
+    </DrawerContext.Provider>
+  );
+}
+
+function makeStyles(c: ThemeColors) {
+  return StyleSheet.create({
+    overlay: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: c.overlay },
+    drawer: {
+      position: "absolute", left: 0, top: 0, bottom: 0, width: DRAWER_WIDTH,
+      backgroundColor: c.surface, borderRightWidth: 1, borderRightColor: c.border,
+      paddingHorizontal: 18,
+      shadowColor: "#000", shadowOpacity: 0.3, shadowRadius: 18,
+      shadowOffset: { width: 4, height: 0 }, elevation: 16,
+    },
+    head: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 24 },
+    logo: { width: 46, height: 46, borderRadius: 15, backgroundColor: c.accent,
+      alignItems: "center", justifyContent: "center" },
+    appName: { color: c.text, fontSize: 22, fontWeight: "800" },
+    appSub: { color: c.textMuted, fontSize: 12, marginTop: 1 },
+    items: { gap: 4 },
+    item: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 13,
+      paddingHorizontal: 12, borderRadius: 14 },
+    itemActive: { backgroundColor: c.surfaceAlt },
+    itemPressed: { opacity: 0.7 },
+    itemLabel: { color: c.text, fontSize: 16, fontWeight: "700" },
+    itemLabelActive: { color: c.accentIcon },
+    itemSub: { color: c.textMuted, fontSize: 12, marginTop: 2 },
+    footer: { marginTop: "auto", borderTopWidth: 1, borderTopColor: c.border, paddingTop: 16, gap: 4 },
+    about: { color: c.text, fontWeight: "700", fontSize: 14 },
+  });
+}

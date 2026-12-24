@@ -124,10 +124,40 @@ listing messages matching shipping senders, and running each through
 `backend/app/parser.py` (already tested against sample Amazon / Flipkart /
 Myntra / Meesho / Delhivery / Blue Dart / DTDC / Ekart emails).
 
-## Host backend on Google Cloud Run
+## Host backend FREE on Vercel (no billing/card)
 
-`backend/Dockerfile` is ready (python slim, uvicorn on `$PORT`, default
+Same setup as Tunely's live backend. Vercel Hobby is free, no card.
+`backend/api/index.py` + `backend/vercel.json` (no rewrites — Vercel's
+native FastAPI routing) are ready; SQLite goes to `/tmp` (ephemeral,
+resets on cold start until a real DB is added).
+
+1. https://vercel.com → sign in with GitHub → **Add New → Project** →
+   import **aniruthramidi/Trackly**.
+2. **Root Directory: `backend`** (important). Framework preset:
+   leave auto-detected / Other. No build command needed.
+3. Environment Variables (add before first deploy):
+   - `GOOGLE_CLIENT_ID` = your Trackly OAuth client ID
+   - `GOOGLE_CLIENT_SECRET` = your client secret (only here + local
+     `.env`, never in git/chat/app)
+   - Optional: `TRACE_API_KEY`, `SHIP24_API_KEY`, `LASTSCANNED_API_KEY`
+     (ShipTrack needs no key)
+4. **Deploy.** You get a URL like `https://trackly-xxxx.vercel.app`.
+   Check `https://<your-url>/api/health` → `{"ok": true, ...}`.
+5. Google Cloud Console → Credentials → Trackly Backend OAuth client →
+   add Authorized redirect URI:
+   `https://<your-url>/api/gmail/auth/callback`
+6. Vercel → Project → Settings → Environment Variables → add
+   `GOOGLE_REDIRECT_URI=https://<your-url>/api/gmail/auth/callback`
+   → Deployments → **Redeploy** (env changes need a redeploy).
+7. In the app: **Settings → Backend URL** = `https://<your-url>`.
+
+Every push to GitHub `main` auto-redeploys after that.
+
+## Optional later: Google Cloud Run (needs billing)
+
+`backend/Dockerfile` is also ready (python slim, uvicorn on `$PORT`, default
 8080; SQLite in `/tmp` — writable but ephemeral, resets on cold start).
+Only use this if you later add a billing account; Vercel above is free.
 
 **Billing account required:** Cloud Run needs a billing account linked to
 the project (free tier covers light use, but a card must be on file):

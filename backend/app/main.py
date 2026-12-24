@@ -13,7 +13,8 @@ app = FastAPI(title="Trackly API")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 # Cloud Run: only /tmp is reliably writable (K_SERVICE is set there);
 # Dockerfile also sets PARCELTRACK_DB=/tmp/parcels.db. Ephemeral either way.
-_default_db = ("/tmp/parcels.db" if os.environ.get("K_SERVICE")
+_default_db = ("/tmp/parcels.db" if (os.environ.get("K_SERVICE")
+                                     or os.environ.get("VERCEL"))
                else os.path.join(os.path.dirname(__file__), "..", "parcels.db"))
 DB = os.environ.get("PARCELTRACK_DB", _default_db)
 

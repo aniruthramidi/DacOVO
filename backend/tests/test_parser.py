@@ -49,3 +49,11 @@ def test_india_post():
 
 def test_no_tracking_returns_none():
     assert parse_email("Sale is live!", "50% off everything today", "promo@shop.com") is None
+
+def test_cities_extracted_with_coordinates():
+    r = parse_email("Your order has shipped",
+        "Tracking ID: 2821234567890 dispatched from Bengaluru to Chennai, now in Chennai. Delhivery")
+    assert r["origin_city"] == "Bengaluru"
+    assert r["destination_city"] == "Chennai"
+    assert {c["name"] for c in r["cities"]} == {"Bengaluru", "Chennai"}
+    assert all("lat" in c and "lng" in c for c in r["cities"])

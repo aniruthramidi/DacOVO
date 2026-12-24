@@ -5,6 +5,7 @@ Amazon, Flipkart, Myntra, Meesho, Delhivery, Blue Dart, DTDC, Ekart.
 Returns dicts: {tracking_id, courier, item, status, source}
 """
 import re
+from .cities import find_cities_in_text
 
 COURIERS = {
     "delhivery": "Delhivery", "blue dart": "Blue Dart", "bluedart": "Blue Dart",
@@ -90,6 +91,26 @@ def parse_email(subject: str = "", body: str = "", sender: str = "") -> dict | N
     m = ITEM.search(text)
     if m:
         item = m.group(1).strip(" -:")[:80] or None
+    cities = find_cities_in_text(text)
+    names = [c["name"] for c in cities]
+    origin = destination = current = None
+    low = text.lower()
+    for c in cities:
+        n = c["name"].lower()
+        if re.search(rf"\b(?:from|dispatched from|shipped from|origin)[:\s]+{re.escape(n)}\b", low):
+            origin = c["name"]
+        if re.search(rf"\b(?:to|deliver(?:y|ing)? to|destination)[:\s]+{re.escape(n)}\b", low):
+            destination = c["name"]
+        if re.search(rf"\b(?:reached|arrived (?:at|in)|now in|currently in|out for delivery in)[:\s]+{re.escape(n)}\b", low):
+            current = c["name"]
+    if not origin and len(names) >= 2:
+        origin = names[0]
+    if not destination and len(names) >= 2:
+        destination = names[-1] if names[-1] != origin else None
+    if not current and names:
+        current = names[-1]
     return {"tracking_id": tracking_id, "courier": courier or "Other",
             "item": item, "status": detect_status(text),
-            "source": sender or courier or "email"}
+            "source": sender or courier or "email",
+            "cities": cities, "origin_city": origin,
+            "destination_city": destination, "current_city": current}

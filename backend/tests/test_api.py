@@ -24,3 +24,11 @@ def test_parcel_crud():
 
 def test_gmail_not_configured():
     assert c.get("/api/gmail/auth/start").status_code in (200, 503)
+
+def test_cities_endpoint():
+    r = c.get("/api/cities", params={"q": "beng"})
+    assert r.status_code == 200
+    names = [c["name"] for c in r.json()["cities"]]
+    assert "Bengaluru" in names
+    assert r.json()["total"] >= 25
+    assert c.get("/api/cities").json()["cities"]

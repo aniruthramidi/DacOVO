@@ -4,6 +4,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from .parser import parse_email
+from .cities import search_cities, CITIES
 
 app = FastAPI(title="Trackly API")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
@@ -26,6 +27,11 @@ class EmailIn(BaseModel):
 def health():
     return {"ok": True, "service": "trackly-backend",
             "gmailConfigured": bool(os.environ.get("GOOGLE_CLIENT_ID"))}
+
+@app.get("/api/cities")
+def cities(q: str = "", limit: int = 20):
+    """Major Indian cities with lat/lng, for map + city picker."""
+    return {"cities": search_cities(q, max(1, min(limit, 50))), "total": len(CITIES)}
 
 @app.post("/api/parse-email")
 def parse(payload: EmailIn):

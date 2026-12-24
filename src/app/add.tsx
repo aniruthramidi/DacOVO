@@ -1,12 +1,16 @@
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
-import { COURIERS, loadParcels, makeTimeline, saveParcels } from "@/lib/parcels";
+import { COURIERS, etaFor, loadParcels, makeTimeline, Parcel, saveParcels } from "@/lib/parcels";
+import CityPicker from "@/components/CityPicker";
 
 export default function Add() {
   const [trackingId, setTrackingId] = useState("");
   const [item, setItem] = useState("");
   const [courier, setCourier] = useState("Delhivery");
+  const [originCity, setOriginCity] = useState("");
+  const [destinationCity, setDestinationCity] = useState("");
+  const [currentCity, setCurrentCity] = useState("");
   const [err, setErr] = useState("");
   const router = useRouter();
   async function save() {
@@ -15,9 +19,15 @@ export default function Add() {
     if (parcels.some((p) => p.trackingId === trackingId.trim().toUpperCase())) {
       setErr("This parcel is already tracked."); return;
     }
-    parcels.unshift({ id: Date.now().toString(), trackingId: trackingId.trim().toUpperCase(),
-      courier, item: item.trim() || `${courier} parcel`, status: "shipped", source: "manual",
-      eta: "Checking…", timeline: makeTimeline("shipped") });
+    const route = { originCity: originCity || undefined,
+      destinationCity: destinationCity || undefined,
+      currentCity: currentCity || originCity || undefined };
+    const parcel: Parcel = { id: Date.now().toString(),
+      trackingId: trackingId.trim().toUpperCase(), courier,
+      item: item.trim() || `${courier} parcel`, status: "shipped", source: "manual",
+      eta: "Checking…", ...route, timeline: makeTimeline("shipped", route) };
+    parcel.eta = etaFor(parcel);
+    parcels.unshift(parcel);
     await saveParcels(parcels); router.back();
   }
   return (
@@ -35,6 +45,12 @@ export default function Add() {
             <Text style={[s.chipT, courier === c && s.chipTOn]}>{c}</Text>
           </Pressable>))}
       </View>
+      <CityPicker label="Shipped from (origin city)" value={originCity}
+        onChange={setOriginCity} placeholder="Select origin city" />
+      <CityPicker label="Delivering to (destination city)" value={destinationCity}
+        onChange={setDestinationCity} placeholder="Select destination city" />
+      <CityPicker label="Currently in (optional)" value={currentCity}
+        onChange={setCurrentCity} placeholder="Select current city" />
       {!!err && <Text style={s.err}>{err}</Text>}
       <Pressable style={s.btn} onPress={save}><Text style={s.btnT}>Track parcel</Text></Pressable>
     </ScrollView>

@@ -16,6 +16,20 @@ Scan the QR with Expo Go (iPhone Camera / Android Expo Go app), same Wi-Fi.
 Demo parcels (labelled DEMO) show immediately so you can test the UI.
 Add a parcel manually, tap it for the timeline, filter by status.
 
+## Map + cities
+
+- Home shows a map preview of your most urgent parcel; parcel detail shows
+  the full route map with tappable markers (origin → current → destination),
+  dashed route line, distance and ETA estimate.
+- 40 major Indian cities built in with coordinates (`src/lib/cities.ts`),
+  searchable in the Add screen (origin / destination / current city).
+  Backend mirrors it: `GET /api/cities?q=beng` → matches with lat/lng, and
+  the email parser extracts origin/destination/current city from shipping
+  emails when mentioned.
+- Map uses `react-native-maps`, which is included in Expo Go on iOS/Android
+  (Apple Maps on iOS, Google Maps on Android — no API key needed in Expo Go).
+  A production Android build will need a Google Maps API key in app.json.
+
 ## Run the backend (Mac, second terminal)
 
 ```bash

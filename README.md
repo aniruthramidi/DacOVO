@@ -11,15 +11,15 @@ Blue Dart, DTDC, Ekart, India Post, Amazon, Flipkart, Xpressbees, Shadowfax.
 ## ⬇️ Download Xkargo
 
 [![PWA](https://img.shields.io/badge/PWA-Live_now-00E5FF?style=for-the-badge&logo=googlechrome&logoColor=black)](https://trackly-pwa.vercel.app)
-[![iOS IPA](https://img.shields.io/badge/iOS-IPA_12.3_MB-000000?style=for-the-badge&logo=apple&logoColor=white)](docs/DOWNLOAD.md#-ios--ipa-sideload-altstoresidestore)
+[![iOS IPA](https://img.shields.io/badge/iOS-IPA_12.3_MB-000000?style=for-the-badge&logo=apple&logoColor=white)](docs/DOWNLOAD.md#-ios--install-the-ipa-detailed-guide)
 [![Android APK](https://img.shields.io/badge/Android-APK_88_MB-3DDC84?style=for-the-badge&logo=android&logoColor=black)](docs/DOWNLOAD.md#-android--direct-apk-install)
 [![Discord](https://img.shields.io/badge/Discord-Join_support-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/AHTXnRV5Xb)
 
 | Platform | Download | Size |
 |---|---|---|
 | 🌐 iPhone / Android / Desktop | [**Open the PWA →**](https://trackly-pwa.vercel.app) — iPhone: Safari → Share → **Add to Home Screen** · Android: Chrome → **Install app** | — |
-| 🍎 iPhone / iPad | [`Trackly.ipa`](https://github.com/aniruthramidi/Trackly/releases/tag/v1.0.0) → AltStore/SideStore sideload (7-day re-sign) | 12.3 MB |
-| 🤖 Android | [`Trackly.apk`](https://github.com/aniruthramidi/Trackly/releases/tag/v1.0.0) → tap it, allow **Install unknown apps**, Install | 88 MB |
+| 🍎 iPhone / iPad | [**`Xkargo.ipa` ⬇️**](https://github.com/aniruthramidi/Trackly/releases/download/v1.0.0/Xkargo.ipa) → [detailed IPA install guide](docs/DOWNLOAD.md#-ios--install-the-ipa-detailed-guide) (AltStore/SideStore, Developer Mode, trust, 7-day refresh) | 12.3 MB |
+| 🤖 Android | [**`Xkargo.apk` ⬇️**](https://github.com/aniruthramidi/Trackly/releases/download/v1.0.0/Xkargo.apk) → tap it, allow **Install unknown apps**, Install | 88 MB |
 
 Full guide: [docs/DOWNLOAD.md](docs/DOWNLOAD.md) ·
 Privacy: https://trackly-pwa.vercel.app/privacy.html ·

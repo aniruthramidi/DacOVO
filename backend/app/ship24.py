@@ -1,3 +1,4 @@
+from __future__ import annotations
 """Ship24 Tracking API client (https://docs.ship24.com/).
 
 Docs facts used:

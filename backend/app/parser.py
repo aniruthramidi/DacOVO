@@ -1,3 +1,4 @@
+from __future__ import annotations
 """Extract parcel info from shipping-email text.
 
 Pure functions, no network. Patterns cover common Indian senders:

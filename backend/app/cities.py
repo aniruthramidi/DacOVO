@@ -1,3 +1,4 @@
+from __future__ import annotations
 """Major Indian cities with coordinates + search (mirrors src/lib/cities.ts)."""
 
 import re

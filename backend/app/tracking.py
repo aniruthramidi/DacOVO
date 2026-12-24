@@ -1,3 +1,4 @@
+from __future__ import annotations
 """Unified live tracking: ShipTrack -> Trace -> Ship24 -> LastScanned.
 
 Free allowances (as listed by Aniruth; verified on provider pages

@@ -1,3 +1,4 @@
+from __future__ import annotations
 """Trackly backend. Run: uvicorn app.main:app --reload --port 8000"""
 import os, sqlite3, time, uuid
 from fastapi import FastAPI, HTTPException

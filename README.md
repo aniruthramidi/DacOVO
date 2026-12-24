@@ -338,6 +338,25 @@ Deploy prints the service URL, e.g.
   no bodies, tracking IDs, or email content. Secrets only in Vercel
   env vars; `npm run check:secrets` scans tracked files.
 
+## Trackly AI (on-device)
+
+Delivery-window estimate + delay risk in parcel detail and home ETA,
+computed locally — no external AI API, nothing leaves the phone. It
+blends courier priors, route distance, status, scan gaps, weekday
+effects, and aggregates learned on-device from your delivered parcels
+(per-courier count/average days only; delete-my-data clears them).
+Always labelled an estimate, not a guarantee.
+
+## User isolation
+
+Every account endpoint is bound to the owning session: parcels carry
+an owner hash, parcel ids are unguessable, and another user changing
+session/parcel/tracking ids gets generic 401/404 — covered by IDOR
+tests (`backend/tests/test_isolation.py`), including tampered,
+expired and revoked sessions. On Gmail login the session id rotates;
+the app claims the new id once with a device secret only it knows
+(server stores hashes only, constant-time compare).
+
 ## Honest limitations
 
 - **Google verification:** `gmail.readonly` is a restricted scope. Testing

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Alert, Pressable, ScrollView, Share, StyleSheet, Switch, Text, View } from "react-native";
+import { Alert, Linking, Pressable, ScrollView, Share, StyleSheet, Switch, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import Constants from "expo-constants";
@@ -25,7 +25,8 @@ function themeOptions(accentLabel: string):
 }
 
 export default function Settings() {
-  const { colors, preference, setPreference, accent, setAccent } = useTheme();
+  const { colors, preference, setPreference, accent, setAccent,
+    liquidGlass, setLiquidGlass } = useTheme();
   const router = useRouter();
   const s = useMemo(() => makeStyles(colors), [colors]);
   const version = Constants.expoConfig?.version ?? "1.0.0";
@@ -163,7 +164,28 @@ export default function Settings() {
           );
         })}
       </View>
-      <Text style={s.note}>Your choice is saved on this device and applied everywhere in Trackly.</Text>
+      <View style={s.card}>
+        <View style={s.row}>
+          <View style={s.iconBox}>
+            <Ionicons name="sparkles-outline" size={20}
+              color={colors.textSecondary} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={s.rowLabel}>Liquid Glass</Text>
+            <Text style={s.rowSub}>
+              Translucent blur cards, drawer and capsules
+            </Text>
+          </View>
+          <Switch value={liquidGlass} onValueChange={setLiquidGlass}
+            accessibilityLabel="Liquid Glass"
+            trackColor={{ true: colors.accent }}
+            thumbColor={liquidGlass ? colors.onAccent : undefined} />
+        </View>
+      </View>
+      <Text style={s.note}>Your choice is saved on this device and applied
+        everywhere in Trackly. Liquid Glass stays off in AMOLED Black
+        (battery) and when Reduce Transparency is on; Android uses
+        translucency without live blur to keep scrolling smooth.</Text>
 
       <Text style={s.section}>Accent colour</Text>
       <View style={s.card}>
@@ -299,8 +321,6 @@ export default function Settings() {
               router.push({ pathname: "/legal", params: { doc: "terms" } })],
           ["download-outline", "Export my data",
             "Share a JSON copy of your parcels and account data", exportData],
-          ["help-circle-outline", "Support",
-            "Get help with Trackly", support],
         ] as const).map(([icon, label, sub, onPress], i) => (
           <Pressable key={label} onPress={onPress} disabled={privacyBusy}
             style={({ pressed }) => [s.row, i > 0 && s.rowBorder,
@@ -337,6 +357,49 @@ export default function Settings() {
       {!!privacyMsg && <Text style={s.clearMsg}>{privacyMsg}</Text>}
       <Text style={s.note}>Gmail is read-only, you approve every order
         added, and tokens stay encrypted on the server — never in the app.</Text>
+
+      <Text style={s.section}>Support</Text>
+      <View style={s.card}>
+        <Pressable onPress={() =>
+            Linking.openURL("https://discord.gg/AHTXnRV5Xb").catch(() => {})}
+          style={({ pressed }) => [s.row, pressed && s.rowPressed]}
+          accessibilityRole="link" accessibilityLabel="Discord support">
+          <View style={s.iconBox}>
+            <Ionicons name="logo-discord" size={20}
+              color={colors.textSecondary} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={s.rowLabel}>Discord</Text>
+            <Text style={s.rowSub}>Community support &amp; updates</Text>
+          </View>
+          <Ionicons name="open-outline" size={18} color={colors.placeholder} />
+        </Pressable>
+        <View style={[s.row, s.rowBorder, { opacity: 0.5 }]}
+          accessibilityState={{ disabled: true }}>
+          <View style={s.iconBox}>
+            <Ionicons name="logo-whatsapp" size={20}
+              color={colors.textSecondary} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={s.rowLabel}>WhatsApp</Text>
+            <Text style={s.rowSub}>Link coming soon</Text>
+          </View>
+        </View>
+        <Pressable onPress={support}
+          style={({ pressed }) => [s.row, s.rowBorder, pressed && s.rowPressed]}
+          accessibilityRole="button" accessibilityLabel="Support email">
+          <View style={s.iconBox}>
+            <Ionicons name="help-circle-outline" size={20}
+              color={colors.textSecondary} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={s.rowLabel}>Support email</Text>
+            <Text style={s.rowSub}>Get help with Trackly</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18}
+            color={colors.placeholder} />
+        </Pressable>
+      </View>
 
       <Text style={s.section}>About</Text>
       <View style={s.card}>

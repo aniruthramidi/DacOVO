@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Crypto from "expo-crypto";
 import type { RoutePoint, Status } from "./parcels";
 
 /** Integrated service endpoint (internal only — no user-facing setting).
@@ -112,10 +113,26 @@ export const ship24Refresh = trackingRefresh;
 // The app keeps only a session id and sends it as a header,
 // because native apps don't share the browser's cookie jar.
 const GMAIL_SESSION_KEY = "trackly.gmailSession.v1";
+const DEVICE_SECRET_KEY = "trackly.deviceSecret.v1";
+
+/** App-generated secret binding Gmail sign-in to this device. The
+ * server stores only its hash; on login the session id rotates and
+ * this secret claims the new id (session-fixation defence). */
+export async function deviceSecret(): Promise<string> {
+  let secret = await AsyncStorage.getItem(DEVICE_SECRET_KEY);
+  if (!secret) {
+    const bytes = await Crypto.getRandomBytesAsync(32);
+    secret = [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+    await AsyncStorage.setItem(DEVICE_SECRET_KEY, secret);
+  }
+  return secret;
+}
 
 export interface GmailStatus {
   configured: boolean; connected: boolean;
   email: string | null; message: string | null;
+  /** Present once after login rotation: the new session id to store. */
+  sessionId?: string;
 }
 export interface GmailParcel {
   tracking_id: string; courier: string; item: string | null;
@@ -141,11 +158,13 @@ async function gmailCall<T>(path: string, init?: RequestInit): Promise<GmailOutc
   const promise = (async (): Promise<GmailOutcome<T>> => {
     try {
       const sid = await AsyncStorage.getItem(GMAIL_SESSION_KEY);
+      const secret = await deviceSecret();
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 90000);
       const r = await fetch(`${SERVICE_URL}${path}`, { ...init,
         signal: ctrl.signal,
         headers: { ...CLIENT_HEADERS,
+          "X-Trackly-Device-Secret": secret,
           ...(sid ? { "X-Trackly-Session": sid } : {}) } });
       clearTimeout(timer);
       const data = await r.json().catch(() => ({}));
@@ -179,8 +198,13 @@ export async function gmailStart(): Promise<GmailOutcome<{ authUrl: string }>> {
   }
   return r;
 }
-export function gmailStatus() {
-  return gmailCall<GmailStatus>("/api/gmail/status");
+export async function gmailStatus() {
+  const r = await gmailCall<GmailStatus>("/api/gmail/status");
+  // Login rotated the session id: store the claimed replacement.
+  if (r.ok && r.data.sessionId) {
+    await AsyncStorage.setItem(GMAIL_SESSION_KEY, r.data.sessionId);
+  }
+  return r;
 }
 export function gmailSync() {
   return gmailCall<{ scanned: number; count: number; skipped?: number;

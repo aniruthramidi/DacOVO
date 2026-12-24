@@ -7,6 +7,8 @@ import { applyShip24, blockTrackingIds, etaFor, loadParcels, markDelivered, Parc
   undoManualDelivered } from "@/lib/parcels";
 import { NOT_CONFIGURED_MSG, trackingRefresh } from "@/lib/backend";
 import { distanceKm, findCity } from "@/lib/cities";
+import { predictDelivery, type AiAggregates } from "@/lib/tracklyAi";
+import { learnAndLoadAggregates } from "@/lib/tracklyAiStore";
 import { ThemeColors, useTheme } from "@/lib/theme";
 
 export default function Detail() {
@@ -14,6 +16,7 @@ export default function Detail() {
   const [p, setP] = useState<Parcel | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [liveMsg, setLiveMsg] = useState("");
+  const [aiAgg, setAiAgg] = useState<AiAggregates>({});
   const router = useRouter();
   const { colors, scheme } = useTheme();
   const s = useMemo(() => makeStyles(colors), [colors]);
@@ -21,6 +24,7 @@ export default function Detail() {
   const autoRefreshed = useRef<string | null>(null);
   useEffect(() => {
     loadParcels().then(async (all) => {
+      learnAndLoadAggregates(all).then(setAiAgg).catch(() => {});
       const found = all.find((x) => x.id === id) ?? null;
       setP(found);
       // Auto-fetch origin/current/destination from the shipping partner.
@@ -164,6 +168,25 @@ export default function Detail() {
           </View>
         </>
       )}
+
+      {(() => {
+        const ai = predictDelivery(display, aiAgg, km);
+        if (!ai) return null;
+        return (
+          <View style={s.routeCard}>
+            <Ionicons name="sparkles-outline" size={20}
+              color={colors.accentIcon} />
+            <View style={{ flex: 1 }}>
+              <Text style={s.routeT}>
+                Trackly AI: likely {ai.windowLabel} · delay risk {ai.delayRisk}
+              </Text>
+              <Text style={s.sub}>
+                Based on {ai.basis}. On-device estimate, not a guarantee.
+              </Text>
+            </View>
+          </View>
+        );
+      })()}
 
       <OrderDetails parcel={p} styles={s} colors={colors} />
 

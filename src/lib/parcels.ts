@@ -583,7 +583,8 @@ export const applyTracking = applyShip24;
 export async function clearAllLocalData(): Promise<void> {
   await AsyncStorage.multiRemove([KEY, BLOCKED_KEY,
     "trackly.gmailPending.v1", "trackly.gmailSession.v1",
-    "trackly.refreshState.v1", `${KEY}.backup`]);
+    "trackly.refreshState.v1", "trackly.aiAggregates.v1",
+    `${KEY}.backup`]);
 }
 
 /** JSON export of everything stored on this device. */

@@ -200,6 +200,17 @@ def ensure_schema(conn: _Conn) -> None:
             if "owner_hash" not in cols:
                 conn.execute(
                     "ALTER TABLE parcels ADD COLUMN owner_hash TEXT")
+        # Session rotation: device-secret hash + rotated-to pointer.
+        for col in ("device_secret_hash", "rotated_to_enc"):
+            if is_postgres():
+                conn.execute("ALTER TABLE gmail_sessions ADD COLUMN"
+                             f" IF NOT EXISTS {col} TEXT")
+            else:
+                cols = {r[1] for r in conn.execute(
+                    "PRAGMA table_info(gmail_sessions)").fetchall()}
+                if col not in cols:
+                    conn.execute("ALTER TABLE gmail_sessions ADD COLUMN"
+                                 f" {col} TEXT")
         conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_parcels_owner "
             "ON parcels(owner_hash)")
@@ -292,19 +303,23 @@ def _prune(conn: _Conn) -> None:
 
 
 def create_pending_session(sid: str, state: str, session_ttl: float,
-                           state_ttl: float, sid_enc: str = "") -> None:
+                           state_ttl: float, sid_enc: str = "",
+                           device_secret_hash: str = "") -> None:
     now = time.time()
     with connection() as conn:
         _prune(conn)
         conn.execute(
             "INSERT INTO gmail_sessions(session_hash, connected, created,"
-            " expires) VALUES (?,?,?,?)"
+            " expires, device_secret_hash) VALUES (?,?,?,?,?)"
             " ON CONFLICT(session_hash) DO UPDATE SET connected=0,"
-            " created=excluded.created, expires=excluded.expires"
+            " created=excluded.created, expires=excluded.expires,"
+            " device_secret_hash=excluded.device_secret_hash"
             if is_postgres() else
             "INSERT OR REPLACE INTO gmail_sessions(session_hash,"
-            " connected, created, expires) VALUES (?,?,?,?)",
-            (hash_id(sid), 0, now, now + session_ttl))
+            " connected, created, expires, device_secret_hash)"
+            " VALUES (?,?,?,?,?)",
+            (hash_id(sid), 0, now, now + session_ttl,
+             device_secret_hash or None))
         conn.execute(
             "INSERT INTO gmail_states(state_hash, session_hash, sid_enc,"
             " expires) VALUES (?,?,?,?)"
@@ -357,6 +372,8 @@ def _session_dict(row: Optional[dict]) -> Optional[dict]:
         "email": row.get("email"),
         "created": row.get("created"),
         "expires": row.get("expires"),
+        "device_secret_hash": row.get("device_secret_hash"),
+        "rotated_to_enc": row.get("rotated_to_enc"),
     }
 
 
@@ -370,26 +387,32 @@ def save_session_by_hash(session_hash: str, session: dict) -> None:
               encrypt_token(session.get("refresh_token")),
               session.get("token_expires"), session.get("email"),
               session.get("created", time.time()),
-              session.get("expires", time.time()))
+              session.get("expires", time.time()),
+              session.get("device_secret_hash"))
     with connection() as conn:
         _prune(conn)
         if is_postgres():
             conn.execute(
                 "INSERT INTO gmail_sessions(session_hash, connected,"
                 " access_token, refresh_token, token_expires, email,"
-                " created, expires) VALUES (?,?,?,?,?,?,?,?)"
+                " created, expires, device_secret_hash, rotated_to_enc)"
+                " VALUES (?,?,?,?,?,?,?,?,?,NULL)"
                 " ON CONFLICT(session_hash) DO UPDATE SET"
                 " connected=excluded.connected,"
+                " rotated_to_enc=NULL,"
                 " access_token=excluded.access_token,"
                 " refresh_token=excluded.refresh_token,"
                 " token_expires=excluded.token_expires,"
                 " email=excluded.email, created=excluded.created,"
-                " expires=excluded.expires", values)
+                " expires=excluded.expires,"
+                " device_secret_hash=excluded.device_secret_hash",
+                values)
         else:
             conn.execute(
                 "INSERT OR REPLACE INTO gmail_sessions(session_hash,"
                 " connected, access_token, refresh_token, token_expires,"
-                " email, created, expires) VALUES (?,?,?,?,?,?,?,?)",
+                " email, created, expires, device_secret_hash,"
+                " rotated_to_enc) VALUES (?,?,?,?,?,?,?,?,?,NULL)",
                 values)
 
 
@@ -409,6 +432,51 @@ def delete_session(sid: Optional[str]) -> None:
                      (hash_id(sid),))
         conn.execute("DELETE FROM gmail_states WHERE session_hash=?",
                      (hash_id(sid),))
+
+
+def rotate_session(old_sid: str, new_sid: str, session: dict,
+                   new_sid_enc: str, claim_ttl: float = 600) -> None:
+    """Move a session to a fresh id on login (fixation defence).
+
+    Parcels bound to the old owner hash migrate to the new one. The
+    old row becomes a short-lived tombstone holding only the encrypted
+    new id + device-secret hash, claimable once by the app that
+    started sign-in (see claim_rotated_session)."""
+    save_session(new_sid, session)
+    now = time.time()
+    with connection() as conn:
+        conn.execute(
+            "UPDATE parcels SET owner_hash=? WHERE owner_hash=?",
+            (hash_id(new_sid), hash_id(old_sid)))
+        conn.execute(
+            "UPDATE gmail_sessions SET connected=0, access_token=NULL,"
+            " refresh_token=NULL, token_expires=NULL, email=NULL,"
+            " expires=?, rotated_to_enc=? WHERE session_hash=?",
+            (now + claim_ttl, new_sid_enc, hash_id(old_sid)))
+
+
+def claim_rotated_session(old_sid: str,
+                          device_secret: Optional[str]) -> Optional[str]:
+    """One-time claim of a rotated session id. Requires the device
+    secret presented when sign-in started; constant-time compare.
+    Returns the encrypted new sid, or None (generic failure)."""
+    if not old_sid or not device_secret:
+        return None
+    with connection() as conn:
+        _prune(conn)
+        row = conn.fetchone_dict(
+            "SELECT device_secret_hash, rotated_to_enc"
+            " FROM gmail_sessions WHERE session_hash=?",
+            (hash_id(old_sid),))
+        if not row or not row.get("rotated_to_enc"):
+            return None
+        presented = hash_id(device_secret)
+        stored = row.get("device_secret_hash") or ""
+        if not hmac.compare_digest(presented, stored):
+            return None
+        conn.execute("DELETE FROM gmail_sessions WHERE session_hash=?",
+                     (hash_id(old_sid),))
+        return row["rotated_to_enc"]
 
 
 # --- abuse controls / cache / audit / privacy ------------------------------

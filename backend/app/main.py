@@ -271,7 +271,10 @@ def _gmail_sid(request: Request):
 def _require_session(request: Request, connected: bool = False) -> str:
     sid = _gmail_sid(request)
     session = gmail.get_session(sid) if sid else None
-    if not sid or not session or (connected and not session.get("connected")):
+    # Rotated tombstones and expired/revoked/tampered ids are all the
+    # same generic 401 — no oracle for which case it was.
+    if not sid or not session or session.get("rotated_to_enc") \
+            or (connected and not session.get("connected")):
         raise HTTPException(401, "Gmail not connected. Tap Connect Gmail "
                                  "in Trackly first.")
     # Cookie-only mutations need a custom header (CSRF defence); a
@@ -326,7 +329,7 @@ def add_parcel(p: ParcelIn, request: Request):
             # Idempotent create: same owner + tracking ID returns the
             # existing parcel instead of erroring or duplicating.
             return _public_parcel(dup)
-        pid = uuid.uuid4().hex[:12]
+        pid = uuid.uuid4().hex
         conn.execute(
             "INSERT INTO parcels(id, tracking_id, courier, item, status,"
             " source, created_at, store, order_id, seller, quantity,"
@@ -418,9 +421,14 @@ def _callback_page(title: str, message: str, ok: bool) -> HTMLResponse:
     return HTMLResponse(page, status_code=200 if ok else 400)
 
 
+def _device_secret(request: Request):
+    secret = request.headers.get("x-trackly-device-secret", "")
+    return secret[:128] or None
+
+
 @app.get("/api/gmail/auth/start")
-def gmail_start():
-    return _gmail(gmail.start_auth)
+def gmail_start(request: Request):
+    return _gmail(lambda: gmail.start_auth(_device_secret(request)))
 
 
 @app.get("/api/gmail/auth/callback")
@@ -450,7 +458,7 @@ def gmail_callback(code: str = "", state: str = "", error: str = ""):
 
 @app.get("/api/gmail/status")
 def gmail_status(request: Request):
-    return gmail.status(_gmail_sid(request))
+    return gmail.status(_gmail_sid(request), _device_secret(request))
 
 
 @app.post("/api/gmail/logout")
@@ -611,7 +619,9 @@ class RefreshBatchItem(BaseModel):
 
 
 class RefreshBatchIn(BaseModel):
-    items: list = Field(min_length=1, max_length=20)
+    # No min_length: auth must answer 401 before body validation
+    # reveals anything to unauthenticated callers.
+    items: list = Field(default_factory=list, max_length=20)
 
 
 @app.post("/api/tracking/refresh-batch")
@@ -624,6 +634,8 @@ def tracking_refresh_batch(payload: RefreshBatchIn, request: Request):
     does not touch the UI or notify for them.
     """
     _require_session(request)
+    if not payload.items:
+        raise HTTPException(422, "Select the courier")
     items = []
     seen = set()
     for raw in payload.items:

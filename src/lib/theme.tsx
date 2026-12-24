@@ -1,5 +1,5 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { useColorScheme, View } from "react-native";
+import { AccessibilityInfo, useColorScheme, View } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 export type ThemePreference = "light" | "dark" | "amoled" | "system";
@@ -59,7 +59,22 @@ export interface ThemeColors {
 
 // Black/white/grey base with one user-chosen accent colour.
 function buildColors(preference: ThemePreference, scheme: ColorScheme,
-    a: AccentOption): ThemeColors {
+    a: AccentOption, glass = false): ThemeColors {
+  // Liquid Glass: translucent surfaces + brighter hairline borders.
+  // AMOLED stays pure black (battery), Android uses translucency
+  // without live blur (performance) — see GlassBackdrop.
+  if (glass && preference !== "amoled") {
+    const base = buildColors(preference, scheme, a, false);
+    return scheme === "dark" ? {
+      ...base, bg: "#07090B",
+      surface: "rgba(24,28,32,0.55)", surfaceAlt: "rgba(255,255,255,0.08)",
+      border: "rgba(255,255,255,0.18)", pressedCard: "rgba(255,255,255,0.10)",
+    } : {
+      ...base, bg: "#EEF3F5",
+      surface: "rgba(255,255,255,0.55)", surfaceAlt: "rgba(255,255,255,0.45)",
+      border: "rgba(0,0,0,0.12)", pressedCard: "rgba(255,255,255,0.75)",
+    };
+  }
   if (preference === "amoled") return {
     bg: "#000000", surface: "#000000", surfaceAlt: "#0A0A0A",
     border: "#1F1F1F", borderStrong: a.accent,
@@ -93,6 +108,7 @@ function buildColors(preference: ThemePreference, scheme: ColorScheme,
 
 const KEY = "trackly.theme.v1";
 const ACCENT_KEY = "trackly.accent.v1";
+const GLASS_KEY = "trackly.liquidGlass.v1";
 // Dark + cyan are the defaults so the app keeps its original look.
 const DEFAULT_PREFERENCE: ThemePreference = "dark";
 const DEFAULT_ACCENT: AccentName = "cyan";
@@ -104,6 +120,11 @@ interface ThemeContextValue {
   colors: ThemeColors;
   setPreference: (pref: ThemePreference) => void;
   setAccent: (accent: AccentName) => void;
+  /** User's Liquid Glass choice (persisted). */
+  liquidGlass: boolean;
+  setLiquidGlass: (on: boolean) => void;
+  /** Effective glass: off for AMOLED and Reduce Transparency. */
+  glass: boolean;
 }
 
 const ThemeContext = createContext<ThemeContextValue>({
@@ -113,17 +134,28 @@ const ThemeContext = createContext<ThemeContextValue>({
   colors: buildColors(DEFAULT_PREFERENCE, "dark", accentOption(DEFAULT_ACCENT)),
   setPreference: () => {},
   setAccent: () => {},
+  liquidGlass: false,
+  setLiquidGlass: () => {},
+  glass: false,
 });
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const systemScheme = useColorScheme();
   const [preference, setPreferenceState] = useState<ThemePreference>(DEFAULT_PREFERENCE);
   const [accent, setAccentState] = useState<AccentName>(DEFAULT_ACCENT);
+  const [liquidGlass, setLiquidGlassState] = useState(false);
+  const [reduceTransparency, setReduceTransparency] = useState(false);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    Promise.all([AsyncStorage.getItem(KEY), AsyncStorage.getItem(ACCENT_KEY)])
-      .then(([raw, rawAccent]) => {
+    AccessibilityInfo.isReduceTransparencyEnabled()
+      .then(setReduceTransparency).catch(() => {});
+    const sub = AccessibilityInfo.addEventListener(
+      "reduceTransparencyChanged", setReduceTransparency);
+    Promise.all([AsyncStorage.getItem(KEY), AsyncStorage.getItem(ACCENT_KEY),
+        AsyncStorage.getItem(GLASS_KEY)])
+      .then(([raw, rawAccent, rawGlass]) => {
+        if (rawGlass === "1") setLiquidGlassState(true);
         if (raw === "light" || raw === "dark" || raw === "amoled" || raw === "system") {
           setPreferenceState(raw);
         }
@@ -131,6 +163,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
           setAccentState(rawAccent as AccentName);
         }
       }).catch(() => {}).finally(() => setReady(true));
+    return () => sub.remove();
   }, []);
 
   const setPreference = useCallback((pref: ThemePreference) => {
@@ -143,18 +176,29 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     AsyncStorage.setItem(ACCENT_KEY, next).catch(() => {});
   }, []);
 
+  const setLiquidGlass = useCallback((on: boolean) => {
+    setLiquidGlassState(on);
+    AsyncStorage.setItem(GLASS_KEY, on ? "1" : "0").catch(() => {});
+  }, []);
+
   const scheme: ColorScheme =
     preference === "system" ? (systemScheme === "light" ? "light" : "dark")
     : preference === "light" ? "light" : "dark";
 
+  const glass = liquidGlass && !reduceTransparency
+    && preference !== "amoled";
   const value = useMemo<ThemeContextValue>(() => ({
     preference,
     accent,
     scheme,
-    colors: buildColors(preference, scheme, accentOption(accent)),
+    colors: buildColors(preference, scheme, accentOption(accent), glass),
     setPreference,
     setAccent,
-  }), [preference, accent, scheme, setPreference, setAccent]);
+    liquidGlass,
+    setLiquidGlass,
+    glass,
+  }), [preference, accent, scheme, setPreference, setAccent,
+    liquidGlass, setLiquidGlass, glass]);
 
   // Hold first paint until saved choices load, so they don't flash.
   if (!ready) return <View style={{ flex: 1, backgroundColor: "#050505" }} />;

@@ -8,6 +8,9 @@ import { blockTrackingIds, etaFor, loadParcels, markDelivered,
   orderSummary, Parcel, routeSummary, saveParcels, sortParcels, statusColor, STATUS_LABEL,
   STATUS_PROGRESS, undoManualDelivered } from "@/lib/parcels";
 import { runHourlyRefresh } from "@/lib/refresh";
+import { predictDelivery, type AiAggregates } from "@/lib/tracklyAi";
+import { learnAndLoadAggregates } from "@/lib/tracklyAiStore";
+import { distanceKm, findCity } from "@/lib/cities";
 import { ThemeColors, useTheme } from "@/lib/theme";
 
 const FILTERS = ["All", "Shipped", "Out for delivery", "Delivered"] as const;
@@ -32,6 +35,7 @@ export default function Home() {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("All");
   const [refreshing, setRefreshing] = useState(false);
   const [refreshMsg, setRefreshMsg] = useState("");
+  const [aiAgg, setAiAgg] = useState<AiAggregates>({});
   const router = useRouter();
   const { colors, scheme } = useTheme();
   const insets = useSafeAreaInsets();
@@ -63,7 +67,9 @@ export default function Home() {
     }
   }, []);
   const load = useCallback(async () => {
-    setParcels(await loadParcels());
+    const list = await loadParcels();
+    setParcels(list);
+    learnAndLoadAggregates(list).then(setAiAgg).catch(() => {});
     refreshLive();
   }, [refreshLive]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
@@ -171,7 +177,7 @@ export default function Home() {
         )}
         renderItem={({ item: p }) => (
           <ParcelCard p={p} s={s} colors={colors} scheme={scheme}
-            onPress={openParcel} onMenu={parcelMenu} />
+            aiAgg={aiAgg} onPress={openParcel} onMenu={parcelMenu} />
         )}
       />
       <View style={[s.actions, { bottom: insets.bottom + 16, left: layout.pagePadding, right: layout.pagePadding }]}>
@@ -189,10 +195,14 @@ export default function Home() {
 
 
 type Styles = ReturnType<typeof makeStyles>;
-const ParcelCard = memo(function ParcelCard({ p, s, colors, scheme, onPress, onMenu }: {
+const ParcelCard = memo(function ParcelCard({ p, s, colors, scheme, aiAgg, onPress, onMenu }: {
   p: Parcel; s: Styles; colors: ThemeColors; scheme: "light" | "dark";
+  aiAgg: AiAggregates;
   onPress: (p: Parcel) => void; onMenu: (p: Parcel) => void;
 }) {
+  const origin = findCity(p.originCity), dest = findCity(p.destinationCity);
+  const ai = predictDelivery(p, aiAgg,
+    origin && dest ? distanceKm(origin, dest) : null);
   const sc = statusColor(p.status, scheme, colors.accent, colors.accentIcon);
   return (
     <Pressable onPress={() => onPress(p)} onLongPress={() => onMenu(p)}
@@ -225,6 +235,7 @@ const ParcelCard = memo(function ParcelCard({ p, s, colors, scheme, onPress, onM
           </Pressable>
           <Text style={[s.status, { color: sc }]}>{STATUS_LABEL[p.status]}</Text>
           <Text style={s.eta}>{etaFor(p)}</Text>
+          {!!ai && <Text style={s.eta}>AI: {ai.windowLabel}</Text>}
         </View>
       </View>
       <ProgressBar value={STATUS_PROGRESS[p.status]} color={sc} />

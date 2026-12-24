@@ -1,10 +1,13 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { Animated, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Animated, Linking, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { usePathname, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import Constants from "expo-constants";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ThemeColors, useTheme } from "@/lib/theme";
+import { GlassBackdrop } from "@/components/Glass";
+
+export const DISCORD_URL = "https://discord.gg/AHTXnRV5Xb";
 
 
 const DrawerContext = createContext<{ openDrawer: () => void; closeDrawer: () => void }>({
@@ -85,6 +88,7 @@ export function DrawerProvider({ children }: { children: ReactNode }) {
               transform: [{ translateX: anim.interpolate({
                 inputRange: [0, 1], outputRange: [-drawerWidth - 24, 0] }) }],
             }]}>
+              <GlassBackdrop />
               <View style={s.head}>
                 <View style={s.logo}><Ionicons name="cube" size={22} color={colors.onAccent} /></View>
                 <View style={{ flex: 1 }}>
@@ -115,6 +119,32 @@ export function DrawerProvider({ children }: { children: ReactNode }) {
                 })}
               </View>
 
+              <View style={s.items}>
+                <Text style={[s.about, { paddingHorizontal: 12 }]}>Support</Text>
+                <Pressable onPress={() => { closeDrawer();
+                    Linking.openURL(DISCORD_URL).catch(() => {}); }}
+                  style={({ pressed }) => [s.item, pressed && s.itemPressed]}
+                  accessibilityRole="link" accessibilityLabel="Discord support">
+                  <Ionicons name="logo-discord" size={22}
+                    color={colors.textSecondary} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.itemLabel}>Discord</Text>
+                    <Text style={s.itemSub}>Community support &amp; updates</Text>
+                  </View>
+                  <Ionicons name="open-outline" size={16}
+                    color={colors.placeholder} />
+                </Pressable>
+                <View style={[s.item, { opacity: 0.5 }]}
+                  accessibilityState={{ disabled: true }}>
+                  <Ionicons name="logo-whatsapp" size={22}
+                    color={colors.textSecondary} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.itemLabel}>WhatsApp</Text>
+                    <Text style={s.itemSub}>Link coming soon</Text>
+                  </View>
+                </View>
+              </View>
+
               <View style={s.footer}>
                 <Text style={s.about}>About</Text>
                 <Text style={s.itemSub}>
@@ -134,7 +164,7 @@ function makeStyles(c: ThemeColors) {
   return StyleSheet.create({
     overlay: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: c.overlay },
     drawer: {
-      position: "absolute", left: 0, top: 0, bottom: 0,
+      position: "absolute", left: 0, top: 0, bottom: 0, overflow: "hidden",
       backgroundColor: c.surface, borderRightWidth: 1, borderRightColor: c.border,
       paddingHorizontal: 18,
       shadowColor: "#000", shadowOpacity: 0.3, shadowRadius: 18,

@@ -143,16 +143,23 @@ def _decrypt_sid(value: Optional[str]) -> Optional[str]:
         return None
 
 
-def start_auth() -> dict:
-    """Create a pending session + state, return the Google consent URL."""
+def start_auth(device_secret: Optional[str] = None) -> dict:
+    """Create a pending session + state, return the Google consent URL.
+
+    The app presents a device secret it generated; only its hash is
+    stored. On login the session id rotates, and the app claims the
+    new id by presenting the same secret (fixation defence)."""
     if not configured():
         raise GmailError(503, not_configured_message())
     sid = secrets.token_urlsafe(32)
     state = secrets.token_urlsafe(32)
     with _lock:
         _import_legacy_json()
-        _db.create_pending_session(sid, state, SESSION_TTL, STATE_TTL,
-                                   sid_enc=_encrypt_sid(sid))
+        _db.create_pending_session(
+            sid, state, SESSION_TTL, STATE_TTL,
+            sid_enc=_encrypt_sid(sid),
+            device_secret_hash=_db.hash_id(device_secret)
+            if device_secret else "")
     params = urllib.parse.urlencode({
         "client_id": client_id(),
         "redirect_uri": redirect_uri(),
@@ -240,7 +247,7 @@ def complete_auth(code: str, state: str) -> str:
         pass
     with _lock:
         previous = _db.get_session(sid) or {}
-        _db.save_session(sid, {
+        session = {
             "connected": True,
             "access_token": access,
             # Google only sends a refresh token on first consent; keep old.
@@ -250,7 +257,17 @@ def complete_auth(code: str, state: str) -> str:
             "email": email,
             "created": previous.get("created") or time.time(),
             "expires": time.time() + SESSION_TTL,
-        })
+            "device_secret_hash": previous.get("device_secret_hash"),
+        }
+        if previous.get("device_secret_hash"):
+            # Rotate the session id on login: the pending id (which
+            # travelled through the browser) stops working; the app
+            # claims the new id with its device secret via status.
+            new_sid = secrets.token_urlsafe(32)
+            _db.rotate_session(sid, new_sid, session,
+                               _encrypt_sid(new_sid))
+            return new_sid
+        _db.save_session(sid, session)
     return sid
 
 
@@ -262,8 +279,24 @@ def get_session(sid: Optional[str]) -> Optional[dict]:
         return _db.get_session(sid)
 
 
-def status(sid: Optional[str]) -> dict:
+def status(sid: Optional[str],
+           device_secret: Optional[str] = None) -> dict:
     session = get_session(sid)
+    # Rotated-session claim: app presents old id + its device secret,
+    # receives the new id exactly once.
+    if session and session.get("rotated_to_enc") and sid:
+        with _lock:
+            claimed_enc = _db.claim_rotated_session(sid, device_secret)
+        new_sid = _decrypt_sid(claimed_enc)
+        if new_sid:
+            fresh = get_session(new_sid)
+            connected = bool(fresh and fresh.get("connected"))
+            return {"configured": configured(), "connected": connected,
+                    "email": fresh.get("email") if connected else None,
+                    "sessionId": new_sid,
+                    "message": None if configured()
+                    else not_configured_message()}
+        session = None  # wrong/absent secret: generic not-connected
     connected = bool(session and session.get("connected"))
     return {"configured": configured(),
             "connected": connected,

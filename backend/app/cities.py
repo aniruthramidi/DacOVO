@@ -71,3 +71,38 @@ def find_cities_in_text(text: str) -> list[dict]:
         if pos >= 0:
             found.append((pos, c))
     return [c for _, c in sorted(found, key=lambda x: x[0])]
+
+def route_points(events: list, origin_text: str = "") -> list[dict]:
+    """Chronological map journey: shipment creation/first scan -> every
+    scan city -> current city. Consecutive scans in the same city are
+    deduped; the final point carries the latest scan's status/time."""
+    with_city = [e for e in events or [] if e.get("city")
+                 and e.get("lat") is not None and e.get("lng") is not None]
+    # Events arrive newest-first; sort oldest-first when timestamps exist.
+    if any(e.get("datetime") for e in with_city):
+        with_city = sorted(with_city, key=lambda e: e.get("datetime") or "")
+    else:
+        with_city = list(reversed(with_city))
+    points: list[dict] = []
+    for e in with_city:
+        if points and points[-1]["city"] == e["city"]:
+            continue
+        points.append({"city": e["city"], "lat": e["lat"], "lng": e["lng"],
+                       "status": e.get("status"), "datetime": e.get("datetime"),
+                       "location": e.get("location"),
+                       "milestone": e.get("milestone")})
+    if points and with_city and points[-1]["city"] == with_city[-1]["city"]:
+        last = with_city[-1]
+        points[-1].update({"status": last.get("status"),
+                           "datetime": last.get("datetime"),
+                           "location": last.get("location"),
+                           "milestone": last.get("milestone")})
+    # Provider origin (where the shipment was created) starts the journey
+    # when it differs from the first scan city.
+    origin = find_cities_in_text(origin_text or "")
+    if origin and (not points or points[0]["city"] != origin[0]["name"]):
+        points.insert(0, {"city": origin[0]["name"], "lat": origin[0]["lat"],
+                          "lng": origin[0]["lng"], "status": "Shipment created",
+                          "datetime": None, "location": origin_text or None,
+                          "milestone": "info_received"})
+    return points

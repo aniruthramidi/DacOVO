@@ -39,7 +39,8 @@ export default function Home() {
   const refreshLive = useCallback(async (list: Parcel[], force = false) => {
     if (refreshingLive.current || !list.length) return list;
     const stale = (p: Parcel) => p.status !== "delivered" && (force
-      || !p.originCity || !p.destinationCity || !p.liveUpdatedAt
+      || !p.originCity || !p.destinationCity || !p.routePoints?.length
+      || !p.liveUpdatedAt
       || Date.now() - new Date(p.liveUpdatedAt).getTime() > 30 * 60 * 1000);
     if (!list.some(stale)) return list;
     refreshingLive.current = true;

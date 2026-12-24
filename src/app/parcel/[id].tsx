@@ -25,7 +25,7 @@ export default function Detail() {
       setP(found);
       // Auto-fetch origin/current/destination from the shipping partner.
       if (found && autoRefreshed.current !== found.id
-          && found.status !== "delivered") {
+          && (found.status !== "delivered" || !found.routePoints?.length)) {
         autoRefreshed.current = found.id;
         const live = await trackingRefresh(found.trackingId, found.courier);
         if (live.ok) {

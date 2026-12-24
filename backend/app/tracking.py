@@ -51,7 +51,7 @@ first configured provider that succeeds wins. HTTP via stdlib urllib;
 transports injectable for tests (TRANSPORTS dict / transports arg).
 """
 import json, os, urllib.error, urllib.parse, urllib.request
-from .cities import find_cities_in_text
+from .cities import find_cities_in_text, route_points
 from . import ship24
 
 TIMEOUT = 60  # Trace docs: allow up to ~90s per lookup; 60 is our cap.
@@ -179,6 +179,7 @@ def _finish(base: dict, events: list[dict], destination_text: str = "",
             "originCity": origin[0]["name"] if origin else (
                 with_city[-1]["city"] if with_city else None),
             "destinationCity": destination,
+            "routePoints": route_points(events, _city_text(origin_text)),
             "events": events}
 
 

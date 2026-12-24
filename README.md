@@ -28,12 +28,16 @@ the product name + image and a store · order # · arriving line; parcel
 detail has an **Order details** section with every field. Duplicate
 emails for one parcel merge (newest status wins, older order
 confirmation fills gaps), and re-syncing updates existing parcels
-instead of duplicating them. Manual Add has the same fields optional.
+instead of duplicating them. Manual Add stays minimal — tracking ID +
+shipping-partner dropdown only; order details fill in automatically.
 
 ## Map + cities
 
-- Map lives only on the parcel tracking (detail) page: full route map with tappable markers (origin → current → destination),
-  dashed route line, distance and ETA estimate.
+- Map lives only on the parcel tracking (detail) page: the journey is
+  drawn from where the shipment was created / first scanned, through
+  every scan city as the product moves, to the current city (solid
+  line, tappable marker per stop), with a dashed leg to the destination
+  when known. It re-fits and updates on refresh.
 - Origin, current and delivery cities are fetched from the shipping
   partner when a parcel is added, opened, refreshed on Home, or imported
   from Gmail — users never enter cities. Email-derived cities are only a

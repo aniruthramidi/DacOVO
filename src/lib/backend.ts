@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { Status } from "./parcels";
+import type { RoutePoint, Status } from "./parcels";
 
 /** Integrated service endpoint (internal only — no user-facing setting).
  * EXPO_PUBLIC_TRACKLY_BACKEND_URL may override it at build time. */
@@ -10,7 +10,8 @@ const SERVICE_URL = DEFAULT_BACKEND_URL;
 
 export interface TrackingEvent {
   status: string | null; datetime: string | null; location: string | null;
-  city: string | null; milestone: string | null;
+  city: string | null; lat?: number | null; lng?: number | null;
+  milestone: string | null;
 }
 export interface TrackingResult {
   provider?: string;
@@ -18,6 +19,7 @@ export interface TrackingResult {
   status: Status; milestone: string; eta: string | null;
   courier: string | null; currentCity: string | null;
   originCity: string | null; destinationCity: string | null;
+  routePoints?: RoutePoint[];
   events: TrackingEvent[]; note?: string;
 }
 export type TrackingOutcome =

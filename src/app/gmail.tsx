@@ -70,7 +70,7 @@ export default function Gmail() {
       // courier data overrides any email-derived fallback cities.
       all = await Promise.all(all.map(async (parcel) => {
         if (parcel.status === "delivered" && parcel.originCity
-            && parcel.destinationCity) return parcel;
+            && parcel.destinationCity && parcel.routePoints?.length) return parcel;
         const live = await trackingRefresh(parcel.trackingId, parcel.courier);
         return live.ok ? applyTracking(parcel, live.result) : parcel;
       }));

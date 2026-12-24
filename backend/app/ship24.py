@@ -27,7 +27,7 @@ Key comes ONLY from env SHIP24_API_KEY (backend/.env). HTTP via stdlib
 urllib so no extra runtime dependency; `transport` is injectable for tests.
 """
 import json, os, urllib.error, urllib.parse, urllib.request
-from .cities import find_cities_in_text
+from .cities import find_cities_in_text, route_points
 
 BASE = "https://api.ship24.com/public/v1"
 TIMEOUT = 20
@@ -148,6 +148,7 @@ def _normalize_first(data: dict) -> dict:
         return {"status": "ordered", "milestone": "pending", "events": [],
                 "eta": None, "courier": None, "currentCity": None,
                 "destinationCity": None, "originCity": None, "trackerId": None,
+                "routePoints": [],
                 "note": "Ship24 has no events yet for this parcel."}
     return normalize(trackings[0])
 
@@ -201,5 +202,8 @@ def normalize(tracking: dict) -> dict:
         "destinationCity": dest_cities[0]["name"] if dest_cities else (
             with_city[0]["city"] if with_city and milestone in (
                 "out_for_delivery", "delivered") else None),
+        "routePoints": route_points(events, " ".join(str(x or "") for x in (
+            sender.get("city"), sender.get("address"),
+            shipment.get("originCity"), shipment.get("origin")))),
         "events": events,
     }

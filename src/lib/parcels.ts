@@ -2,14 +2,22 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { distanceKm, etaEstimate, findCity } from "./cities";
 
 export type Status = "ordered" | "shipped" | "out_for_delivery" | "delivered" | "exception";
+/** One stop on the map journey, chronological: shipment creation/first
+ * scan through every scan city to the current city. */
+export interface RoutePoint {
+  city: string; lat: number; lng: number;
+  status?: string | null; datetime?: string | null;
+  location?: string | null; milestone?: string | null;
+}
 export interface Parcel {
   id: string; trackingId: string; courier: string; item: string;
   status: Status; source: "manual" | "email"; eta: string;
   originCity?: string; destinationCity?: string; currentCity?: string;
   timeline: { label: string; detail: string; done: boolean }[];
   ship24TrackerId?: string; liveEvents?: { status: string; detail: string }[];
+  routePoints?: RoutePoint[];
   liveUpdatedAt?: string;
-  // Order details (from email, or typed in Add) so the user can
+  // Order details (auto-filled from email) so the user can
   // recognise what is arriving. All optional / best-effort.
   store?: string; orderId?: string; seller?: string; quantity?: number;
   amount?: string; codAmount?: string; expectedDelivery?: string;
@@ -256,12 +264,55 @@ export async function clearAllParcels(): Promise<number> {
   return current.length;
 }
 
+/** Chronological journey from courier scan events (fallback when the
+ * service response has no routePoints yet). Consecutive same-city
+ * scans are deduped; provider origin starts the journey. */
+export function routePointsFromEvents(
+  events: { status: string | null; datetime: string | null;
+    location: string | null; city?: string | null;
+    lat?: number | null; lng?: number | null; milestone?: string | null }[],
+  originCity?: string | null,
+): RoutePoint[] {
+  const withCity = events.flatMap((e) => {
+    const city = findCity(e.city ?? undefined)
+      ?? (e.lat != null && e.lng != null && e.city
+        ? { name: e.city, state: "", lat: e.lat, lng: e.lng } : undefined);
+    return city ? [{ e, city }] : [];
+  });
+  const chronological = withCity.some(({ e }) => e.datetime)
+    ? [...withCity].sort((a, b) => (a.e.datetime ?? "").localeCompare(b.e.datetime ?? ""))
+    : [...withCity].reverse();
+  const points: RoutePoint[] = [];
+  for (const { e, city } of chronological) {
+    if (points[points.length - 1]?.city === city.name) continue;
+    points.push({ city: city.name, lat: e.lat ?? city.lat, lng: e.lng ?? city.lng,
+      status: e.status, datetime: e.datetime, location: e.location,
+      milestone: e.milestone });
+  }
+  const last = chronological[chronological.length - 1];
+  if (points.length && last && points[points.length - 1].city === last.city.name) {
+    Object.assign(points[points.length - 1], { status: last.e.status,
+      datetime: last.e.datetime, location: last.e.location,
+      milestone: last.e.milestone });
+  }
+  const origin = findCity(originCity ?? undefined);
+  if (origin && points[0]?.city !== origin.name) {
+    points.unshift({ city: origin.name, lat: origin.lat, lng: origin.lng,
+      status: "Shipment created", datetime: null, location: origin.name,
+      milestone: "info_received" });
+  }
+  return points;
+}
+
 /** Merge live courier tracking into a parcel. Courier cities override
  * any email-derived fallback cities. */
 export function applyShip24(p: Parcel, r: {
   status: Status; eta: string | null; trackerId: string | null;
   currentCity: string | null; originCity: string | null; destinationCity: string | null;
-  events: { status: string | null; datetime: string | null; location: string | null }[];
+  routePoints?: RoutePoint[] | null;
+  events: { status: string | null; datetime: string | null; location: string | null;
+    city?: string | null; lat?: number | null; lng?: number | null;
+    milestone?: string | null }[];
 }): Parcel {
   const route = {
     originCity: r.originCity ?? p.originCity,
@@ -271,7 +322,10 @@ export function applyShip24(p: Parcel, r: {
   const eta = r.status === "delivered" ? "Delivered"
     : r.eta ? new Date(r.eta).toLocaleDateString("en-IN",
         { day: "numeric", month: "short" }) : p.eta;
+  const journey = r.routePoints?.length ? r.routePoints
+    : routePointsFromEvents(r.events, r.originCity);
   const merged: Parcel = { ...p, ...route, status: r.status, eta,
+    routePoints: journey.length ? journey : p.routePoints,
     ship24TrackerId: r.trackerId ?? p.ship24TrackerId,
     liveUpdatedAt: new Date().toISOString(),
     liveEvents: r.events.filter((e) => e.status).map((e) => ({

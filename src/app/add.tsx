@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
 import { applyShip24, COURIERS, etaFor, loadParcels, makeTimeline,
   normalizeTrackingId, Parcel, saveParcels, unblockTrackingId } from "@/lib/parcels";
 import { NOT_CONFIGURED_MSG, trackingTrack } from "@/lib/backend";
@@ -8,40 +9,28 @@ import { ThemeColors, useTheme } from "@/lib/theme";
 
 export default function Add() {
   const [trackingId, setTrackingId] = useState("");
-  const [item, setItem] = useState("");
   const [courier, setCourier] = useState("Delhivery");
-  const [store, setStore] = useState("");
-  const [orderId, setOrderId] = useState("");
-  const [seller, setSeller] = useState("");
-  const [quantity, setQuantity] = useState("");
-  const [amount, setAmount] = useState("");
-  const [codAmount, setCodAmount] = useState("");
-  const [expectedDelivery, setExpectedDelivery] = useState("");
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const router = useRouter();
   const { colors } = useTheme();
   const s = useMemo(() => makeStyles(colors), [colors]);
+
   async function save() {
     if (trackingId.trim().length < 6) { setErr("Enter a valid tracking ID (at least 6 characters)."); return; }
     const parcels = await loadParcels();
     if (parcels.some((p) => normalizeTrackingId(p.trackingId) === normalizeTrackingId(trackingId))) {
       setErr("This parcel is already tracked."); return;
     }
-    // Origin/destination/current city are fetched from the courier below,
-    // never entered by the user.
-    const route = {};
+    // Everything else — order details, origin/current/delivery cities and
+    // the map journey — is fetched automatically from Gmail and the
+    // shipping partner. The user only gives tracking ID + partner.
     const parcel: Parcel = { id: Date.now().toString(),
       trackingId: trackingId.trim().toUpperCase(), courier,
-      item: item.trim() || (store.trim() ? `${store.trim()} order` : `${courier} parcel`),
+      item: `${courier} parcel`,
       status: "shipped", source: "manual",
-      store: store.trim() || undefined, orderId: orderId.trim() || undefined,
-      seller: seller.trim() || undefined,
-      quantity: quantity.trim() ? Number(quantity) || undefined : undefined,
-      amount: amount.trim() || undefined,
-      codAmount: codAmount.trim() || undefined,
-      expectedDelivery: expectedDelivery.trim() || undefined,
-      eta: "Checking…", ...route, timeline: makeTimeline("shipped", route) };
+      eta: "Checking…", timeline: makeTimeline("shipped") };
     parcel.eta = etaFor(parcel);
     setBusy(true);
     const live = await trackingTrack(parcel.trackingId, courier);
@@ -54,78 +43,68 @@ export default function Add() {
     if (!live.ok) setErr(live.notConfigured ? NOT_CONFIGURED_MSG : live.message);
     router.back();
   }
+
   return (
-    <ScrollView style={s.wrap} contentContainerStyle={{ paddingBottom: 40 }}>
+    <View style={s.wrap}>
       <Text style={s.label}>Tracking ID</Text>
       <TextInput style={s.input} value={trackingId} onChangeText={setTrackingId}
-        placeholder="e.g. 2821234567890" placeholderTextColor={colors.placeholder} autoCapitalize="characters" />
-      <Text style={s.label}>Item name (optional)</Text>
-      <TextInput style={s.input} value={item} onChangeText={setItem}
-        placeholder="e.g. Running shoes" placeholderTextColor={colors.placeholder} />
-      <Text style={s.label}>Courier</Text>
-      <View style={s.grid}>
-        {COURIERS.map((c) => (
-          <Pressable key={c} onPress={() => setCourier(c)} style={[s.chip, courier === c && s.chipOn]}>
-            <Text style={[s.chipT, courier === c && s.chipTOn]}>{c}</Text>
-          </Pressable>))}
-      </View>
-      <Text style={s.section}>Order details (optional)</Text>
-      <Text style={s.note}>So you can recognise what is arriving. Gmail sync
-        fills these in automatically for email parcels.</Text>
-      <Text style={s.label}>Store / marketplace</Text>
-      <TextInput style={s.input} value={store} onChangeText={setStore}
-        placeholder="e.g. Amazon, Flipkart, Myntra" placeholderTextColor={colors.placeholder} />
-      <Text style={s.label}>Order ID</Text>
-      <TextInput style={s.input} value={orderId} onChangeText={setOrderId}
-        placeholder="e.g. 403-1234567-1234567" placeholderTextColor={colors.placeholder}
-        autoCapitalize="characters" />
-      <Text style={s.label}>Seller</Text>
-      <TextInput style={s.input} value={seller} onChangeText={setSeller}
-        placeholder="e.g. RetailNet" placeholderTextColor={colors.placeholder} />
-      <View style={s.twoCol}>
-        <View style={{ flex: 1 }}>
-          <Text style={s.label}>Quantity</Text>
-          <TextInput style={s.input} value={quantity} onChangeText={setQuantity}
-            placeholder="1" placeholderTextColor={colors.placeholder}
-            keyboardType="number-pad" />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={s.label}>Expected delivery</Text>
-          <TextInput style={s.input} value={expectedDelivery}
-            onChangeText={setExpectedDelivery} placeholder="e.g. 26 Dec"
-            placeholderTextColor={colors.placeholder} />
-        </View>
-      </View>
-      <View style={s.twoCol}>
-        <View style={{ flex: 1 }}>
-          <Text style={s.label}>Order amount</Text>
-          <TextInput style={s.input} value={amount} onChangeText={setAmount}
-            placeholder="e.g. ₹1,299" placeholderTextColor={colors.placeholder} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={s.label}>COD to pay</Text>
-          <TextInput style={s.input} value={codAmount} onChangeText={setCodAmount}
-            placeholder="e.g. ₹450" placeholderTextColor={colors.placeholder} />
-        </View>
-      </View>
+        placeholder="e.g. 2821234567890" placeholderTextColor={colors.placeholder}
+        autoCapitalize="characters" autoCorrect={false} />
+      <Text style={s.label}>Shipping partner</Text>
+      <Pressable style={s.dropdown} onPress={() => setPickerOpen(true)}
+        accessibilityRole="button" accessibilityLabel={`Shipping partner, ${courier}`}>
+        <Text style={s.dropdownT}>{courier}</Text>
+        <Ionicons name="chevron-down" size={20} color={colors.textMuted} />
+      </Pressable>
       {!!err && <Text style={s.err}>{err}</Text>}
-      <Text style={s.note}>Origin, current and delivery cities are fetched automatically from the shipping partner — you do not need to enter them.</Text>
       <Pressable style={s.btn} onPress={save} disabled={busy}>
-        <Text style={s.btnT}>{busy ? "Checking live status…" : "Track parcel"}</Text></Pressable>
-    </ScrollView>
+        <Text style={s.btnT}>{busy ? "Checking live status…" : "Track parcel"}</Text>
+      </Pressable>
+
+      <Modal visible={pickerOpen} transparent animationType="slide"
+        onRequestClose={() => setPickerOpen(false)}>
+        <Pressable style={s.backdrop} onPress={() => setPickerOpen(false)}>
+          <Pressable style={s.sheet} onPress={() => {}}>
+            <Text style={s.sheetTitle}>Shipping partner</Text>
+            <FlatList
+              data={COURIERS}
+              keyExtractor={(c) => c}
+              renderItem={({ item: c }) => (
+                <Pressable style={s.option}
+                  onPress={() => { setCourier(c); setPickerOpen(false); }}>
+                  <Text style={[s.optionT, c === courier && s.optionTOn]}>{c}</Text>
+                  {c === courier && (
+                    <Ionicons name="checkmark" size={20} color={colors.accentIcon} />)}
+                </Pressable>
+              )}
+            />
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </View>
   );
 }
+
 function makeStyles(c: ThemeColors) { return StyleSheet.create({
-  wrap: { flex: 1, backgroundColor: c.bg, padding: 20 }, label: { color: c.textSecondary, fontWeight: "700", marginTop: 18, marginBottom: 8 },
-  input: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderRadius: 14,
-    color: c.text, padding: 16, fontSize: 16 },
-  section: { color: c.text, fontWeight: "800", fontSize: 17, marginTop: 28 },
-  twoCol: { flexDirection: "row", gap: 12 },
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chip: { borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 10 },
-  chipOn: { backgroundColor: c.accent, borderColor: c.accent },
-  chipT: { color: c.textSecondary, fontWeight: "600" }, chipTOn: { color: c.onAccent },
-  err: { color: c.danger, marginTop: 16 }, note: { color: c.textMuted, marginTop: 20, lineHeight: 20 },
-  btn: { backgroundColor: c.accent, borderRadius: 16, padding: 18, alignItems: "center", marginTop: 28 },
+  wrap: { flex: 1, backgroundColor: c.bg, padding: 20 },
+  label: { color: c.textSecondary, fontWeight: "700", marginTop: 18, marginBottom: 8 },
+  input: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.border,
+    borderRadius: 14, color: c.text, padding: 16, fontSize: 16 },
+  dropdown: { flexDirection: "row", alignItems: "center", justifyContent: "space-between",
+    backgroundColor: c.surface, borderWidth: 1, borderColor: c.border,
+    borderRadius: 14, padding: 16 },
+  dropdownT: { color: c.text, fontSize: 16, fontWeight: "600" },
+  err: { color: c.danger, marginTop: 16 },
+  btn: { backgroundColor: c.accent, borderRadius: 16, padding: 18,
+    alignItems: "center", marginTop: 28 },
   btnT: { color: c.onAccent, fontWeight: "800", fontSize: 16 },
+  backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "flex-end" },
+  sheet: { backgroundColor: c.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24,
+    padding: 20, paddingBottom: 32, maxHeight: "75%" },
+  sheetTitle: { color: c.text, fontWeight: "800", fontSize: 17, marginBottom: 8 },
+  option: { flexDirection: "row", alignItems: "center", justifyContent: "space-between",
+    paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: c.border },
+  optionT: { color: c.textSecondary, fontSize: 16 },
+  optionTOn: { color: c.text, fontWeight: "800" },
 }); }

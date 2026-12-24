@@ -230,3 +230,58 @@ def test_courier_cities_single_event_and_destination():
         "delhivery")
     assert r["originCity"] == "Mumbai" and r["destinationCity"] == "Hyderabad"
     assert r["currentCity"] == "Bengaluru"
+
+def test_route_points_chronological_deduped_journey():
+    r = tracking.normalize_shiptrack({
+        "carrier": "delhivery", "trackingNumber": "123456",
+        "status": "out_for_delivery", "origin": "Mumbai",
+        "destination": "Chennai",
+        "events": [
+            {"timestamp": "2026-12-25T09:00:00", "status": "out_for_delivery",
+             "location": "Chennai Hub", "description": "Out for delivery"},
+            {"timestamp": "2026-12-24T08:00:00", "status": "picked_up",
+             "location": "Mumbai", "description": "Picked up"},
+            {"timestamp": "2026-12-24T20:00:00", "status": "in_transit",
+             "location": "Bengaluru Hub", "description": "Arrived at hub"},
+            {"timestamp": "2026-12-24T23:00:00", "status": "in_transit",
+             "location": "Bengaluru Sort Centre", "description": "Departed hub"},
+            {"timestamp": "2026-12-25T07:00:00", "status": "in_transit",
+             "location": "Chennai", "description": "Arrived in city"}]},
+        "delhivery")
+    pts = r["routePoints"]
+    # Creation city first, every scan city in order, consecutive dupes gone.
+    assert [p["city"] for p in pts] == ["Mumbai", "Bengaluru", "Chennai"]
+    assert pts[0]["lat"] == 19.076 and pts[-1]["lng"] == 80.2707
+    # Final point carries the latest scan, not the first Chennai scan.
+    assert pts[-1]["status"] == "Out for delivery"
+    assert pts[-1]["datetime"] == "2026-12-25T09:00:00"
+    assert pts[1]["location"] == "Bengaluru Hub"
+    assert r["originCity"] == "Mumbai" and r["currentCity"] == "Chennai"
+
+
+def test_route_points_origin_prepended_and_ship24():
+    # Provider origin differs from first scan: journey starts there.
+    r = tracking.normalize_trace({
+        "tracking_number": "1", "status": "in_transit", "origin": "Delhi",
+        "events": [{"status": "in_transit", "description": "Arrived",
+                    "location": "Jaipur Hub",
+                    "timestamp": "2026-12-24T20:00:00Z"}]})
+    assert [p["city"] for p in r["routePoints"]] == ["Delhi", "Jaipur"]
+    assert r["routePoints"][0]["status"] == "Shipment created"
+    # Ship24 path carries routePoints too; empty tracking -> [].
+    from app import ship24 as s24
+    assert s24._normalize_first({})["routePoints"] == []
+    r = s24.normalize({
+        "tracker": {"trackerId": "t1", "trackingNumber": "1"},
+        "shipment": {"statusMilestone": "in_transit",
+                     "sender": {"city": "Pune"},
+                     "recipient": {"city": "Hyderabad"}},
+        "events": [
+            {"status": "Arrived", "statusMilestone": "in_transit",
+             "occurrenceDatetime": "2026-12-24T20:00:00Z",
+             "location": "Hyderabad", "courierCode": "delhivery"},
+            {"status": "Picked up", "statusMilestone": "in_transit",
+             "occurrenceDatetime": "2026-12-24T08:00:00Z",
+             "location": "Pune", "courierCode": "delhivery"}]})
+    assert [p["city"] for p in r["routePoints"]] == ["Pune", "Hyderabad"]
+    assert r["destinationCity"] == "Hyderabad"

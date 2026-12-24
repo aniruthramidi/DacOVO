@@ -52,10 +52,11 @@ uvicorn app.main:app --reload --port 8000
 Check: open http://localhost:8000/api/health → `{"ok": true, ...}`
 Tests: `python -m pytest -q`
 
-For the phone to reach the backend, set **Settings → Backend URL** in the
-app to your Mac's LAN IP, e.g. `http://192.168.1.5:8000`
-(find it with `ipconfig getifaddr en0`). Default is `http://localhost:8000`
-(simulator/web only). Also run uvicorn with `--host 0.0.0.0` so the phone
+Default Backend URL is the live backend
+`https://trackly-beta-three.vercel.app` — no setup needed. For local
+dev, set **Settings → Backend URL** to your Mac's LAN IP, e.g.
+`http://192.168.1.5:8000` (find it with `ipconfig getifaddr en0`), and
+run uvicorn with `--host 0.0.0.0` so the phone
 can connect: `uvicorn app.main:app --reload --host 0.0.0.0 --port 8000`.
 
 ## Live tracking (4 free providers, fallback chain)
@@ -141,15 +142,18 @@ resets on cold start until a real DB is added).
      `.env`, never in git/chat/app)
    - Optional: `TRACE_API_KEY`, `SHIP24_API_KEY`, `LASTSCANNED_API_KEY`
      (ShipTrack needs no key)
-4. **Deploy.** You get a URL like `https://trackly-xxxx.vercel.app`.
-   Check `https://<your-url>/api/health` → `{"ok": true, ...}`.
+4. **Deploy.** Live URL: `https://trackly-beta-three.vercel.app`.
+   Check `https://trackly-beta-three.vercel.app/api/health` → `{"ok": true, ...}`
+   (root `/` also returns service info).
 5. Google Cloud Console → Credentials → Trackly Backend OAuth client →
    add Authorized redirect URI:
    `https://<your-url>/api/gmail/auth/callback`
 6. Vercel → Project → Settings → Environment Variables → add
    `GOOGLE_REDIRECT_URI=https://<your-url>/api/gmail/auth/callback`
    → Deployments → **Redeploy** (env changes need a redeploy).
-7. In the app: **Settings → Backend URL** = `https://<your-url>`.
+7. In the app the default Backend URL is already
+   `https://trackly-beta-three.vercel.app` (old localhost default
+   auto-migrates).
 
 Every push to GitHub `main` auto-redeploys after that.
 

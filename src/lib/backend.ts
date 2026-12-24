@@ -2,15 +2,20 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { Status } from "./parcels";
 
 /** Backend base URL, editable in Settings (persisted).
- * Default localhost works in simulator/web; on a real phone use your
- * Mac's LAN IP, e.g. http://192.168.1.5:8000 (ipconfig getifaddr en0). */
-export const DEFAULT_BACKEND_URL = "http://localhost:8000";
+ * Default is the live Vercel backend; for local dev set your Mac's
+ * LAN IP in Settings, e.g. http://192.168.1.5:8000. */
+export const DEFAULT_BACKEND_URL = "https://trackly-beta-three.vercel.app";
+const OLD_DEFAULT_BACKEND_URL = "http://localhost:8000";
 const KEY = "trackly.backendUrl.v1";
 let cached: string | null = null;
 
 export async function getBackendUrl(): Promise<string> {
   if (cached) return cached;
-  cached = (await AsyncStorage.getItem(KEY)) || DEFAULT_BACKEND_URL;
+  const stored = await AsyncStorage.getItem(KEY);
+  if (!stored || stored === OLD_DEFAULT_BACKEND_URL) {
+    cached = DEFAULT_BACKEND_URL;
+    if (stored) await AsyncStorage.setItem(KEY, cached);
+  } else cached = stored;
   return cached;
 }
 export async function setBackendUrl(url: string): Promise<string> {
@@ -50,7 +55,7 @@ async function call(path: string, init?: RequestInit): Promise<TrackingOutcome> 
     return { ok: false, notConfigured: r.status === 503, message };
   } catch {
     return { ok: false, notConfigured: false,
-      message: "Backend not reachable. Start it on your Mac and set the Backend URL in Settings to your Mac's LAN IP." };
+      message: "Backend not reachable. Check your connection, or set Backend URL in Settings." };
   }
 }
 

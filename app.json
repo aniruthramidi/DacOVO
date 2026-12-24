@@ -18,7 +18,8 @@
       "infoPlist": {
         "CADisableMinimumFrameDurationOnPhone": true,
         "ITSAppUsesNonExemptEncryption": false
-      }
+      },
+      "deploymentTarget": "17.0"
     },
     "name": "Trackly",
     "orientation": "default",

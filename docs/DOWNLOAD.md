@@ -9,8 +9,8 @@ Flipkart, Xpressbees, Shadowfax and more — with Gmail auto-import,
 courier route cities, hourly refresh and private notifications.
 
 [![PWA](https://img.shields.io/badge/PWA-Live_now-00E5FF?style=for-the-badge&logo=googlechrome&logoColor=black)](https://trackly-pwa.vercel.app)
-[![iOS IPA](https://img.shields.io/badge/iOS-IPA_sideload-000000?style=for-the-badge&logo=apple&logoColor=white)](#-ios--ipa-sideload-altstoresidestore)
-[![Android APK](https://img.shields.io/badge/Android-APK_coming_soon-3DDC84?style=for-the-badge&logo=android&logoColor=black)](#-android--apk-coming-soon)
+[![iOS IPA](https://img.shields.io/badge/iOS-IPA_12.3_MB-000000?style=for-the-badge&logo=apple&logoColor=white)](#-ios--ipa-sideload-altstoresidestore)
+[![Android APK](https://img.shields.io/badge/Android-APK_88_MB-3DDC84?style=for-the-badge&logo=android&logoColor=black)](#-android--direct-apk-install)
 [![Discord](https://img.shields.io/badge/Discord-Join_support-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/AHTXnRV5Xb)
 
 **No app store. No account needed to start. Free.**
@@ -21,11 +21,11 @@ courier route cities, hourly refresh and private notifications.
 
 ## 🚀 Pick your download
 
-| Platform | Download | Install time | Notes |
-|---|---|---|---|
-| 🌐 **iPhone / Android / Desktop** | [**Open Trackly PWA →**](https://trackly-pwa.vercel.app) | 10 seconds | Recommended for most people |
-| 🍎 **iPhone / iPad** | `Trackly.ipa` from [Releases](https://github.com/aniruthramidi/Trackly/releases) | 5 minutes | AltStore / SideStore sideload, re-sign every 7 days |
-| 🤖 **Android** | `trackly.apk` | — | **Coming soon** — use the PWA meanwhile |
+| Platform | Download | Size | Install time | Notes |
+|---|---|---|---|---|
+| 🌐 **iPhone / Android / Desktop** | [**Open Trackly PWA →**](https://trackly-pwa.vercel.app) | — | 10 seconds | Recommended for most people, auto-updates |
+| 🍎 **iPhone / iPad** | [`Trackly.ipa`](https://github.com/aniruthramidi/Trackly/releases/tag/v1.0.0) | 12.3 MB | 5 minutes | AltStore / SideStore sideload, re-sign every 7 days |
+| 🤖 **Android** | [`Trackly.apk`](https://github.com/aniruthramidi/Trackly/releases/tag/v1.0.0) | 88 MB | 1 minute | Direct install, no Play Store needed |
 
 ---
 
@@ -59,7 +59,7 @@ ID limit) — AltStore/SideStore can refresh it automatically over Wi-Fi.
 This is normal for sideloading, not a Trackly bug.
 
 1. Install [AltStore](https://altstore.io) or [SideStore](https://sidestore.io) on your iPhone (follow their setup guide once)
-2. Download **`Trackly.ipa`** from the [latest Release](https://github.com/aniruthramidi/Trackly/releases)
+2. Download **`Trackly.ipa`** (12.3 MB) from the [latest Release](https://github.com/aniruthramidi/Trackly/releases/tag/v1.0.0)
 3. Open AltStore/SideStore → **My Apps** → **＋** → select `Trackly.ipa`
 4. Sign in with your Apple ID when asked → Trackly installs
 5. Keep AltServer/SideStore refresh on so it re-signs before day 7
@@ -69,16 +69,27 @@ This is normal for sideloading, not a Trackly bug.
 
 ---
 
-## 🤖 Android — APK coming soon
+## 🤖 Android — direct APK install
 
-The signed APK is being prepared and will be attached to the
-[Releases](https://github.com/aniruthramidi/Trackly/releases) page.
-Until then, the [PWA](#-pwa--recommended-works-everywhere) gives the
-full Trackly experience on Android.
+Download **`Trackly.apk`** (88 MB) from the
+[v1.0.0 Release](https://github.com/aniruthramidi/Trackly/releases/tag/v1.0.0)
+— scroll to **Assets** at the bottom of the release page.
 
-When it lands: download `trackly.apk` → tap it → allow
-**Install unknown apps** for your browser/files app → **Install**.
-Updates install over the old version — your parcels stay.
+1. Tap the downloaded **`Trackly.apk`** (in Chrome's download bar, or
+   **Files → Downloads**)
+2. Android will warn about installing from your browser/files app —
+   tap **Settings** → turn on **Allow from this source**
+   (**Install unknown apps**) → go back
+3. Tap **Install** → **Open**
+4. If Play Protect asks, tap **Install anyway** — Trackly is distributed
+   directly from GitHub, not the Play Store, so this prompt is expected
+
+> Updates: download the newer `Trackly.apk` and install it over the old
+> version — your parcels and settings stay. Only install APKs from this
+> GitHub repo; never from random sites claiming to be Trackly.
+
+Prefer no download? The [PWA](#-pwa--recommended-works-everywhere) gives
+the full Trackly experience on Android too.
 
 ---
 

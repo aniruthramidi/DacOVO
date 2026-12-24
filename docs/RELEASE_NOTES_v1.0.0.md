@@ -1,5 +1,5 @@
 <!-- Copy everything below into the GitHub Release description for tag v1.0.0.
-     Attach Trackly.ipa (and trackly.apk when ready) as release assets. -->
+     Attach Trackly.ipa (12.3 MB) and Trackly.apk (88 MB) as release assets. -->
 
 <div align="center">
 
@@ -8,6 +8,8 @@
 ### Every parcel, tracked.
 
 [![PWA](https://img.shields.io/badge/PWA-Live_now-00E5FF?style=for-the-badge&logo=googlechrome&logoColor=black)](https://trackly-pwa.vercel.app)
+[![iOS IPA](https://img.shields.io/badge/iOS-IPA_12.3_MB-000000?style=for-the-badge&logo=apple&logoColor=white)](#-download)
+[![Android APK](https://img.shields.io/badge/Android-APK_88_MB-3DDC84?style=for-the-badge&logo=android&logoColor=black)](#-download)
 [![Discord](https://img.shields.io/badge/Discord-Join_support-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/AHTXnRV5Xb)
 
 </div>
@@ -17,11 +19,11 @@ free on every platform, no app store needed.
 
 ## 🚀 Download
 
-| Platform | How |
-|---|---|
-| 🌐 **iPhone / Android / Desktop** | [**Open the PWA →**](https://trackly-pwa.vercel.app) — iPhone: Safari → Share → **Add to Home Screen** · Android: Chrome → **Install app** |
-| 🍎 **iPhone / iPad (native)** | Download **`Trackly.ipa`** below → sideload with [AltStore](https://altstore.io) / [SideStore](https://sidestore.io) (signs with your Apple ID, refresh every 7 days) |
-| 🤖 **Android (native)** | APK **coming soon** — use the PWA meanwhile |
+| Platform | Download | Size | How |
+|---|---|---|---|
+| 🌐 **iPhone / Android / Desktop** | [**Open the PWA →**](https://trackly-pwa.vercel.app) | — | iPhone: Safari → Share → **Add to Home Screen** · Android: Chrome → **Install app** |
+| 🍎 **iPhone / iPad (native)** | **`Trackly.ipa`** below | 12.3 MB | Sideload with [AltStore](https://altstore.io) / [SideStore](https://sidestore.io) (signs with your Apple ID, refresh every 7 days) |
+| 🤖 **Android (native)** | **`Trackly.apk`** below | 88 MB | Tap the APK → allow **Install unknown apps** for your browser/files app → **Install** (Play Protect: **Install anyway**) |
 
 📖 Full install guide: [docs/DOWNLOAD.md](https://github.com/aniruthramidi/Trackly/blob/main/docs/DOWNLOAD.md)
 

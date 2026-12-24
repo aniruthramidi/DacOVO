@@ -7,15 +7,15 @@ Blue Dart, DTDC, Ekart, India Post, Amazon, Flipkart, Xpressbees, Shadowfax.
 ## ⬇️ Download Trackly
 
 [![PWA](https://img.shields.io/badge/PWA-Live_now-00E5FF?style=for-the-badge&logo=googlechrome&logoColor=black)](https://trackly-pwa.vercel.app)
-[![iOS IPA](https://img.shields.io/badge/iOS-IPA_sideload-000000?style=for-the-badge&logo=apple&logoColor=white)](docs/DOWNLOAD.md#-ios--ipa-sideload-altstoresidestore)
-[![Android APK](https://img.shields.io/badge/Android-APK_coming_soon-3DDC84?style=for-the-badge&logo=android&logoColor=black)](docs/DOWNLOAD.md#-android--apk-coming-soon)
+[![iOS IPA](https://img.shields.io/badge/iOS-IPA_12.3_MB-000000?style=for-the-badge&logo=apple&logoColor=white)](docs/DOWNLOAD.md#-ios--ipa-sideload-altstoresidestore)
+[![Android APK](https://img.shields.io/badge/Android-APK_88_MB-3DDC84?style=for-the-badge&logo=android&logoColor=black)](docs/DOWNLOAD.md#-android--direct-apk-install)
 [![Discord](https://img.shields.io/badge/Discord-Join_support-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/AHTXnRV5Xb)
 
-| Platform | Download |
-|---|---|
-| 🌐 iPhone / Android / Desktop | [**Open the PWA →**](https://trackly-pwa.vercel.app) — iPhone: Safari → Share → **Add to Home Screen** · Android: Chrome → **Install app** |
-| 🍎 iPhone / iPad | `Trackly.ipa` from [Releases](https://github.com/aniruthramidi/Trackly/releases) → AltStore/SideStore sideload (7-day re-sign) |
-| 🤖 Android | APK coming soon — use the PWA meanwhile |
+| Platform | Download | Size |
+|---|---|---|
+| 🌐 iPhone / Android / Desktop | [**Open the PWA →**](https://trackly-pwa.vercel.app) — iPhone: Safari → Share → **Add to Home Screen** · Android: Chrome → **Install app** | — |
+| 🍎 iPhone / iPad | [`Trackly.ipa`](https://github.com/aniruthramidi/Trackly/releases/tag/v1.0.0) → AltStore/SideStore sideload (7-day re-sign) | 12.3 MB |
+| 🤖 Android | [`Trackly.apk`](https://github.com/aniruthramidi/Trackly/releases/tag/v1.0.0) → tap it, allow **Install unknown apps**, Install | 88 MB |
 
 Full guide: [docs/DOWNLOAD.md](docs/DOWNLOAD.md) ·
 Privacy: https://trackly-pwa.vercel.app/privacy.html ·

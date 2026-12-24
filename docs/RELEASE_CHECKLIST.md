@@ -20,6 +20,21 @@
       memoized cards, native-driver animations, tuned FlatList
 - [x] iPhone Duo / foldable / tablet: responsive 2-column wide layout,
       landscape allowed, Dynamic Island/notch safe areas
+- [x] Native ios/ + android/ folders committed (binaries regenerated
+      by one-time `npx expo prebuild --platform all --no-install`)
+- [x] Hourly courier refresh, change-only updates, private local
+      notifications (hide-details default, quiet hours)
+- [x] User isolation + IDOR tests, session rotation on login
+- [x] Trackly AI on-device delivery/delay prediction (no external AI)
+- [x] Support: Discord linked; WhatsApp link still to add
+- [x] Liquid Glass toggle, 10 accent colours, AMOLED
+
+## Launch verdict (audited 2026-12-24)
+Code-complete for a closed beta / manual-tracking launch. NOT ready
+for public store launch until the account steps + blockers below are
+done. Live backend verified: health ok, gmailConfigured true,
+persistent FALSE (Supabase env not added yet), docs/openapi 404,
+security headers present, unauthenticated parcels 401.
 
 ## Accounts only you can do (exact steps)
 1. Expo (free): `npm i -g eas-cli && eas login && eas init`

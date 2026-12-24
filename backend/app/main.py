@@ -1,4 +1,5 @@
 from __future__ import annotations
+from typing import Optional
 """Trackly backend. Run: uvicorn app.main:app --reload --port 8000"""
 import os, sqlite3, time, uuid
 from fastapi import FastAPI, HTTPException
@@ -20,7 +21,7 @@ def db():
     return conn
 
 class ParcelIn(BaseModel):
-    tracking_id: str; courier: str = "Other"; item: str | None = None
+    tracking_id: str; courier: str = "Other"; item: Optional[str] = None
     status: str = "shipped"; source: str = "manual"
 class EmailIn(BaseModel):
     subject: str = ""; body: str = ""; sender: str = ""
@@ -106,8 +107,8 @@ def gmail_sync():
 # --- Ship24 live tracking (key only in backend/.env: SHIP24_API_KEY) ---
 class Ship24TrackIn(BaseModel):
     trackingNumber: str
-    courierCode: str | None = None
-    courier: str | None = None
+    courierCode: Optional[str] = None
+    courier: Optional[str] = None
 
 def _ship24(fn):
     try:
@@ -149,9 +150,9 @@ def ship24_refresh(tracking_number: str):
 # routes above keep working.
 class TrackingTrackIn(BaseModel):
     trackingNumber: str
-    courierCode: str | None = None
-    courier: str | None = None
-    provider: str | None = None
+    courierCode: Optional[str] = None
+    courier: Optional[str] = None
+    provider: Optional[str] = None
 
 def _tracking(fn):
     try:
@@ -172,6 +173,6 @@ def tracking_track(payload: TrackingTrackIn):
         payload.provider))
 
 @app.get("/api/tracking/track/{tracking_number}")
-def tracking_refresh(tracking_number: str, courier: str | None = None):
+def tracking_refresh(tracking_number: str, courier: Optional[str] = None):
     return _tracking(lambda: tracking.track(tracking_number,
                                              courier_name=courier))

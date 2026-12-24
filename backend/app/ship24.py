@@ -1,4 +1,5 @@
 from __future__ import annotations
+from typing import Optional
 """Ship24 Tracking API client (https://docs.ship24.com/).
 
 Docs facts used:
@@ -65,7 +66,7 @@ def status() -> dict:
             "key in dashboard.ship24.com/integrations/api-keys)"}
 
 
-def _transport(method: str, url: str, headers: dict, body: bytes | None):
+def _transport(method: str, url: str, headers: dict, body: Optional[bytes]):
     req = urllib.request.Request(url, data=body, headers=headers, method=method)
     try:
         with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
@@ -79,7 +80,7 @@ def _transport(method: str, url: str, headers: dict, body: bytes | None):
         raise Ship24Error(502, f"Ship24 unreachable: {e.reason if hasattr(e,'reason') else e}")
 
 
-def _call(method: str, path: str, payload: dict | None = None, transport=None):
+def _call(method: str, path: str, payload: Optional[dict] = None, transport=None):
     key = os.environ.get("SHIP24_API_KEY", "").strip()
     if not key:
         raise Ship24Error(503, status()["reason"])
@@ -96,8 +97,8 @@ def _call(method: str, path: str, payload: dict | None = None, transport=None):
     return data or {}
 
 
-def create_tracker(tracking_number: str, courier_code: str | None = None,
-                   courier_name: str | None = None, transport=None) -> dict:
+def create_tracker(tracking_number: str, courier_code: Optional[str] = None,
+                   courier_name: Optional[str] = None, transport=None) -> dict:
     payload: dict = {"trackingNumber": tracking_number.strip(),
                      "destinationCountryCode": "IN"}
     code = courier_code or COURIER_CODES.get((courier_name or "").strip().lower())
@@ -129,8 +130,8 @@ def list_couriers(transport=None) -> list[dict]:
             for c in (data.get("data") or {}).get("couriers") or []]
 
 
-def track(tracking_number: str, courier_code: str | None = None,
-          courier_name: str | None = None, transport=None) -> dict:
+def track(tracking_number: str, courier_code: Optional[str] = None,
+          courier_name: Optional[str] = None, transport=None) -> dict:
     """Create tracker (idempotent) then fetch its results."""
     tracker = create_tracker(tracking_number, courier_code, courier_name, transport)
     if tracker.get("trackerId"):

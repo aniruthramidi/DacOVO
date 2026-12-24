@@ -1,4 +1,5 @@
 from __future__ import annotations
+from typing import Optional
 """Unified live tracking: ShipTrack -> Trace -> Ship24 -> LastScanned.
 
 Free allowances (as listed by Aniruth; verified on provider pages
@@ -106,7 +107,7 @@ def status() -> dict:
             "order": order()}
 
 
-def _transport(method: str, url: str, headers: dict, body: bytes | None):
+def _transport(method: str, url: str, headers: dict, body: Optional[bytes]):
     req = urllib.request.Request(url, data=body, headers=headers, method=method)
     try:
         with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
@@ -172,7 +173,7 @@ TRACE_STATUS = {"pending": "ordered", "in_transit": "shipped",
                 "delivered": "delivered", "exception": "exception"}
 
 
-def trace_track(tracking_number: str, courier_name: str | None = None,
+def trace_track(tracking_number: str, courier_name: Optional[str] = None,
                 transport=None) -> dict:
     key = _key("trace")
     if not key:
@@ -275,7 +276,7 @@ SHIPTRACK_STATUS = {"pending": "ordered", "picked_up": "shipped",
                     "returned": "exception"}
 
 
-def shiptrack_track(tracking_number: str, courier_name: str | None = None,
+def shiptrack_track(tracking_number: str, courier_name: Optional[str] = None,
                     transport=None) -> dict:
     slug = SHIPTRACK_SLUGS.get((courier_name or "").strip().lower())
     if not slug:
@@ -319,9 +320,9 @@ def normalize_shiptrack(data: dict, slug: str = "") -> dict:
     return result
 
 # --- Unified fallback ------------------------------------------------------
-def track(tracking_number: str, courier_code: str | None = None,
-          courier_name: str | None = None, provider: str | None = None,
-          transports: dict | None = None) -> dict:
+def track(tracking_number: str, courier_code: Optional[str] = None,
+          courier_name: Optional[str] = None, provider: Optional[str] = None,
+          transports: Optional[dict] = None) -> dict:
     """Try configured providers in order; first real success wins."""
     transports = transports or {}
     names = [provider] if provider in PROVIDERS else order()

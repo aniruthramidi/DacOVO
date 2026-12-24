@@ -1,4 +1,5 @@
 from __future__ import annotations
+from typing import Optional
 """Extract parcel info from shipping-email text.
 
 Pure functions, no network. Patterns cover common Indian senders:
@@ -44,7 +45,7 @@ STATUS_WORDS = [
     ("order placed", "ordered"), ("ordered", "ordered"),
 ]
 
-def detect_courier(text: str, sender: str = "") -> str | None:
+def detect_courier(text: str, sender: str = "") -> Optional[str]:
     hay = f"{sender} {text}".lower()
     for key, name in SENDERS:
         if key in hay:
@@ -63,7 +64,7 @@ def detect_status(text: str) -> str:
             return status
     return "shipped"
 
-def parse_email(subject: str = "", body: str = "", sender: str = "") -> dict | None:
+def parse_email(subject: str = "", body: str = "", sender: str = "") -> Optional[dict]:
     text = f"{subject}\n{body}"
     courier = detect_courier(text, sender)
     tracking_id = None

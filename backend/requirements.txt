@@ -1,5 +1,6 @@
-fastapi
-uvicorn
-pydantic
+# Pinned ranges: reproducible deploys, Python 3.9+ compatible.
+fastapi>=0.115,<0.116
+uvicorn>=0.30,<0.31
+pydantic>=2.9,<2.10
 psycopg[binary]>=3.2,<3.3
 cryptography>=42,<46

@@ -6,7 +6,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { applyShip24, blockTrackingIds, etaFor, loadParcels, markDelivered, Parcel,
   saveParcels, statusColor, STATUS_LABEL, STATUS_PROGRESS,
   undoManualDelivered } from "@/lib/parcels";
-import { shareLink } from "@/lib/features";
+import { shareLink, SHARE_LINK_WARNING } from "@/lib/features";
 import { NOT_CONFIGURED_MSG, trackingRefresh } from "@/lib/backend";
 import { distanceKm, findCity } from "@/lib/cities";
 import { predictDelivery, type AiAggregates } from "@/lib/tracklyAi";
@@ -139,7 +139,13 @@ export default function Detail() {
         } }]);
   }
 
-  async function shareParcel() {
+  function shareParcel() {
+    if (!p) return;
+    Alert.alert("Share tracking link?", SHARE_LINK_WARNING,
+      [{ text: "Cancel", style: "cancel" },
+       { text: "Share", onPress: () => { void doShareParcel(); } }]);
+  }
+  async function doShareParcel() {
     if (!p) return;
     const text = `${p.item} — ${STATUS_LABEL[p.status]}`
       + `${current ? ` · in ${current.name}` : ""}\n`

@@ -153,13 +153,17 @@ export default function ImportScreen() {
     const fresh = chosen.filter((c) => !existing.has(normalizeTrackingId(c.trackingId)));
     await saveParcels([...fresh.map((c) => candidateToParcel(c)), ...parcels]);
     const otps = chosen.filter((c) => c.otp);
+    let otpSaved = false;
     if (otps.length) {
-      const vault = await loadOtps();
-      await saveOtps([...otps.map((c) => ({ id: uid(),
-        label: `${c.courier} delivery OTP`, trackingId: c.trackingId,
-        code: c.otp!, at: new Date().toISOString() })), ...vault]);
+      try {
+        const vault = await loadOtps();
+        await saveOtps([...otps.map((c) => ({ id: uid(),
+          label: `${c.courier} delivery OTP`, trackingId: c.trackingId,
+          code: c.otp!, at: new Date().toISOString() })), ...vault]);
+        otpSaved = true;
+      } catch { /* encrypted vault unavailable — never plaintext */ }
     }
-    Alert.alert("Added", `${fresh.length} parcel(s) added${otps.length ? ", OTP saved to vault" : ""}.`,
+    Alert.alert("Added", `${fresh.length} parcel(s) added${otpSaved ? ", OTP saved to encrypted vault" : otps.length ? ". OTP was not saved (encrypted vault unavailable in this browser)" : ""}.`,
       [{ text: "View parcels", onPress: () => router.navigate("/") }]);
     setCandidates([]); setText(""); setDone(false);
   }

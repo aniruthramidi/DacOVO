@@ -23,14 +23,22 @@
 - 🧮 **Shipping estimator** — estimated courier prices (Cheapest/Fastest)
   before you send. Live Shiprocket rates when pincode→pincode and `SHIPROCKET_EMAIL`/`SHIPROCKET_PASSWORD` are set in backend env; otherwise a clearly labelled estimate.
 - 📷 **Barcode / QR scan** — scan a label to add a parcel; on-device only.
-- 💬 **Import anything** — paste WhatsApp/SMS, screenshot, or voice;
-  Dacovo extracts the tracking ID (animated) and asks before adding.
-  Built-in **scam detector** for fake delivery messages.
-- 🛠 **Tools** — share tracking link, family sharing, COD reminder,
+- 💬 **Import anything** — paste WhatsApp/SMS text (Dacovo cannot read
+  your messages automatically), screenshot OCR or web voice where the
+  device/browser supports it; Dacovo extracts the tracking ID
+  (animated) and asks before adding. Built-in **scam detector** for
+  fake delivery messages.
+- 🛠 **Tools** — share tracking link (anyone with the link sees status;
+  OTP/COD/address are never included), family sharing, COD reminder,
   returns, delivery calendar + price watch, courier ratings, address
-  book, OTP vault, pincode serviceability, compare couriers, pickup
-  drafts, Hindi/Telugu/Tamil, widget snapshot, Premium ₹99.
-- 👤 **Account or guest** — sign up/sign in, or use everything as guest.
+  book, OTP vault (secure storage native, AES-GCM encrypted on web),
+  pincode serviceability (indicative unless live rates are configured),
+  compare couriers, pickup **drafts** (booking not placed yet),
+  Hindi/Telugu/Tamil for key screens, widget snapshot, Premium ₹99
+  (trial UI only until store billing launches — nothing is charged).
+- 👤 **Account or guest** — sign up/sign in or use everything as guest.
+  Forgot password? Reset with a one-time recovery code shown once at
+  signup (save it — there is no email reset link).
 - 🤖 **Dacovo AI** — on-device delivery estimate and delay risk.
 - 🎨 **Your look** — Light / Dark / AMOLED black, 10 accent colours,
   Liquid Glass toggle.
@@ -39,18 +47,21 @@
 
 ## ⬇️ Download
 
-**[⬇️ Download Dacovo — latest release](https://github.com/aniruthramidi/XkargO/releases/latest)**
+**[⬇️ Download Dacovo — latest release](https://github.com/aniruthramidi/DacOVO/releases/latest)**
 
-Current version: **v1.2.0** (in PWA testing; release planned 2026-12-26) —
-see [CHANGELOG.md](CHANGELOG.md) and
-[release notes](docs/RELEASE_NOTES_v1.2.0.md).
+Current version: **v1.3.0** in PWA testing — see
+[CHANGELOG.md](CHANGELOG.md) and
+[release notes](docs/RELEASE_NOTES_v1.3.0.md).
+The downloadable APK/IPA below are still the **v1.1.0** native builds
+(file names predate the Dacovo name); fresh v1.3.0 APK/IPA builds are
+pending device rebuild/testing, so use the PWA for the latest features.
 
 | Platform | Link |
 |---|---|
 | 🌐 Web / PWA (any phone) | [**Open Dacovo**](https://trackly-pwa.vercel.app) |
-| 🤖 Android | [**Dacovo.apk**](https://github.com/aniruthramidi/XkargO/releases/download/v1.1.0/Xkargo.apk) |
-| 🍎 iPhone / iPad | [**Dacovo.ipa**](https://github.com/aniruthramidi/XkargO/releases/download/v1.1.0/Xkargo.ipa) |
-| 🎬 iOS install tutorial | [**Watch the video**](https://github.com/aniruthramidi/XkargO/releases/download/v1.1.0/xkargo-ipa-install-tutorial-screenrec.mp4) |
+| 🤖 Android | [**Dacovo.apk**](https://github.com/aniruthramidi/DacOVO/releases/download/v1.1.0/Xkargo.apk) |
+| 🍎 iPhone / iPad | [**Dacovo.ipa**](https://github.com/aniruthramidi/DacOVO/releases/download/v1.1.0/Xkargo.ipa) |
+| 🎬 iOS install tutorial | [**Watch the video**](https://github.com/aniruthramidi/DacOVO/releases/download/v1.1.0/xkargo-ipa-install-tutorial-screenrec.mp4) |
 
 ## Install
 
@@ -62,7 +73,7 @@ see [CHANGELOG.md](CHANGELOG.md) and
 - **iOS IPA:** the IPA is unsigned, so install it with AltStore/SideStore
   using your own Apple ID (refreshes every 7 days). Full step-by-step:
   [detailed IPA guide](docs/DOWNLOAD.md#-ios--install-the-ipa-detailed-guide)
-  or watch the [tutorial video](https://github.com/aniruthramidi/XkargO/releases/download/v1.1.0/xkargo-ipa-install-tutorial-screenrec.mp4).
+  or watch the [tutorial video](https://github.com/aniruthramidi/DacOVO/releases/download/v1.1.0/xkargo-ipa-install-tutorial-screenrec.mp4).
 
 More detail: [docs/DOWNLOAD.md](docs/DOWNLOAD.md) ·
 Support: [Discord](https://discord.gg/AHTXnRV5Xb) ·
@@ -82,13 +93,13 @@ Contributors welcome — start here:
 - 📖 [Contributing guide](CONTRIBUTING.md) — setup, branches, checks, credit
 - 🗺️ [Roadmap](docs/ROADMAP.md) — project structure and what's next
 - 💬 [Discord](https://discord.gg/AHTXnRV5Xb) — questions and ideas
-- 🐛 [Issues](https://github.com/aniruthramidi/XkargO/issues) — bugs and features
+- 🐛 [Issues](https://github.com/aniruthramidi/DacOVO/issues) — bugs and features
 
 Quick start:
 
 ```bash
-git clone https://github.com/aniruthramidi/XkargO.git
-cd XkargO
+git clone https://github.com/aniruthramidi/DacOVO.git
+cd DacOVO
 npm install --legacy-peer-deps
 npx expo start -c        # scan the QR code with Expo Go
 ```

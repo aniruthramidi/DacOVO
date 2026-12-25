@@ -63,8 +63,9 @@ export function Field({ label, ...props }: { label: string } &
   );
 }
 
-export function Btn({ label, onPress, ghost, disabled, icon, busy }: {
+export function Btn({ label, onPress, ghost, disabled, icon, busy, accessibilityLabel }: {
   label: string; onPress: () => void; ghost?: boolean; disabled?: boolean;
+  accessibilityLabel?: string;
   icon?: React.ComponentProps<typeof Ionicons>["name"]; busy?: boolean;
 }) {
   const { colors } = useTheme();
@@ -76,7 +77,7 @@ export function Btn({ label, onPress, ghost, disabled, icon, busy }: {
     <Animated.View style={{ transform: [{ scale }] }}>
       <Pressable onPress={onPress} disabled={disabled || busy}
         onPressIn={() => press(0.97)} onPressOut={() => press(1)}
-        accessibilityRole="button" accessibilityLabel={label}
+        accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label}
         accessibilityState={{ disabled: !!(disabled || busy), busy: !!busy }}
         style={({ pressed }) => [ghost ? s.btnGhost : s.btn,
           (pressed || disabled) && { opacity: disabled ? 0.45 : 0.85 }]}>
@@ -91,11 +92,14 @@ export function Btn({ label, onPress, ghost, disabled, icon, busy }: {
   );
 }
 
-export function Chip({ label, on, onPress }: { label: string; on?: boolean; onPress: () => void }) {
+export function Chip({ label, on, onPress, accessibilityLabel }: {
+  label: string; on?: boolean; onPress: () => void; accessibilityLabel?: string;
+}) {
   const { colors } = useTheme();
   const s = useMemo(() => makeStyles(colors), [colors]);
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label}
+    <Pressable onPress={onPress} accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ selected: !!on }}
       style={({ pressed }) => [s.chip, on && s.chipOn, pressed && { opacity: 0.7 }]}>
       <Text style={[s.chipT, on && s.chipTOn]}>{label}</Text>

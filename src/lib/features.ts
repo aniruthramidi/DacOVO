@@ -111,6 +111,10 @@ export function candidateToParcel(c: ImportCandidate, source: Parcel["source"] =
 }
 
 // ---------- 2. Share link (self-contained, no server copy) ----------
+// Allowlist only: tracking ID, courier, item, status, ETA, cities.
+// OTP, COD/amount, address, phone, order ID and email are NEVER included.
+export const SHARE_LINK_WARNING =
+  "Anyone with this link can see the tracking ID, item, status and cities in it. OTP, COD amount and address are not included. Share only with people you trust.";
 export interface SharedParcel { t: string; c: string; i: string; s: string; e: string; from?: string; to?: string; now?: string }
 const b64 = (s: string) => Platform.OS === "web" && typeof btoa !== "undefined"
   ? btoa(unescape(encodeURIComponent(s))) : encodeURIComponent(s);
@@ -225,26 +229,109 @@ export function courierRatingSummary(ratings: Rating[], parcels: Parcel[]) {
   }).sort((a, b) => (b.avg ?? 0) - (a.avg ?? 0));
 }
 
-// ---------- 14. OTP vault (SecureStore native; web = masked local) ----------
+// ---------- 14. OTP vault ----------
+// Native: expo-secure-store (Keychain/Keystore). Web/PWA: AES-GCM
+// ciphertext in localStorage with a non-extractable device key in
+// IndexedDB — never plaintext. Legacy plaintext (v1) is migrated to
+// encrypted storage on first load and then deleted. If WebCrypto /
+// IndexedDB is unavailable, saving is refused rather than falling
+// back to plaintext. Note: this protects against casual storage
+// inspection, not against a script running on this origin.
 export interface OtpEntry { id: string; label: string; trackingId?: string; code: string; at: string }
-const OTP_KEY = "dacovo.otpVault.v1";
-async function secureGet(): Promise<string | null> {
-  if (Platform.OS !== "web") {
-    try { const S = await import("expo-secure-store"); return await S.getItemAsync(OTP_KEY); } catch { /* fall through */ }
-  }
-  return AsyncStorage.getItem(OTP_KEY);
+const OTP_KEY = "dacovo.otpVault.v1";        // legacy plaintext / native key
+const OTP_ENC_KEY = "dacovo.otpVault.enc.v2"; // web ciphertext
+export const otpVaultWarning = (): string | null => Platform.OS === "web"
+  ? "On the web/PWA, OTPs are encrypted on this device (AES-GCM) and never stored in plain text. Anyone with this unlocked browser profile could still open the vault — delete OTPs after delivery and never share an OTP with a caller."
+  : null;
+
+const bytesToB64 = (b: Uint8Array) => btoa(String.fromCharCode(...b));
+const b64ToBytes = (s: string) =>
+  Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+
+function idb<T>(mode: IDBTransactionMode,
+    run: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open("dacovo-vault", 1);
+    open.onupgradeneeded = () => open.result.createObjectStore("keys");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const tx = open.result.transaction("keys", mode);
+      const req = run(tx.objectStore("keys"));
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+      tx.oncomplete = () => open.result.close();
+    };
+  });
 }
-async function secureSet(v: string): Promise<void> {
-  if (Platform.OS !== "web") {
-    try { const S = await import("expo-secure-store"); await S.setItemAsync(OTP_KEY, v); return; } catch { /* fall through */ }
+async function webVaultKey(): Promise<CryptoKey> {
+  if (typeof crypto === "undefined" || !crypto.subtle
+      || typeof indexedDB === "undefined") {
+    throw new Error("Encrypted OTP vault is unavailable in this browser, "
+      + "so the OTP was not saved in plain text.");
   }
-  await AsyncStorage.setItem(OTP_KEY, v);
+  const existing = await idb<CryptoKey | undefined>("readonly",
+    (store) => store.get("otp"));
+  if (existing) return existing;
+  const key = await crypto.subtle.generateKey(
+    { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+  await idb("readwrite", (store) => store.put(key, "otp"));
+  return key;
+}
+async function webEncrypt(plain: string): Promise<string> {
+  const key = await webVaultKey();
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const data = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key,
+    new TextEncoder().encode(plain));
+  return JSON.stringify({ v: 2, iv: bytesToB64(iv),
+    data: bytesToB64(new Uint8Array(data)) });
+}
+async function webDecrypt(raw: string): Promise<string> {
+  const obj = JSON.parse(raw) as { iv: string; data: string };
+  const key = await webVaultKey();
+  const plain = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: b64ToBytes(obj.iv) }, key, b64ToBytes(obj.data));
+  return new TextDecoder().decode(plain);
+}
+async function nativeSecure() {
+  const S = await import("expo-secure-store");
+  if (!(await S.isAvailableAsync())) throw new Error("Secure storage unavailable");
+  return S;
 }
 export async function loadOtps(): Promise<OtpEntry[]> {
-  try { const raw = await secureGet(); return raw ? JSON.parse(raw) as OtpEntry[] : []; }
-  catch { return []; }
+  try {
+    if (Platform.OS === "web") {
+      const enc = await AsyncStorage.getItem(OTP_ENC_KEY);
+      if (enc) return JSON.parse(await webDecrypt(enc)) as OtpEntry[];
+      const legacy = await AsyncStorage.getItem(OTP_KEY);
+      if (!legacy) return [];
+      const entries = JSON.parse(legacy) as OtpEntry[];
+      // Migrate plaintext -> ciphertext, then delete the plaintext.
+      await saveOtps(entries);
+      await AsyncStorage.removeItem(OTP_KEY);
+      return entries;
+    }
+    const S = await nativeSecure();
+    const raw = await S.getItemAsync(OTP_KEY);
+    if (raw) return JSON.parse(raw) as OtpEntry[];
+    const legacy = await AsyncStorage.getItem(OTP_KEY);
+    if (!legacy) return [];
+    const entries = JSON.parse(legacy) as OtpEntry[];
+    await saveOtps(entries);
+    await AsyncStorage.removeItem(OTP_KEY);
+    return entries;
+  } catch { return []; }
 }
-export async function saveOtps(v: OtpEntry[]): Promise<void> { await secureSet(JSON.stringify(v)); }
+export async function saveOtps(v: OtpEntry[]): Promise<void> {
+  const plain = JSON.stringify(v);
+  if (Platform.OS === "web") {
+    await AsyncStorage.setItem(OTP_ENC_KEY, await webEncrypt(plain));
+    await AsyncStorage.removeItem(OTP_KEY);
+    return;
+  }
+  const S = await nativeSecure();
+  await S.setItemAsync(OTP_KEY, plain);
+  await AsyncStorage.removeItem(OTP_KEY);
+}
 export const maskOtp = (code: string, show: boolean) =>
   show ? code : "•".repeat(Math.max(4, code.length));
 

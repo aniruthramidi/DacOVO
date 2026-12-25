@@ -6,10 +6,10 @@ import {
   Address, codParcels, codTotal, compareCouriers, courierRatingSummary,
   deliveryCalendar, FamilyMember, LANG_LABEL, Lang, loadAddresses, loadFamily,
   loadLang, loadOtps, loadPickups, loadPremium, loadPriceWatch, loadRatings,
-  maskOtp, OtpEntry, PickupRequest, pincodeServiceability, premiumActive,
+  maskOtp, otpVaultWarning, OtpEntry, PickupRequest, pincodeServiceability, premiumActive,
   PremiumState, PriceWatch, Rating, returnParcel, saveAddresses, saveFamily,
   saveLang, saveOtps, savePickups, savePremium, savePriceWatch, saveRatings,
-  shareLink, t, uid, widgetSnapshot,
+  shareLink, SHARE_LINK_WARNING, t, uid, widgetSnapshot,
 } from "@/lib/features";
 import { etaFor, loadParcels, Parcel, saveParcels, STATUS_LABEL } from "@/lib/parcels";
 import { SPACING, ThemeColors, useTheme } from "@/lib/theme";
@@ -141,11 +141,12 @@ export default function Tools({ area = "utilities" }: { area?: FeatureArea }) {
 
       {wrap(<Section title="Share tracking link" icon="share-social-outline"
         sub="Anyone with the link sees status — no app or account needed.">
+        <Notice text={SHARE_LINK_WARNING} />
         {loaded && active.length === 0 && <EmptyState icon="cube-outline" title="No active parcels" sub="Add a parcel first, then share its tracking link." />}
         {active.slice(0, 5).map((p) => (
           <Row key={p.id}>
             <Text style={[pg.body, { flex: 1 }]}>{p.item} · {STATUS_LABEL[p.status]}</Text>
-            <Chip label="Share link" onPress={() => share(p)} />
+            <Chip label="Share link" accessibilityLabel={`Share tracking link for ${p.item}`} onPress={() => share(p)} />
           </Row>))}
       </Section>, 2)}
 
@@ -155,7 +156,8 @@ export default function Tools({ area = "utilities" }: { area?: FeatureArea }) {
         {family.map((f) => (
           <Row key={f.id}>
             <Text style={[pg.body, { flex: 1 }]}>{f.name}{f.relation ? ` · ${f.relation}` : ""} — {parcels.filter((p) => p.familyMember === f.name).length} parcel(s)</Text>
-            <Chip label="Remove" onPress={async () => {
+            <Chip label="Remove" accessibilityLabel={`Remove family member ${f.name}`}
+              onPress={async () => {
               const next = family.filter((x) => x.id !== f.id);
               setFamily(next); await saveFamily(next); }} />
           </Row>))}
@@ -169,7 +171,7 @@ export default function Tools({ area = "utilities" }: { area?: FeatureArea }) {
           <View key={p.id} style={{ gap: SPACING.sm }}>
             <Text style={pg.muted}>{p.item}{p.familyMember ? ` → ${p.familyMember}` : ""}</Text>
             <Row>{family.map((f) => (
-              <Chip key={f.id} label={f.name} on={p.familyMember === f.name}
+              <Chip key={f.id} label={f.name} accessibilityLabel={`Assign ${p.item} to ${f.name}`} on={p.familyMember === f.name}
                 onPress={async () => {
                   const next = parcels.map((x) => x.id === p.id
                     ? { ...x, familyMember: f.name } : x);
@@ -188,7 +190,8 @@ export default function Tools({ area = "utilities" }: { area?: FeatureArea }) {
           <Row key={w.id}>
             <Text style={[pg.body, { flex: 1 }]}>{w.item}: ₹{w.current} → target ₹{w.target}
               {w.current <= w.target ? " · price dropped" : ""}</Text>
-            <Chip label="Remove" onPress={async () => {
+            <Chip label="Remove" accessibilityLabel={`Remove price watch for ${w.item}`}
+              onPress={async () => {
               const next = watch.filter((x) => x.id !== w.id);
               setWatch(next); await savePriceWatch(next); }} />
           </Row>))}
@@ -220,7 +223,7 @@ export default function Tools({ area = "utilities" }: { area?: FeatureArea }) {
         {delivered.slice(0, 5).map((p) => (
           <Row key={p.id}>
             <Text style={[pg.body, { flex: 1 }]}>{p.item}</Text>
-            <Chip label="Track return" onPress={() => addReturn(p)} />
+            <Chip label="Track return" accessibilityLabel={`Track return for ${p.item}`} onPress={() => addReturn(p)} />
           </Row>))}
         {parcels.filter((p) => p.isReturn).map((p) => (
           <Text key={p.id} style={pg.body}>↩ {p.item} · {p.trackingId} · {STATUS_LABEL[p.status]}</Text>))}
@@ -254,7 +257,8 @@ export default function Tools({ area = "utilities" }: { area?: FeatureArea }) {
         {addresses.map((a) => (
           <Row key={a.id}>
             <Text style={[pg.body, { flex: 1 }]}>{a.label} — {a.name}, {a.line}, {a.city} {a.pincode}</Text>
-            <Chip label="Remove" onPress={async () => {
+            <Chip label="Remove" accessibilityLabel={`Remove address ${a.label}`}
+              onPress={async () => {
               const next = addresses.filter((x) => x.id !== a.id);
               setAddresses(next); await saveAddresses(next); }} />
           </Row>))}
@@ -288,16 +292,20 @@ export default function Tools({ area = "utilities" }: { area?: FeatureArea }) {
       </Section>, 7)}
 
       {wrap(<Section title="OTP vault" icon="key-outline"
-        sub="Delivery OTPs, masked. Stored in secure storage on native; never share an OTP with a caller.">
+        sub="Delivery OTPs, masked. Secure storage on native, encrypted on web; never share an OTP with a caller.">
+        {!!otpVaultWarning() && <Notice text={otpVaultWarning()!} />}
         {loaded && otps.length === 0 && <EmptyState icon="key-outline" title="No OTPs saved" sub="Delivery OTPs from imports land here, masked." />}
         {otps.map((o) => (
           <Row key={o.id}>
             <Text style={[pg.body, { flex: 1 }]}>{o.label}: <Text style={pg.strong}>{maskOtp(o.code, !!showOtp[o.id])}</Text></Text>
             <Chip label={showOtp[o.id] ? "Hide" : "Show"}
+              accessibilityLabel={`${showOtp[o.id] ? "Hide" : "Show"} OTP ${o.label}`}
               onPress={() => setShowOtp({ ...showOtp, [o.id]: !showOtp[o.id] })} />
-            <Chip label="Delete" onPress={async () => {
+            <Chip label="Delete" accessibilityLabel={`Delete OTP ${o.label}`}
+              onPress={async () => {
               const next = otps.filter((x) => x.id !== o.id);
-              setOtps(next); await saveOtps(next); }} />
+              try { await saveOtps(next); setOtps(next); }
+              catch (e) { setMsg(e instanceof Error ? e.message : "Could not update OTP vault."); } }} />
           </Row>))}
         <Field label="Label" value={otpForm.label}
           onChangeText={(v) => setOtpForm({ ...otpForm, label: v })} placeholder="Amazon delivery" />
@@ -308,7 +316,12 @@ export default function Tools({ area = "utilities" }: { area?: FeatureArea }) {
           onPress={async () => {
             const next = [{ id: uid(), label: otpForm.label.trim() || "Delivery OTP",
               code: otpForm.code.trim(), at: new Date().toISOString() }, ...otps];
-            setOtps(next); await saveOtps(next); setOtpForm({ label: "", code: "" }); }} />
+            try {
+              await saveOtps(next); setOtps(next);
+              setOtpForm({ label: "", code: "" });
+            } catch (e) {
+              setMsg(e instanceof Error ? e.message : "OTP was not saved.");
+            } }} />
       </Section>, 8)}
 
       {wrap(<Section title="Pincode serviceability" icon="location-outline">
@@ -365,7 +378,7 @@ export default function Tools({ area = "utilities" }: { area?: FeatureArea }) {
       {wrap(<Section title="Language" icon="language-outline"
         sub="Hindi / Telugu / Tamil for key screens; full translation rolls out screen by screen.">
         <Row>{(Object.keys(LANG_LABEL) as Lang[]).map((l) => (
-          <Chip key={l} label={LANG_LABEL[l]} on={lang === l}
+          <Chip key={l} label={LANG_LABEL[l]} accessibilityLabel={`Language ${LANG_LABEL[l]}`} on={lang === l}
             onPress={async () => { setLang(l); await saveLang(l); }} />))}</Row>
         <Text style={pg.body}>{t("home", lang)} · {t("addParcel", lang)} · {t("outForDelivery", lang)} · {t("delivered", lang)}</Text>
       </Section>, 11)}

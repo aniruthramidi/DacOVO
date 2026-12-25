@@ -24,6 +24,16 @@ v1.2.0; the remaining 18 below), plus accounts and a UI pass.
   contrast in all themes, validation on account/address/OTP/compare,
   busy states on async buttons, filled-star ratings, emoji clutter
   removed, Add/Scan scrollable for small screens and keyboards.
+- **Audit fixes** — password reset via one-time recovery codes (shown
+  once at signup/regenerate/reset, hashed server-side, generic errors,
+  sessions revoked on reset; no email reset link); OTP vault encrypted
+  on web/PWA (AES-GCM, plaintext migrated + deleted, no plaintext
+  fallback) with warning; share-link allowlist verified (no OTP/COD/
+  address) + anyone-with-link warning; `RECORD_AUDIO` permission
+  removed (voice add is web speech only); backend deps pinned
+  (Python 3.9-compatible); frontend smoke tests (`npm run test:smoke`:
+  import/scam/share/dock/select); contextual accessibility labels;
+  README/docs links updated to DacOVO with honest feature limits.
 - **Home declutter** — cramped quick-actions row removed (dock covers
   Import/Shipping/Account, Add long-press is Scan, estimator lives in
   Shipping, Delivery/Family in drawer/Account); slimmer filter chips,

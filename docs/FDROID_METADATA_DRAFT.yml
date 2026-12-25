@@ -9,8 +9,8 @@ Categories:
   - Internet
 License: REPLACE_WITH_CHOSEN_OPEN_SOURCE_LICENCE
 AuthorName: Aniruth Reddy
-SourceCode: https://github.com/aniruthramidi/Trackly
-IssueTracker: https://github.com/aniruthramidi/Trackly/issues
+SourceCode: https://github.com/aniruthramidi/DacOVO
+IssueTracker: https://github.com/aniruthramidi/DacOVO/issues
 
 AutoName: Dacovo
 Summary: Track Indian parcels, review Gmail orders before adding
@@ -32,7 +32,7 @@ Description: |-
   sync. Not affiliated with any courier or store.
 
 RepoType: git
-Repo: https://github.com/aniruthramidi/Trackly.git
+Repo: https://github.com/aniruthramidi/DacOVO.git
 
 Builds:
   - versionName: 1.0.0

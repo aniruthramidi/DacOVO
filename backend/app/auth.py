@@ -1,9 +1,11 @@
 from __future__ import annotations
-"""Dacovo accounts: email + password signup/signin.
+"""Dacovo accounts: email + password signup/signin + recovery codes.
 
 Passwords are PBKDF2-HMAC-SHA256 (600k iterations, per-user salt) —
-never stored or logged in plain text. Session tokens are random;
-only their SHA-256 hash is stored. Python 3.9 compatible.
+never stored or logged in plain text. Session tokens and one-time
+recovery codes are random; only SHA-256 hashes are stored. Recovery
+codes are shown once (signup / regenerate / reset) because there is
+no email provider for reset links. Python 3.9 compatible.
 """
 import hashlib
 import hmac
@@ -54,6 +56,10 @@ def _ensure_tables(conn) -> None:
         "CREATE TABLE IF NOT EXISTS auth_sessions("
         "token_hash TEXT PRIMARY KEY, user_id TEXT, created_at %s,"
         " expires_at %s)" % (real, real))
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS recovery_codes("
+        "code_hash TEXT PRIMARY KEY, user_id TEXT, created_at %s,"
+        " used_at %s)" % (real, real))
 
 
 def _new_session(conn, user_id: str) -> str:
@@ -64,6 +70,34 @@ def _new_session(conn, user_id: str) -> str:
         " VALUES(?,?,?,?)",
         (_db.hash_id(token), user_id, now, now + SESSION_TTL))
     return token
+
+
+_RECOVERY_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # no 0/O/1/I/L
+
+
+def _normalize_recovery(code: str) -> str:
+    return re.sub(r"[^A-Z0-9]", "", (code or "").upper())
+
+
+def _recovery_hash(code: str) -> str:
+    return hashlib.sha256(_normalize_recovery(code).encode()).hexdigest()
+
+
+def _new_recovery_codes(conn, user_id: str, count: int = 5) -> list:
+    """Replace all unused codes; return plaintext codes (shown once)."""
+    conn.execute(
+        "DELETE FROM recovery_codes WHERE user_id=? AND used_at IS NULL",
+        (user_id,))
+    codes = []
+    for _ in range(count):
+        raw = "".join(secrets.choice(_RECOVERY_ALPHABET) for _ in range(12))
+        code = "DACO-%s-%s-%s" % (raw[:4], raw[4:8], raw[8:])
+        conn.execute(
+            "INSERT INTO recovery_codes(code_hash,user_id,created_at,used_at)"
+            " VALUES(?,?,?,NULL)",
+            (_recovery_hash(code), user_id, time.time()))
+        codes.append(code)
+    return codes
 
 
 def signup(name: str, email: str, password: str) -> dict:
@@ -81,9 +115,10 @@ def signup(name: str, email: str, password: str) -> dict:
             (user_id, email, (name or "").strip()[:80] or email.split("@")[0],
              hash_password(password), time.time()))
         token = _new_session(conn, user_id)
+        codes = _new_recovery_codes(conn, user_id)
         row = conn.fetchone_dict(
             "SELECT id,email,name FROM users WHERE id=?", (user_id,))
-    return {"token": token, "user": row}
+    return {"token": token, "user": row, "recoveryCodes": codes}
 
 
 def signin(email: str, password: str) -> Optional[dict]:
@@ -131,5 +166,50 @@ def delete_account(token: Optional[str]) -> bool:
     with _db.connection() as conn:
         _ensure_tables(conn)
         conn.execute("DELETE FROM auth_sessions WHERE user_id=?", (user["id"],))
+        conn.execute("DELETE FROM recovery_codes WHERE user_id=?", (user["id"],))
         conn.execute("DELETE FROM users WHERE id=?", (user["id"],))
     return True
+
+
+def regenerate_recovery_codes(token: Optional[str]) -> Optional[list]:
+    user = user_for_token(token)
+    if not user:
+        return None
+    with _db.connection() as conn:
+        _ensure_tables(conn)
+        return _new_recovery_codes(conn, user["id"])
+
+
+def reset_password(email: str, recovery_code: str,
+                   new_password: str) -> Optional[dict]:
+    """Reset with a one-time recovery code. Generic None on any failure
+    (unknown email, wrong/used code) — no account oracle. On success:
+    code consumed, all old sessions revoked, fresh session + fresh
+    recovery codes issued."""
+    email = normalize_email(email)
+    code_hash = _recovery_hash(recovery_code)
+    with _db.connection() as conn:
+        _ensure_tables(conn)
+        row = conn.fetchone_dict(
+            "SELECT id,email,name FROM users WHERE email=?", (email,))
+        match = None
+        if row:
+            match = conn.fetchone_dict(
+                "SELECT code_hash FROM recovery_codes WHERE code_hash=?"
+                " AND user_id=? AND used_at IS NULL",
+                (code_hash, row["id"]))
+        if not row or not match:
+            # Dummy hashing work keeps timing uninformative.
+            hash_password("dummy", b"\x00" * 16)
+            return None
+        now = time.time()
+        conn.execute(
+            "UPDATE recovery_codes SET used_at=? WHERE code_hash=?",
+            (now, code_hash))
+        conn.execute(
+            "UPDATE users SET password_hash=? WHERE id=?",
+            (hash_password(new_password), row["id"]))
+        conn.execute("DELETE FROM auth_sessions WHERE user_id=?", (row["id"],))
+        token = _new_session(conn, row["id"])
+        codes = _new_recovery_codes(conn, row["id"])
+    return {"token": token, "user": row, "recoveryCodes": codes}

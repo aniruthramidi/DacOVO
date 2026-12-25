@@ -55,3 +55,69 @@ def test_password_hashing():
     assert "secret123" not in stored
     assert auth.verify_password("secret123", stored)
     assert not auth.verify_password("secret124", stored)
+
+
+def test_recovery_code_reset_flow():
+    email = _email()
+    r = client.post("/api/auth/signup", json={
+        "name": "Rec", "email": email, "password": "secret123"})
+    assert r.status_code == 200, r.text
+    codes = r.json()["recoveryCodes"]
+    assert len(codes) == 5 and all(c.startswith("DACO-") for c in codes)
+    old_token = r.json()["token"]
+    # Wrong code and unknown email: same generic 401.
+    for payload in (
+            {"email": email, "recovery_code": "DACO-AAAA-AAAA-AAAA",
+             "new_password": "newsecret456"},
+            {"email": _email(), "recovery_code": codes[0],
+             "new_password": "newsecret456"}):
+        bad = client.post("/api/auth/reset-password", json=payload)
+        assert bad.status_code == 401
+        assert "recovery code is incorrect" in bad.json()["detail"]
+    # Weak new password rejected before consuming the code.
+    weak = client.post("/api/auth/reset-password", json={
+        "email": email, "recovery_code": codes[0],
+        "new_password": "short"})
+    assert weak.status_code == 422
+    # Correct code (formatting-insensitive) resets + revokes old session.
+    ok = client.post("/api/auth/reset-password", json={
+        "email": email,
+        "recovery_code": codes[0].lower().replace("-", " "),
+        "new_password": "newsecret456"})
+    assert ok.status_code == 200, ok.text
+    assert len(ok.json()["recoveryCodes"]) == 5
+    assert client.get("/api/auth/me",
+                      headers={"X-Dacovo-Auth": old_token}).status_code == 401
+    # Old password dead, new password works, used code cannot replay.
+    assert client.post("/api/auth/signin", json={
+        "email": email, "password": "secret123"}).status_code == 401
+    assert client.post("/api/auth/signin", json={
+        "email": email, "password": "newsecret456"}).status_code == 200
+    replay = client.post("/api/auth/reset-password", json={
+        "email": email, "recovery_code": codes[0],
+        "new_password": "another789"})
+    assert replay.status_code == 401
+    # Sibling codes from signup were invalidated by the reset reissue.
+    sibling = client.post("/api/auth/reset-password", json={
+        "email": email, "recovery_code": codes[1],
+        "new_password": "another789"})
+    assert sibling.status_code == 401
+
+
+def test_regenerate_recovery_codes_requires_auth():
+    assert client.post("/api/auth/recovery-codes").status_code == 401
+    email = _email()
+    r = client.post("/api/auth/signup", json={
+        "name": "Regen", "email": email, "password": "secret123"})
+    token = r.json()["token"]
+    old_codes = r.json()["recoveryCodes"]
+    regen = client.post("/api/auth/recovery-codes",
+                        headers={"X-Dacovo-Auth": token})
+    assert regen.status_code == 200
+    assert len(regen.json()["recoveryCodes"]) == 5
+    assert regen.json()["recoveryCodes"] != old_codes
+    # Old code no longer resets.
+    stale = client.post("/api/auth/reset-password", json={
+        "email": email, "recovery_code": old_codes[0],
+        "new_password": "newsecret456"})
+    assert stale.status_code == 401

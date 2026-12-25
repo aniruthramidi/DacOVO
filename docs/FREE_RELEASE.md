@@ -51,7 +51,7 @@ eas build --platform android --profile preview
 
 ## 2. GitHub Releases (main Android download)
 
-1. https://github.com/aniruthramidi/Trackly → **Releases** →
+1. https://github.com/aniruthramidi/DacOVO → **Releases** →
    **Draft a new release**.
 2. Tag `v1.0.0` (match `app.json` version), title
    `Dacovo v1.0.0 — Parcel Tracker`.
@@ -88,7 +88,7 @@ flow as the app.
 Deploy as a **separate Vercel project** (the backend project with
 Root Directory `backend` stays untouched):
 
-1. Vercel → Add New → Project → import `aniruthramidi/Trackly`
+1. Vercel → Add New → Project → import `aniruthramidi/DacOVO`
    again (second project, e.g. `trackly-web`).
 2. Root Directory: `.` (repo root). `vercel.json` at the root
    already sets build `node scripts/generate_assets.js && npx expo

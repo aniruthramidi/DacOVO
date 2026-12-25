@@ -1,7 +1,7 @@
 # Dacovo public release checklist
 
 ## Done in repo
-- [x] Bundle ID / package: `com.aniruthreddy.trackly`, v1.0.0, build 1 / versionCode 1
+- [x] Bundle ID / package: `com.aniruthreddy.trackly`, v1.3.0, iOS build 4 / Android versionCode 4 (repo: aniruthramidi/DacOVO)
 - [x] `eas.json` development / preview / production (Android AAB, iOS)
 - [x] Icon, adaptive icon, splash (`node scripts/generate_assets.js` regenerates; auto-runs on prestart/EAS)
 - [x] Privacy policy, terms, store listing (`docs/`)
@@ -36,7 +36,24 @@
       (GitHub APK, Amazon, Samsung, itch.io) and F-Droid metadata
       draft (blocked on open-source licence choice)
 
-## Launch verdict (audited 2026-12-24, free route chosen same day)
+## Audit fixes (2026-12-25)
+- [x] Password reset via one-time recovery codes (shown once at
+      signup/regenerate/reset, hashed server-side, generic errors,
+      auth rate limit, sessions revoked on reset) — no email provider
+- [x] OTP vault: SecureStore native; AES-GCM encrypted on web/PWA
+      with plaintext migration + warning; refuses plaintext fallback
+- [x] Share links: allowlist payload (no OTP/COD/address/phone/order
+      ID) + anyone-with-link warning in UI
+- [x] `RECORD_AUDIO` removed (voice add is web speech only)
+- [x] Backend deps pinned (Python 3.9-compatible ranges)
+- [x] Frontend smoke tests: `npm run test:smoke`
+- [x] Accessibility labels on repeated controls
+      (account/delivery/family/shipping)
+- [ ] External, not code: Gmail verification/CASA, fresh v1.3.0
+      APK/IPA + device test, Shiprocket/Ship24/LastScanned keys in
+      backend Production env, support email, store accounts/forms
+
+## Launch verdict (audited 2026-12-24, free route chosen same day; re-audited 2026-12-25)
 Code-complete for a closed beta / manual-tracking launch. Free
 route: GitHub Releases APK + Amazon/Samsung/itch.io + PWA (iPhone
 is PWA-only) — **Play/App Store fees are no longer required**; the
@@ -48,7 +65,7 @@ paid-store steps below are optional/future only. Exact free steps:
    → replaces `extra.eas.projectId` placeholder in app.json, then
    `eas build --platform android --profile preview` for the APK
    (keep the same EAS signing key for every release).
-2. GitHub Release `v1.0.0` with `dacovo.apk` attached.
+2. GitHub Release `v1.3.0` with fresh `Dacovo.apk`/`Dacovo.ipa` attached (current downloadable native assets are v1.1.0).
 3. PWA: second Vercel project (root `.`, root `vercel.json` builds
    `dist/`), then set `CORS_ORIGINS=https://<pwa-domain>` on the
    backend Vercel project and redeploy it. Privacy URL becomes

@@ -17,8 +17,8 @@ Backend code must stay **Python 3.9-compatible** (use `Optional[X]`,
 not `X | None`).
 
 ```bash
-git clone https://github.com/aniruthramidi/XkargO.git
-cd XkargO
+git clone https://github.com/aniruthramidi/DacOVO.git
+cd DacOVO
 npm install --legacy-peer-deps
 npx expo start -c        # scan the QR code with Expo Go, or press w for web
 ```

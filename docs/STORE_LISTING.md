@@ -28,3 +28,13 @@ couriers and may vary.
 DTDC, India Post, order tracking, package tracker, shipment
 **Support/privacy URLs:** host docs/PRIVACY_POLICY.md + a support email page
 (REPLACE_WITH_SUPPORT_EMAIL) before submission.
+
+## Honesty notes (do not overclaim in store copy)
+- WhatsApp/SMS import is paste-only; Dacovo never reads messages automatically.
+- Screenshot OCR / voice add depend on device/browser support, with paste/type fallback.
+- Premium ₹99 is a trial UI until store billing launches; nothing is charged in-app yet.
+- Pickup creates a draft with a rate/estimate; a courier booking is not placed yet.
+- Hindi/Telugu/Tamil cover key screens; full translation rolls out screen by screen.
+- Pincode serviceability is indicative unless live courier rates are configured.
+- Gmail import for public users requires Google verification/CASA; until then it is test-user/beta only.
+- Password reset uses one-time recovery codes shown at signup (no email reset link).

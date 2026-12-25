@@ -10,7 +10,6 @@
       "predictiveBackGestureEnabled": false,
       "permissions": [
         "android.permission.CAMERA",
-        "android.permission.RECORD_AUDIO",
         "android.permission.READ_MEDIA_IMAGES"
       ]
     },
@@ -24,9 +23,7 @@
         "CADisableMinimumFrameDurationOnPhone": true,
         "ITSAppUsesNonExemptEncryption": false,
         "NSCameraUsageDescription": "Dacovo uses the camera only to scan parcel barcode/QR tracking IDs. Images are not uploaded.",
-        "NSPhotoLibraryUsageDescription": "Dacovo uses photos only when you pick a screenshot to import a tracking ID. Images are not uploaded.",
-        "NSMicrophoneUsageDescription": "Dacovo uses the microphone only when you use voice add. Audio is not uploaded by Dacovo.",
-        "NSSpeechRecognitionUsageDescription": "Dacovo uses speech recognition only for voice add when you tap it."
+        "NSPhotoLibraryUsageDescription": "Dacovo uses photos only when you pick a screenshot to import a tracking ID. Images are not uploaded."
       },
       "deploymentTarget": "17.0"
     },

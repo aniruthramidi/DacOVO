@@ -61,7 +61,8 @@ _SAFE_PREFIXES = (
     "Too many requests", "Please wait", "This sign-in link expired",
     "Enter a valid pincode or city", "Enter a valid email",
     "Password must be", "An account with this email",
-    "Email or password is incorrect", "Please sign in",
+    "Email or password is incorrect", "Email or recovery code is incorrect",
+    "Please sign in",
 )
 
 
@@ -343,6 +344,28 @@ class SigninIn(BaseModel):
     password: str = Field(min_length=1, max_length=128)
 
 
+class ResetPasswordIn(BaseModel):
+    email: str = Field(min_length=5, max_length=254)
+    recovery_code: str = Field(min_length=8, max_length=64)
+    new_password: str = Field(min_length=8, max_length=128)
+
+    @field_validator("email")
+    @classmethod
+    def _email(cls, v):
+        # Generic: malformed email gets same shape as unknown account
+        # at reset time; still validate format for a clean 422.
+        if not _auth.valid_email(v):
+            raise ValueError("Enter a valid email address.")
+        return _auth.normalize_email(v)
+
+    @field_validator("new_password")
+    @classmethod
+    def _pw(cls, v):
+        if len(v) < 8 or not any(c.isalpha() for c in v) or not any(c.isdigit() for c in v):
+            raise ValueError("Password must be 8+ characters with a letter and a number.")
+        return v
+
+
 def _auth_token(request: Request):
     return request.headers.get("x-dacovo-auth") or None
 
@@ -361,6 +384,26 @@ def auth_signin(payload: SigninIn):
     if not result:
         raise HTTPException(401, "Email or password is incorrect.")
     return result
+
+
+@app.post("/api/auth/reset-password")
+def auth_reset_password(payload: ResetPasswordIn):
+    # Rate-limited by the shared "auth" bucket in security.py.
+    result = _auth.reset_password(payload.email, payload.recovery_code,
+                                  payload.new_password)
+    if not result:
+        raise HTTPException(
+            401, "Email or recovery code is incorrect. "
+                 "Check the code you saved at signup and try again.")
+    return result
+
+
+@app.post("/api/auth/recovery-codes")
+def auth_recovery_codes(request: Request):
+    codes = _auth.regenerate_recovery_codes(_auth_token(request))
+    if codes is None:
+        raise HTTPException(401, "Please sign in again.")
+    return {"recoveryCodes": codes}
 
 
 @app.get("/api/auth/me")

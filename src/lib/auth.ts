@@ -37,7 +37,7 @@ export const isGuest = async () => (await AsyncStorage.getItem(GUEST_KEY)) === "
 export const setGuest = async (v: boolean) =>
   v ? AsyncStorage.setItem(GUEST_KEY, "1") : AsyncStorage.removeItem(GUEST_KEY);
 
-type Outcome = { ok: true; user: DacovoUser } | { ok: false; message: string };
+type Outcome = { ok: true; user: DacovoUser; recoveryCodes?: string[] } | { ok: false; message: string };
 async function call(path: string, body?: unknown): Promise<any> {
   const token = await tokenGet();
   const ctrl = new AbortController();
@@ -55,11 +55,12 @@ async function call(path: string, body?: unknown): Promise<any> {
     return data;
   } finally { clearTimeout(timer); }
 }
-async function finish(data: { token: string; user: DacovoUser }): Promise<Outcome> {
+async function finish(data: { token: string; user: DacovoUser;
+    recoveryCodes?: string[] }): Promise<Outcome> {
   await tokenSet(data.token);
   await AsyncStorage.setItem(USER_KEY, JSON.stringify(data.user));
   await setGuest(false);
-  return { ok: true, user: data.user };
+  return { ok: true, user: data.user, recoveryCodes: data.recoveryCodes };
 }
 export async function signup(name: string, email: string, password: string): Promise<Outcome> {
   try { return await finish(await call("/api/auth/signup", { name, email, password })); }
@@ -68,6 +69,24 @@ export async function signup(name: string, email: string, password: string): Pro
 export async function signin(email: string, password: string): Promise<Outcome> {
   try { return await finish(await call("/api/auth/signin", { email, password })); }
   catch (e) { return { ok: false, message: e instanceof Error ? e.message : "Sign-in failed." }; }
+}
+/** Password reset with a one-time recovery code saved at signup.
+ * No email reset link exists (no email provider) — codes are the
+ * recovery path and are shown once, hashed on the server. */
+export async function resetPassword(email: string, recoveryCode: string,
+    newPassword: string): Promise<Outcome> {
+  try {
+    return await finish(await call("/api/auth/reset-password",
+      { email, recovery_code: recoveryCode, new_password: newPassword }));
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : "Reset failed." };
+  }
+}
+export async function regenerateRecoveryCodes(): Promise<string[] | null> {
+  try {
+    const data = await call("/api/auth/recovery-codes");
+    return Array.isArray(data.recoveryCodes) ? data.recoveryCodes : null;
+  } catch { return null; }
 }
 export async function signout(): Promise<void> {
   try { await call("/api/auth/signout"); } catch { /* local sign-out still applies */ }

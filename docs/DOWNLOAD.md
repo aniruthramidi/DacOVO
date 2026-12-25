@@ -27,8 +27,8 @@ courier route cities, hourly refresh and private notifications.
 | Platform | Download | Size | Install time | Notes |
 |---|---|---|---|---|
 | 🌐 **iPhone / Android / Desktop** | [**Open Dacovo PWA →**](https://trackly-pwa.vercel.app) | — | 10 seconds | Recommended for most people, auto-updates |
-| 🍎 **iPhone / iPad** | [**`Dacovo.ipa` ⬇️**](https://github.com/aniruthramidi/Trackly/releases/download/v1.0.0/Xkargo.ipa) | 12.3 MB | 5 minutes | AltStore / SideStore sideload, re-sign every 7 days |
-| 🤖 **Android** | [**`Dacovo.apk` ⬇️**](https://github.com/aniruthramidi/Trackly/releases/download/v1.0.0/Xkargo.apk) | 88 MB | 1 minute | Direct install, no Play Store needed |
+| 🍎 **iPhone / iPad** | [**`Dacovo.ipa` ⬇️**](https://github.com/aniruthramidi/DacOVO/releases/download/v1.0.0/Xkargo.ipa) | 12.3 MB | 5 minutes | AltStore / SideStore sideload, re-sign every 7 days |
+| 🤖 **Android** | [**`Dacovo.apk` ⬇️**](https://github.com/aniruthramidi/DacOVO/releases/download/v1.0.0/Xkargo.apk) | 88 MB | 1 minute | Direct install, no Play Store needed |
 
 ---
 
@@ -86,7 +86,7 @@ Open the link in Chrome/Edge → click the **install icon** in the address bar.
 ### Step 0 — Download Dacovo.ipa
 
 1. On the iPhone, open
-   [**Download Dacovo.ipa ⬇️**](https://github.com/aniruthramidi/Trackly/releases/download/v1.0.0/Xkargo.ipa)
+   [**Download Dacovo.ipa ⬇️**](https://github.com/aniruthramidi/DacOVO/releases/download/v1.0.0/Xkargo.ipa)
    (12.3 MB) in Safari.
 2. If Safari asks, tap **Download**.
 3. It saves to **Files → Downloads**. Don't tap it expecting install —
@@ -180,7 +180,7 @@ every week. First-time setup is slightly longer:
 ### Updating Dacovo on iOS
 
 1. Download the newer `Dacovo.ipa` from the
-   [latest Release](https://github.com/aniruthramidi/Trackly/releases/tag/v1.0.0).
+   [latest Release](https://github.com/aniruthramidi/DacOVO/releases/tag/v1.0.0).
 2. AltStore/SideStore → **My Apps → ＋** → select the new IPA →
    **Replace** when asked. Parcels/settings are kept.
 3. Never delete the old app first — deleting removes its local data.
@@ -209,7 +209,7 @@ every week. First-time setup is slightly longer:
 ## 🤖 Android — direct APK install
 
 Download **`Dacovo.apk`** (88 MB) from the
-[v1.0.0 Release](https://github.com/aniruthramidi/Trackly/releases/tag/v1.0.0)
+[v1.0.0 Release](https://github.com/aniruthramidi/DacOVO/releases/tag/v1.0.0)
 — scroll to **Assets** at the bottom of the release page.
 
 1. Tap the downloaded **`Dacovo.apk`** (in Chrome's download bar, or
@@ -260,7 +260,7 @@ Dacovo never sells your data.
 
 <div align="center">
 
-**Dacovo** · [Open the app](https://trackly-pwa.vercel.app) · [Releases](https://github.com/aniruthramidi/Trackly/releases) · [Discord](https://discord.gg/AHTXnRV5Xb)
+**Dacovo** · [Open the app](https://trackly-pwa.vercel.app) · [Releases](https://github.com/aniruthramidi/DacOVO/releases) · [Discord](https://discord.gg/AHTXnRV5Xb)
 
 © 2026 Aniruth Reddy. All rights reserved.
 

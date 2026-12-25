@@ -9,7 +9,7 @@ import { ACCENT_OPTIONS, ThemeColors, ThemePreference, useTheme } from "@/lib/th
 import { buildLocalExport, clearAllLocalData, clearAllParcels, COPYRIGHT,
   loadParcels } from "@/lib/parcels";
 import { hasGmailSession, privacyDelete, privacyExport } from "@/lib/backend";
-import { SUPPORT_EMAIL } from "@/lib/legal";
+import { DISCORD_URL, SUPPORT_EMAIL, TELEGRAM_URL } from "@/lib/legal";
 import { DeleteAccountSection } from "@/components/DeleteAccount";
 import { AutoImportCard } from "@/components/AutoImportCard";
 import { lastCheckedAt, loadRefreshPrefs, RefreshPrefs,
@@ -146,7 +146,8 @@ export default function Settings() {
     );
   }
   function support() {
-    Alert.alert("Support", `Email ${SUPPORT_EMAIL}`);
+    Linking.openURL(`mailto:${SUPPORT_EMAIL}`).catch(() =>
+      Alert.alert("Support", `Email ${SUPPORT_EMAIL}`));
   }
 
   return (
@@ -371,10 +372,26 @@ export default function Settings() {
       <Text style={s.section}>Support</Text>
       <View style={s.card}>
         <Pressable onPress={() =>
-            Linking.openURL("https://discord.gg/AHTXnRV5Xb").catch(() =>
-              Alert.alert("Could not open Discord",
+            Linking.openURL(TELEGRAM_URL).catch(() =>
+              Alert.alert("Could not open Telegram",
                 "Check your connection and try again."))}
           style={({ pressed }) => [s.row, pressed && s.rowPressed]}
+          accessibilityRole="link" accessibilityLabel="Telegram support">
+          <View style={s.iconBox}>
+            <Ionicons name="paper-plane-outline" size={20}
+              color={colors.textSecondary} />
+          </View>
+          <View style={s.rowText}>
+            <Text style={s.rowLabel}>Telegram</Text>
+            <Text style={s.rowSub}>Community support &amp; updates</Text>
+          </View>
+          <Ionicons name="open-outline" size={18} color={colors.placeholder} />
+        </Pressable>
+        <Pressable onPress={() =>
+            Linking.openURL(DISCORD_URL).catch(() =>
+              Alert.alert("Could not open Discord",
+                "Check your connection and try again."))}
+          style={({ pressed }) => [s.row, s.rowBorder, pressed && s.rowPressed]}
           accessibilityRole="link" accessibilityLabel="Discord support">
           <View style={s.iconBox}>
             <Ionicons name="logo-discord" size={20}
@@ -388,14 +405,14 @@ export default function Settings() {
         </Pressable>
         <Pressable onPress={support}
           style={({ pressed }) => [s.row, s.rowBorder, pressed && s.rowPressed]}
-          accessibilityRole="button" accessibilityLabel="Support email">
+          accessibilityRole="link" accessibilityLabel="Email support">
           <View style={s.iconBox}>
             <Ionicons name="help-circle-outline" size={20}
               color={colors.textSecondary} />
           </View>
           <View style={s.rowText}>
-            <Text style={s.rowLabel}>Support email</Text>
-            <Text style={s.rowSub}>Get help with Dacovo</Text>
+            <Text style={s.rowLabel}>Email support</Text>
+            <Text style={s.rowSub}>{SUPPORT_EMAIL}</Text>
           </View>
           <Ionicons name="chevron-forward" size={18}
             color={colors.placeholder} />

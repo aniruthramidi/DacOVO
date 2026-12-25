@@ -1,13 +1,15 @@
 /** In-app legal text. Keep in sync with docs/PRIVACY_POLICY.md and
  * docs/TERMS.md (the hosted copies stores link to). */
 export const SUPPORT_EMAIL = "aniruthreddy1@gmail.com";
+export const TELEGRAM_URL = "https://t.me/+RLMlovFLmLswMDZl";
+export const DISCORD_URL = "https://discord.gg/AHTXnRV5Xb";
 /** @deprecated Use SUPPORT_EMAIL. */
 export const SUPPORT_EMAIL_PLACEHOLDER = SUPPORT_EMAIL;
 
 export const PRIVACY_POLICY = `Dacovo Privacy Policy
 Last updated: 25 December 2026 · © 2026 Aniruth Reddy
 
-Dacovo helps you track parcels. This policy explains what data is used, why, and the choices you have. Dacovo is operated by Aniruth Reddy. Privacy contact: aniruthreddy1@gmail.com.
+Dacovo helps you track parcels. This policy explains what data is used, why, and the choices you have. Dacovo is operated by Aniruth Reddy. Privacy contact: aniruthreddy1@gmail.com. Support: Telegram https://t.me/+RLMlovFLmLswMDZl or email.
 
 ## Data you provide and data we process
 • Parcels and imports: tracking IDs, courier/store, item, order details, status, route cities, ETA, COD and delivery details you add manually, scan, paste, import from CSV, or approve from Gmail/message/screenshot/voice import. Guest parcels stay on your device. Tracking IDs/courier names are sent to our server and courier/aggregator services only to fetch status. Order details approved from email/import are stored on your device and, only if you use account cloud sync, under your account.
@@ -40,7 +42,7 @@ Dacovo is not directed at children under 13; if local law requires a higher age 
 export const TERMS = `Dacovo Terms of Use
 Last updated: 25 December 2026 · © 2026 Aniruth Reddy
 
-By using Dacovo (app/PWA/API), operated by Aniruth Reddy, you agree to these terms and the Privacy Policy. Contact: aniruthreddy1@gmail.com.
+By using Dacovo (app/PWA/API), operated by Aniruth Reddy, you agree to these terms and the Privacy Policy. Contact: aniruthreddy1@gmail.com. Support: Telegram https://t.me/+RLMlovFLmLswMDZl or email.
 
 ## Service and accuracy
 • Dacovo shows parcel status, route cities, ETA and order details from couriers, aggregators, shipping emails/messages you approve, and data you enter. Third-party information may be delayed, incomplete or inaccurate and is not a guarantee of delivery, price, serviceability, refund, customs duty/tax, carbon impact or delivery time.

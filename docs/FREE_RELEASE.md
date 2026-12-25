@@ -18,8 +18,9 @@ Still required for public Gmail use on **every** route (free stores
 included): Google OAuth verification + CASA for the restricted
 `gmail.readonly` scope. Until then only Google Cloud test users can
 connect Gmail; manual tracking works for everyone. Also still
-needed: the WhatsApp support link when ready. Support email
-`aniruthreddy1@gmail.com` is set in docs, hosted HTML and in-app legal text.
+Support: Telegram https://t.me/+RLMlovFLmLswMDZl, Discord and email
+`aniruthreddy1@gmail.com` (set in docs, hosted HTML and in-app legal
+text). No WhatsApp support channel.
 
 ## 1. Build the APK (once per release)
 
@@ -181,7 +182,7 @@ dependency and the backend requirement as anti-features.
 
 ## Release order checklist
 
-1. [x] Support email set everywhere; [ ] WhatsApp link added.
+1. [x] Support email + Telegram + Discord set everywhere (no WhatsApp support).
 2. [ ] `eas login && eas init` (commit projectId), preview APK
        built + tested on a real Android phone.
 3. [ ] PWA Vercel project deployed; `CORS_ORIGINS` set on backend

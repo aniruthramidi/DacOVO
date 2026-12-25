@@ -141,9 +141,10 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         justifyContent: "space-between", maxWidth: 720, width: "100%",
         alignSelf: "center" }}>
         {step > 0 ? (
-          <Pressable onPress={() => setStep(step - 1)} hitSlop={8}
+          <Pressable onPress={() => setStep(step - 1)} hitSlop={10}
             accessibilityRole="button" accessibilityLabel="Back"
-            style={({ pressed }) => ({ width: 44, height: 44,
+            style={({ pressed }) => ({ width: 52, height: 48,
+              paddingLeft: 6,
               alignItems: "flex-start", justifyContent: "center",
               opacity: pressed ? 0.55 : 1 })}>
             <Ionicons name="chevron-back" size={32}

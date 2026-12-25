@@ -26,7 +26,7 @@
       notifications (hide-details default, quiet hours)
 - [x] User isolation + IDOR tests, session rotation on login
 - [x] Dacovo AI on-device delivery/delay prediction (no external AI)
-- [x] Support: Discord linked; WhatsApp link still to add
+- [x] Support: Telegram (https://t.me/+RLMlovFLmLswMDZl), Discord and email aniruthreddy1@gmail.com linked in-app (no WhatsApp support)
 - [x] always-on Liquid Glass, 10 accent colours, AMOLED
 
 - [x] Free distribution prep: PWA (manifest/icons/service worker,

@@ -2,13 +2,13 @@ import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, 
 import { Animated, Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { usePathname, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import Constants from "expo-constants";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ThemeColors, useTheme } from "@/lib/theme";
 import { GlassBackdrop } from "@/components/Glass";
 import { DacovoLogo } from "@/components/Logo";
 
-export const DISCORD_URL = "https://discord.gg/AHTXnRV5Xb";
+import { DISCORD_URL, SUPPORT_EMAIL, TELEGRAM_URL } from "@/lib/legal";
+export { DISCORD_URL, TELEGRAM_URL };
 
 
 const DrawerContext = createContext<{ openDrawer: () => void; closeDrawer: () => void }>({
@@ -30,7 +30,8 @@ export function HamburgerButton() {
     </Pressable>
   );
 }
-const hb = StyleSheet.create({ btn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" } });
+const hb = StyleSheet.create({ btn: { width: 52, height: 48, marginLeft: 12,
+  paddingLeft: 8, alignItems: "flex-start", justifyContent: "center" } });
 
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
 interface Item { label: string; sub?: string; icon: IconName; href: string }
@@ -52,6 +53,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
     { label: "Family & sharing", sub: "Members · share links · addresses", icon: "people-outline", href: "/family" },
     { label: "Utilities", sub: "OTP vault · language · widget · Premium", icon: "construct-outline", href: "/tools" },
     { label: "Settings", sub: "Appearance & parcels", icon: "settings-outline", href: "/settings" },
+    { label: "About", sub: "Version · copyright · support", icon: "information-circle-outline", href: "/account" },
   ]},
 ];
 
@@ -90,7 +92,6 @@ export function DrawerProvider({ children }: { children: ReactNode }) {
     router.navigate(href as never);
   };
 
-  const version = Constants.expoConfig?.version ?? "1.4.0";
   const themeLabel = preference === "system" ? "System" : preference === "amoled" ? "AMOLED Black" : preference === "dark" ? "Dark" : "Light";
 
   return (
@@ -148,29 +149,34 @@ export function DrawerProvider({ children }: { children: ReactNode }) {
 
               <View style={s.items}>
                 <Text style={[s.about, { paddingHorizontal: 12 }]}>Support</Text>
-                <Pressable onPress={() => { closeDrawer();
-                    Linking.openURL(DISCORD_URL).catch(() => {}); }}
+                {([
+                  { label: "Telegram", sub: "Community support & updates",
+                    icon: "paper-plane-outline" as IconName,
+                    url: TELEGRAM_URL },
+                  { label: "Discord", sub: "Community support & updates",
+                    icon: "logo-discord" as IconName, url: DISCORD_URL },
+                  { label: "Email support", sub: SUPPORT_EMAIL,
+                    icon: "mail-outline" as IconName,
+                    url: `mailto:${SUPPORT_EMAIL}` },
+                ]).map((row) => (
+                <Pressable key={row.label} onPress={() => { closeDrawer();
+                    Linking.openURL(row.url).catch(() => {}); }}
                   style={({ pressed }) => [s.item, pressed && s.itemPressed]}
-                  accessibilityRole="link" accessibilityLabel="Discord support">
-                  <Ionicons name="logo-discord" size={22}
+                  accessibilityRole="link"
+                  accessibilityLabel={`${row.label} support`}>
+                  <Ionicons name={row.icon} size={22}
                     color={colors.textSecondary} />
                   <View style={{ flex: 1 }}>
-                    <Text style={s.itemLabel}>Discord</Text>
-                    <Text style={s.itemSub}>Community support &amp; updates</Text>
+                    <Text style={s.itemLabel}>{row.label}</Text>
+                    <Text style={s.itemSub}>{row.sub}</Text>
                   </View>
                   <Ionicons name="open-outline" size={16}
                     color={colors.placeholder} />
                 </Pressable>
+                ))}
               </View>
 
               </ScrollView>
-              <View style={s.footer}>
-                <Text style={s.about}>About</Text>
-                <Text style={s.itemSub}>
-                  Dacovo v{version} — track parcels across India, orders reviewed from your email.
-                </Text>
-                <Text style={s.itemSub}>© 2026 Aniruth Reddy. All rights reserved.</Text>
-              </View>
             </Animated.View>
           </View>
         )}

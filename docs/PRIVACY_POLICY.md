@@ -1,7 +1,7 @@
 # Dacovo Privacy Policy
 Last updated: 25 December 2026 · © 2026 Aniruth Reddy
 
-Dacovo helps you track parcels. This policy explains what data is used, why, and the choices you have. Dacovo is operated by Aniruth Reddy. Privacy contact: aniruthreddy1@gmail.com.
+Dacovo helps you track parcels. This policy explains what data is used, why, and the choices you have. Dacovo is operated by Aniruth Reddy. Privacy contact: aniruthreddy1@gmail.com. Support: Telegram https://t.me/+RLMlovFLmLswMDZl or email.
 
 ## Data you provide and data we process
 • Parcels and imports: tracking IDs, courier/store, item, order details, status, route cities, ETA, COD and delivery details you add manually, scan, paste, import from CSV, or approve from Gmail/message/screenshot/voice import. Guest parcels stay on your device. Tracking IDs/courier names are sent to our server and courier/aggregator services only to fetch status. Order details approved from email/import are stored on your device and, only if you use account cloud sync, under your account.

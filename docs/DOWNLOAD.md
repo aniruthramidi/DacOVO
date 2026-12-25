@@ -250,7 +250,7 @@ the full Dacovo experience on Android too.
 
 - **Privacy Policy:** https://trackly-pwa.vercel.app/privacy.html
 - **Terms:** https://trackly-pwa.vercel.app/terms.html
-- **Support / community:** [Discord](https://discord.gg/AHTXnRV5Xb)
+- **Support / community:** [Telegram](https://t.me/+RLMlovFLmLswMDZl) · [Discord](https://discord.gg/AHTXnRV5Xb) · aniruthreddy1@gmail.com
 - In-app: **Settings → Privacy & data** to export or delete your data anytime
 
 Gmail access is read-only and only for finding shipping emails.

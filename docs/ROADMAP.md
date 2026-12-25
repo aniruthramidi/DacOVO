@@ -105,7 +105,7 @@ as users grow.
 - ✅ Security: per-user isolation, rate limits, tracking cache, quota guard,
   generic errors, no keys in the app, export/delete my data
 - ✅ Themes: Light / Dark / AMOLED black, 10 accent colours, Liquid Glass
-- ✅ Support: Discord in-app (WhatsApp link coming)
+- ✅ Support: Telegram + Discord + email in-app (no WhatsApp support)
 - ✅ Accounts (v1.3.0) + cloud sync across devices (v1.4.0)
 - ✅ (v1.3.0) Premium ₹99 (unlimited, AI priority, no ads)
 - ✅ (v1.3.0) Multi-language: Hindi / Telugu / Tamil

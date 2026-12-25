@@ -4,6 +4,14 @@ All notable changes to Dacovo are listed here, newest first.
 
 ## v1.4.0 — Unreleased (PWA testing)
 
+- **Back/hamburger padding, Telegram support, About in Account** —
+  back chevron (header/onboarding/parcel) and hamburger get invisible
+  padding and sit clear of the screen edge (plain red "<", no circle).
+  Support is Telegram + Discord + aniruthreddy1@gmail.com (tappable)
+  in drawer/Settings/docs/legal/store copy; WhatsApp support removed
+  (WhatsApp import/agent features unchanged). About moved under the
+  Account category (drawer + Account hub), out of the drawer footer.
+
 - **Liquid Glass always on** — Settings toggle removed; translucent
   blur surfaces and dock in every theme (AMOLED keeps pure-black
   background). No setting to turn it off.

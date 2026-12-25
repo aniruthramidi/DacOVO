@@ -95,7 +95,7 @@ pending device rebuild/testing, so use the PWA for the latest features.
   or watch the [tutorial video](https://github.com/aniruthramidi/DacOVO/releases/download/v1.1.0/xkargo-ipa-install-tutorial-screenrec.mp4).
 
 More detail: [docs/DOWNLOAD.md](docs/DOWNLOAD.md) ·
-Support: aniruthreddy1@gmail.com · [Discord](https://discord.gg/AHTXnRV5Xb) ·
+Support: aniruthreddy1@gmail.com · [Telegram](https://t.me/+RLMlovFLmLswMDZl) · [Discord](https://discord.gg/AHTXnRV5Xb) ·
 [Privacy](https://trackly-pwa.vercel.app/privacy.html) · [Terms](https://trackly-pwa.vercel.app/terms.html)
 
 ## Tech stack

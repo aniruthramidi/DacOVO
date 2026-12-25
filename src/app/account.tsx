@@ -7,6 +7,9 @@ import { useTheme } from "@/lib/theme";
 import { Btn, Chip, FadeIn, Field, Notice, pageStyle, Row, Section } from "@/components/ui";
 import { DacovoLogo } from "@/components/Logo";
 import { DeleteAccountSection } from "@/components/DeleteAccount";
+import Constants from "expo-constants";
+import { COPYRIGHT } from "@/lib/parcels";
+import { SUPPORT_EMAIL } from "@/lib/legal";
 
 export default function Account() {
   const router = useRouter();
@@ -144,6 +147,12 @@ export default function Account() {
             onPress={() => router.navigate("/tools")} />
           <Btn label="Settings" ghost icon="settings-outline"
             onPress={() => router.navigate("/settings")} />
+        </Section>
+        <Section title="About" icon="information-circle-outline"
+          sub={`Dacovo v${Constants.expoConfig?.version ?? "1.4.0"} — Every parcel, tracked.`}>
+          <Text style={{ color: colors.textMuted, lineHeight: 20 }}>
+            {COPYRIGHT}{"\n"}Support: {SUPPORT_EMAIL}
+          </Text>
         </Section>
       </FadeIn>
       {!!user && (

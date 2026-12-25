@@ -1,7 +1,7 @@
 # Dacovo Terms of Use
 Last updated: 25 December 2026 · © 2026 Aniruth Reddy
 
-By using Dacovo (app/PWA/API), operated by Aniruth Reddy, you agree to these terms and the Privacy Policy. Contact: aniruthreddy1@gmail.com.
+By using Dacovo (app/PWA/API), operated by Aniruth Reddy, you agree to these terms and the Privacy Policy. Contact: aniruthreddy1@gmail.com. Support: Telegram https://t.me/+RLMlovFLmLswMDZl or email.
 
 ## Service and accuracy
 • Dacovo shows parcel status, route cities, ETA and order details from couriers, aggregators, shipping emails/messages you approve, and data you enter. Third-party information may be delayed, incomplete or inaccurate and is not a guarantee of delivery, price, serviceability, refund, customs duty/tax, carbon impact or delivery time.

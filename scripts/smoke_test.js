@@ -373,6 +373,43 @@ check("plain chevron back on all non-home routes", () => {
   assert.ok(layout.includes("headerLeft: () => <HamburgerButton />"),
     "home keeps hamburger");
   assert.ok(parcel.includes("s.backBtn"), "parcel back matches");
+  // Invisible padding: chevron/hamburger clear of the screen edge.
+  assert.ok(btn.includes("marginLeft: 12") && btn.includes("paddingLeft: 8"),
+    "back padded away from edge");
+  const drawer = read("src/components/AppDrawer.tsx");
+  assert.ok(drawer.includes("marginLeft: 12") &&
+    drawer.includes("paddingLeft: 8"), "hamburger padded away from edge");
+  assert.ok(read("src/components/Onboarding.tsx").includes("paddingLeft: 6"),
+    "onboarding back padded");
+});
+
+// Support: Telegram + Discord + email, no WhatsApp support; About in Account.
+check("telegram support, no whatsapp support, about under account", () => {
+  const read = (f) => fs.readFileSync(path.join(root, f), "utf8");
+  const legal = read("src/lib/legal.ts");
+  assert.ok(legal.includes("https://t.me/+RLMlovFLmLswMDZl"), "telegram url");
+  assert.ok(legal.includes('SUPPORT_EMAIL = "aniruthreddy1@gmail.com"'));
+  for (const f of ["src/components/AppDrawer.tsx", "src/app/settings.tsx"]) {
+    const src = read(f);
+    assert.ok(src.includes("Telegram"), `${f} telegram support`);
+    assert.ok(src.includes("SUPPORT_EMAIL"), `${f} support email visible`);
+    assert.ok(src.includes("mailto:"), `${f} email tappable`);
+    assert.ok(!/whatsapp/i.test(src.split("Support")[1] ?? "") ||
+      f.endsWith("settings.tsx"), `${f} no whatsapp support row`);
+  }
+  const drawer = read("src/components/AppDrawer.tsx");
+  const accountGroup = drawer.split('title: "Account"')[1].split("]},")[0];
+  assert.ok(accountGroup.includes('label: "About"'),
+    "About under Account category in drawer");
+  assert.ok(!drawer.includes("s.footer"), "no About footer outside Account");
+  assert.ok(read("src/app/account.tsx").includes('title="About"'),
+    "About in Account hub");
+  for (const f of ["README.md", "docs/STORE_LISTING.md",
+      "docs/PRIVACY_POLICY.md", "docs/TERMS.md", "public/privacy.html",
+      "public/terms.html"]) {
+    assert.ok(read(f).includes("t.me/+RLMlovFLmLswMDZl"),
+      `${f} telegram support`);
+  }
 });
 
 // Email reset: link UI, no recovery-code UI, honest setup state.

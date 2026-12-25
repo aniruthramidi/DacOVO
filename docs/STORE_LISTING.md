@@ -26,7 +26,7 @@ couriers and may vary.
 
 **Keywords:** parcel tracker, courier tracking, Delhivery, Ekart, Blue Dart,
 DTDC, India Post, order tracking, package tracker, shipment
-**Support:** aniruthreddy1@gmail.com · **Privacy:** https://trackly-pwa.vercel.app/privacy.html · **Terms:** https://trackly-pwa.vercel.app/terms.html
+**Support:** aniruthreddy1@gmail.com · **Telegram:** https://t.me/+RLMlovFLmLswMDZl · **Discord:** https://discord.gg/AHTXnRV5Xb · **Privacy:** https://trackly-pwa.vercel.app/privacy.html · **Terms:** https://trackly-pwa.vercel.app/terms.html
 
 ## Honesty notes (do not overclaim in store copy)
 - WhatsApp/SMS import is paste/share on iOS/PWA; Android notification auto-import is opt-in/off by default, delivery-gated on-device and ask-before-add.

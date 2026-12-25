@@ -6,6 +6,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { applyShip24, blockTrackingIds, etaFor, loadParcels, markDelivered, Parcel,
   saveParcels, statusColor, STATUS_LABEL, STATUS_PROGRESS,
   undoManualDelivered } from "@/lib/parcels";
+import { shareLink } from "@/lib/features";
 import { NOT_CONFIGURED_MSG, trackingRefresh } from "@/lib/backend";
 import { distanceKm, findCity } from "@/lib/cities";
 import { predictDelivery, type AiAggregates } from "@/lib/tracklyAi";
@@ -135,7 +136,7 @@ export default function Detail() {
     if (!p) return;
     const text = `${p.item} — ${STATUS_LABEL[p.status]}`
       + `${current ? ` · in ${current.name}` : ""}\n`
-      + `${p.courier} tracking ${p.trackingId}\nTracked with Dacovo`;
+      + `${p.courier} tracking ${p.trackingId}\n${shareLink(p)}\nTracked with Dacovo`;
     try {
       if (Platform.OS === "web" && typeof navigator !== "undefined"
           && navigator.share) {

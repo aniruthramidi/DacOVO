@@ -2,6 +2,52 @@
 
 All notable changes to Dacovo are listed here, newest first.
 
+## v1.3.0 — Unreleased (PWA testing)
+
+All 20 roadmap features are now in the app (estimator + scan landed in
+v1.2.0; the remaining 18 below), plus accounts and a UI pass.
+
+### Import (ask before adding, always)
+- **WhatsApp / SMS import** — paste a message; Dacovo extracts tracking
+  ID, courier, COD amount and delivery OTP with an animated import
+  glide, then you review and pick what to add. Dacovo never reads
+  WhatsApp/SMS automatically.
+- **Screenshot import** — pick a screenshot; on-device barcode/text
+  detection where the browser supports it, paste-text fallback
+  elsewhere. Images never leave the device.
+- **Voice add** — speak the tracking ID (web speech recognition where
+  available; typing fallback elsewhere).
+- **Scam detector** — scores delivery messages for OTP/payment/link
+  lures before you tap or pay.
+
+### Delivery help & sharing
+- **Share tracking link** — public page from the link itself, no app
+  or account needed; **family sharing** (members + assign parcels);
+  **COD reminder** (home banner + total to keep ready); **return
+  pickup tracking**; **delivery calendar** (7 days) + **price watch**;
+  **courier rating** from your delivered history; **address book**;
+  **OTP vault** (masked, secure storage on native).
+
+### Shipping
+- **Pincode serviceability** by zone/courier/COD; **compare couriers**
+  (estimator data, cheapest/fastest); **book pickup** saves a draft
+  request — live booking needs a courier/aggregator account, so no
+  fake booking is made.
+
+### Platform
+- **Sign up / sign in / guest** — email + password accounts (PBKDF2
+  hashed passwords, hashed session tokens, rate-limited); guest mode
+  keeps working fully offline-first.
+- **Hindi / Telugu / Tamil** for key screens; **widget + Live
+  Activity** snapshot with Android widget and iOS WidgetKit code;
+  **Premium ₹99** plan UI with 7-day trial (store billing later — no
+  fake payment).
+- UI: one spacing scale + accent/black/white colour system across
+  screens, flat SVG original logo in the drawer (not 3D), native-
+  driver animations and screen transitions for a 120fps feel.
+- App version 1.3.0 (Android versionCode 4, iOS build 4). Native
+  rebuild needed for image-picker/secure-store/svg/widget.
+
 ## v1.2.0 — Unreleased (planned 2026-12-26)
 
 In testing on the PWA; release planned tomorrow, not today.

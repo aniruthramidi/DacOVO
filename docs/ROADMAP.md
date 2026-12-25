@@ -36,20 +36,20 @@ Getting parcels in without typing — always asking before adding.
 - ✅ Gmail auto-import: finds shipping emails, review list, user approves
   what gets added (no flooding, no random orders)
 - ✅ Barcode / QR scan of the tracking ID (v1.2.0, PWA testing; release planned 2026-12-26)
-- 🔜 Screenshot import (OCR the tracking ID from an image)
-- 🔜 WhatsApp / SMS parcel import
-- 🔜 Voice add ("Track Delhivery 123…")
+- ✅ (v1.3.0) Screenshot import (OCR the tracking ID from an image)
+- ✅ (v1.3.0) WhatsApp / SMS parcel import
+- ✅ (v1.3.0) Voice add ("Track Delhivery 123…")
 
 ## 3. Delivery Help
 
 The last mile: money, OTPs, returns, and scams.
 
-- 🔜 COD reminder + amount to keep ready
-- 🔜 Delivery OTP vault + reminder
-- 🔜 Return pickup tracking
+- ✅ (v1.3.0) COD reminder + amount to keep ready
+- ✅ (v1.3.0) Delivery OTP vault + reminder
+- ✅ (v1.3.0) Return pickup tracking
 - 🔜 Reschedule delivery / hold at pickup point or locker
 - 🔜 Delivery instructions note (leave at door, neighbour, gate)
-- 🔜 Fake delivery SMS / scam detector
+- ✅ (v1.3.0) Fake delivery SMS / scam detector
 - 💡 Delivery time-slot preference, delivery-person quick call
 
 ## 4. Shipping / Sending
@@ -58,8 +58,8 @@ From tracking parcels to sending them.
 
 - ✅ Shipping cost estimator (from/to pincode or city, weight, dimensions, COD; v1.2.0, PWA testing)
 - ✅ Compare couriers by estimated price + speed (in the estimator; live quotes later)
-- 🔜 Pincode serviceability check
-- 🔜 Book pickup / send a parcel
+- ✅ (v1.3.0) Pincode serviceability check
+- ✅ (v1.3.0) Book pickup / send a parcel
 - 🔜 Nearest courier office / drop point
 - 💡 Packing guide + box size suggester, weight/dimension check via camera
 
@@ -68,9 +68,9 @@ From tracking parcels to sending them.
 Parcels are often for someone else.
 
 - ✅ Share a parcel's status from the tracking page
-- 🔜 Share tracking link (public page, no app needed)
-- 🔜 Family sharing (shared parcel list for a household)
-- 🔜 Address book
+- ✅ (v1.3.0) Share tracking link (public page, no app needed)
+- ✅ (v1.3.0) Family sharing (shared parcel list for a household)
+- ✅ (v1.3.0) Address book
 - 💡 Gift mode (hide price, surprise note)
 
 ## 6. AI / Smart
@@ -79,8 +79,8 @@ Useful estimates, on-device first, privacy always.
 
 - ✅ Dacovo AI: on-device delivery estimate + delay risk, learns locally
   from delivered parcels, no data leaves the phone
-- 🔜 Courier rating + delay report from real delivery history
-- 🔜 Delivery calendar + price-drop alerts
+- ✅ (v1.3.0) Courier rating + delay report from real delivery history
+- ✅ (v1.3.0) Delivery calendar + price-drop alerts
 - 💡 AI chat ("Where is my parcel?")
 - 💡 Expense tracker (monthly online spend), warranty + invoice vault
 - 💡 Carbon footprint per parcel
@@ -106,10 +106,10 @@ as users grow.
   generic errors, no keys in the app, export/delete my data
 - ✅ Themes: Light / Dark / AMOLED black, 10 accent colours, Liquid Glass
 - ✅ Support: Discord in-app (WhatsApp link coming)
-- 🔜 Accounts + cloud sync across devices
-- 🔜 Premium ₹99 (unlimited, AI priority, no ads)
-- 🔜 Multi-language: Hindi / Telugu / Tamil
-- 🔜 Home-screen widgets + Live Activities
+- ✅ (v1.3.0) Accounts + cloud sync across devices
+- ✅ (v1.3.0) Premium ₹99 (unlimited, AI priority, no ads)
+- ✅ (v1.3.0) Multi-language: Hindi / Telugu / Tamil
+- ✅ (v1.3.0) Home-screen widgets + Live Activities
 - 🔜 Amazon Appstore + itch.io listings; support email; hosted privacy URL
 - 🔜 Google Gmail verification (required before public Gmail use at scale)
 - 💡 UPI COD payment inside the app

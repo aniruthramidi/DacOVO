@@ -22,19 +22,19 @@ from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field, field_validator
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import db as _db, gmail, security, shipping, tracking
+from . import auth as _auth, db as _db, gmail, security, shipping, tracking
 from .cities import CITIES, search_cities
 from .parser import parse_email
 
 COPYRIGHT = "© 2026 Aniruth Reddy. All rights reserved."
 # Integration/API docs are not public pages: no Swagger/ReDoc/OpenAPI.
-app = FastAPI(title="Dacovo", version="1.2.0", docs_url=None, redoc_url=None,
+app = FastAPI(title="Dacovo", version="1.3.0", docs_url=None, redoc_url=None,
               openapi_url=None)
 app.add_middleware(
     CORSMiddleware, allow_origins=security.cors_origins(),
     allow_methods=["GET", "POST", "PATCH", "DELETE"],
     allow_headers=["Content-Type", "X-Trackly-Session",
-                   "X-Trackly-Client", "X-Trackly-Device-Secret",
+                   "X-Trackly-Client", "X-Trackly-Device-Secret", "X-Dacovo-Auth",
                    "Idempotency-Key"],
     allow_credentials=False, max_age=600)
 
@@ -59,7 +59,9 @@ _SAFE_PREFIXES = (
     "Gmail access expired", "Gmail connection is unavailable",
     "Live tracking is unavailable", "Select the courier",
     "Too many requests", "Please wait", "This sign-in link expired",
-    "Enter a valid pincode or city",
+    "Enter a valid pincode or city", "Enter a valid email",
+    "Password must be", "An account with this email",
+    "Email or password is incorrect", "Please sign in",
 )
 
 
@@ -293,6 +295,73 @@ def shipping_estimate(payload: EstimateIn):
         raise HTTPException(422, str(e))
 
 # --- session helpers ---------------------------------------------------------
+# --- accounts: signup / signin / guest ------------------------------------
+class SignupIn(BaseModel):
+    name: str = Field(default="", max_length=80)
+    email: str = Field(min_length=5, max_length=254)
+    password: str = Field(min_length=8, max_length=128)
+
+    @field_validator("email")
+    @classmethod
+    def _email(cls, v):
+        if not _auth.valid_email(v):
+            raise ValueError("Enter a valid email address.")
+        return _auth.normalize_email(v)
+
+    @field_validator("password")
+    @classmethod
+    def _pw(cls, v):
+        if len(v) < 8 or not any(c.isalpha() for c in v) or not any(c.isdigit() for c in v):
+            raise ValueError("Password must be 8+ characters with a letter and a number.")
+        return v
+
+
+class SigninIn(BaseModel):
+    email: str = Field(min_length=5, max_length=254)
+    password: str = Field(min_length=1, max_length=128)
+
+
+def _auth_token(request: Request):
+    return request.headers.get("x-dacovo-auth") or None
+
+
+@app.post("/api/auth/signup")
+def auth_signup(payload: SignupIn):
+    try:
+        return _auth.signup(payload.name, payload.email, payload.password)
+    except ValueError:
+        raise HTTPException(409, "An account with this email already exists. Sign in instead.")
+
+
+@app.post("/api/auth/signin")
+def auth_signin(payload: SigninIn):
+    result = _auth.signin(payload.email, payload.password)
+    if not result:
+        raise HTTPException(401, "Email or password is incorrect.")
+    return result
+
+
+@app.get("/api/auth/me")
+def auth_me(request: Request):
+    user = _auth.user_for_token(_auth_token(request))
+    if not user:
+        raise HTTPException(401, "Please sign in again.")
+    return {"user": user}
+
+
+@app.post("/api/auth/signout")
+def auth_signout(request: Request):
+    _auth.signout(_auth_token(request))
+    return {"ok": True}
+
+
+@app.post("/api/auth/delete")
+def auth_delete(request: Request):
+    if not _auth.delete_account(_auth_token(request)):
+        raise HTTPException(401, "Please sign in again.")
+    return {"ok": True}
+
+
 def _gmail_sid(request: Request):
     sid = (request.headers.get(gmail.SESSION_HEADER)
            or request.cookies.get(gmail.COOKIE_NAME) or "")

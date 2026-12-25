@@ -23,6 +23,14 @@
 - 🧮 **Shipping estimator** — estimated courier prices (Cheapest/Fastest)
   before you send. Estimate only, not a live quote.
 - 📷 **Barcode / QR scan** — scan a label to add a parcel; on-device only.
+- 💬 **Import anything** — paste WhatsApp/SMS, screenshot, or voice;
+  Dacovo extracts the tracking ID (animated) and asks before adding.
+  Built-in **scam detector** for fake delivery messages.
+- 🛠 **Tools** — share tracking link, family sharing, COD reminder,
+  returns, delivery calendar + price watch, courier ratings, address
+  book, OTP vault, pincode serviceability, compare couriers, pickup
+  drafts, Hindi/Telugu/Tamil, widget snapshot, Premium ₹99.
+- 👤 **Account or guest** — sign up/sign in, or use everything as guest.
 - 🤖 **Dacovo AI** — on-device delivery estimate and delay risk.
 - 🎨 **Your look** — Light / Dark / AMOLED black, 10 accent colours,
   Liquid Glass toggle.

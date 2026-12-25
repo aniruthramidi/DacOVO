@@ -1,0 +1,349 @@
+import { useCallback, useMemo, useState } from "react";
+import { Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
+import { useFocusEffect } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
+import {
+  Address, codParcels, codTotal, compareCouriers, courierRatingSummary,
+  deliveryCalendar, FamilyMember, LANG_LABEL, Lang, loadAddresses, loadFamily,
+  loadLang, loadOtps, loadPickups, loadPremium, loadPriceWatch, loadRatings,
+  maskOtp, OtpEntry, PickupRequest, pincodeServiceability, premiumActive,
+  PremiumState, PriceWatch, Rating, returnParcel, saveAddresses, saveFamily,
+  saveLang, saveOtps, savePickups, savePremium, savePriceWatch, saveRatings,
+  shareLink, t, uid, widgetSnapshot,
+} from "@/lib/features";
+import { etaFor, loadParcels, Parcel, saveParcels, STATUS_LABEL } from "@/lib/parcels";
+import { SPACING, ThemeColors, useTheme } from "@/lib/theme";
+import { Btn, Chip, FadeIn, Field, pageStyle, Row, Section } from "@/components/ui";
+import { Alert } from "@/lib/alert";
+
+export default function Tools() {
+  const { colors } = useTheme();
+  const pg = useMemo(() => pageStyle(colors), [colors]);
+  const s = useMemo(() => makeStyles(colors), [colors]);
+  const [parcels, setParcels] = useState<Parcel[]>([]);
+  const [family, setFamily] = useState<FamilyMember[]>([]);
+  const [addresses, setAddresses] = useState<Address[]>([]);
+  const [ratings, setRatings] = useState<Rating[]>([]);
+  const [otps, setOtps] = useState<OtpEntry[]>([]);
+  const [showOtp, setShowOtp] = useState<Record<string, boolean>>({});
+  const [premium, setPremium] = useState<PremiumState>({ plan: "free" });
+  const [lang, setLang] = useState<Lang>("en");
+  const [pickups, setPickups] = useState<PickupRequest[]>([]);
+  const [watch, setWatch] = useState<PriceWatch[]>([]);
+  // forms
+  const [famName, setFamName] = useState(""); const [famRel, setFamRel] = useState("");
+  const [addr, setAddr] = useState({ label: "Home", name: "", phone: "", line: "", city: "", pincode: "" });
+  const [pin, setPin] = useState(""); const [pinResult, setPinResult] = useState<ReturnType<typeof pincodeServiceability>>(null);
+  const [pick, setPick] = useState({ from: "", to: "", weight: "1" });
+  const [compare, setCompare] = useState<ReturnType<typeof compareCouriers> | null>(null);
+  const [returnId, setReturnId] = useState("");
+  const [otpForm, setOtpForm] = useState({ label: "", code: "" });
+  const [watchForm, setWatchForm] = useState({ item: "", current: "", target: "" });
+  const [msg, setMsg] = useState("");
+
+  const load = useCallback(async () => {
+    const [p, f, a, r, o, pr, l, pk, w] = await Promise.all([
+      loadParcels(), loadFamily(), loadAddresses(), loadRatings(), loadOtps(),
+      loadPremium(), loadLang(), loadPickups(), loadPriceWatch()]);
+    setParcels(p); setFamily(f); setAddresses(a); setRatings(r); setOtps(o);
+    setPremium(pr); setLang(l); setPickups(pk); setWatch(w);
+  }, []);
+  useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  const active = parcels.filter((p) => p.status !== "delivered");
+  const delivered = parcels.filter((p) => p.status === "delivered");
+  const calendar = deliveryCalendar(parcels);
+  const ratingSummary = courierRatingSummary(ratings, parcels);
+  const widget = widgetSnapshot(parcels);
+  const isPremium = premiumActive(premium);
+
+  async function share(p: Parcel) {
+    const link = shareLink(p);
+    try { await Share.share({ title: "Dacovo parcel",
+      message: `${p.item} (${p.courier}) — ${STATUS_LABEL[p.status]}, ${etaFor(p)}\n${link}` }); }
+    catch { setMsg(link); }
+  }
+  async function rate(p: Parcel, stars: number) {
+    const next = [{ courier: p.courier, stars, note: "", at: new Date().toISOString(),
+      trackingId: p.trackingId }, ...ratings];
+    setRatings(next); await saveRatings(next);
+    setMsg(`Rated ${p.courier} ${stars}★. Thanks — this builds real courier ratings.`);
+  }
+  async function addReturn(p: Parcel) {
+    if (!returnId.trim()) { setMsg("Enter the return AWB / tracking ID first."); return; }
+    const next = [returnParcel(p, returnId), ...parcels];
+    setParcels(next); await saveParcels(next); setReturnId("");
+    setMsg(`Return tracking added for ${p.item}.`);
+  }
+  function runCompare(bookPickup: boolean) {
+    try {
+      const est = compareCouriers({ origin: pick.from, destination: pick.to,
+        weightKg: Number(pick.weight) || 1, parcelType: "standard", cod: false });
+      setCompare(est); setMsg("");
+      if (bookPickup && est.results[0]) {
+        const req: PickupRequest = { id: uid(), from: pick.from, to: pick.to,
+          weightKg: Number(pick.weight) || 1, courier: est.results[0].courier,
+          estimate: `₹${est.results[0].priceLow}–₹${est.results[0].priceHigh}`,
+          at: new Date().toISOString(), status: "draft" };
+        const next = [req, ...pickups]; setPickups(next); savePickups(next);
+        setMsg("Pickup request saved as draft. Live booking opens when a courier/aggregator account is connected — no fake booking was made.");
+      }
+    } catch (e) { setMsg(e instanceof Error ? e.message : "Check places."); }
+  }
+
+  const wrap = (node: React.ReactNode, i = 0) => <FadeIn delay={i * 40}>{node}</FadeIn>;
+
+  return (
+    <ScrollView style={pg.wrap} contentContainerStyle={pg.content}
+      keyboardShouldPersistTaps="handled">
+      <FadeIn>
+        <Text style={pg.h1}>{t("tools", lang)}</Text>
+        <Text style={pg.muted}>{t("everyParcel", lang)} Sharing, family, COD, returns, calendar, ratings, addresses, OTP vault, pincode, pickup, compare, widgets, Premium.</Text>
+        {!!msg && <Text style={[pg.body, { marginTop: 8 }]} accessibilityLiveRegion="polite">{msg}</Text>}
+      </FadeIn>
+
+      {wrap(<Section title="COD reminder" icon="cash-outline"
+        sub={codParcels(parcels).length
+          ? `${t("keepReady", lang)} ₹${codTotal(parcels).toLocaleString("en-IN")} total`
+          : "No cash-on-delivery parcels right now."}>
+        {codParcels(parcels).map((p) => (
+          <Text key={p.id} style={pg.body}>• {p.item} — <Text style={pg.strong}>{p.codAmount}</Text> · {etaFor(p)}</Text>))}
+      </Section>, 1)}
+
+      {wrap(<Section title="Share tracking link" icon="share-social-outline"
+        sub="Anyone with the link sees status — no app or account needed.">
+        {active.length === 0 && <Text style={pg.muted}>Add a parcel first.</Text>}
+        {active.slice(0, 5).map((p) => (
+          <Row key={p.id}>
+            <Text style={[pg.body, { flex: 1 }]}>{p.item} · {STATUS_LABEL[p.status]}</Text>
+            <Chip label="Share link" onPress={() => share(p)} />
+          </Row>))}
+      </Section>, 2)}
+
+      {wrap(<Section title="Family sharing" icon="people-outline"
+        sub="Household members you track parcels for. Assign from a parcel's tools here.">
+        {family.map((f) => (
+          <Row key={f.id}>
+            <Text style={[pg.body, { flex: 1 }]}>{f.name}{f.relation ? ` · ${f.relation}` : ""} — {parcels.filter((p) => p.familyMember === f.name).length} parcel(s)</Text>
+            <Chip label="Remove" onPress={async () => {
+              const next = family.filter((x) => x.id !== f.id);
+              setFamily(next); await saveFamily(next); }} />
+          </Row>))}
+        <Field label="Name" value={famName} onChangeText={setFamName} placeholder="e.g. Amma" />
+        <Field label="Relation (optional)" value={famRel} onChangeText={setFamRel} placeholder="Mother" />
+        <Btn label="Add family member" icon="person-add-outline" disabled={!famName.trim()}
+          onPress={async () => {
+            const next = [...family, { id: uid(), name: famName.trim(), relation: famRel.trim() }];
+            setFamily(next); await saveFamily(next); setFamName(""); setFamRel(""); }} />
+        {!!family.length && active.slice(0, 3).map((p) => (
+          <View key={p.id} style={{ gap: SPACING.sm }}>
+            <Text style={pg.muted}>{p.item}{p.familyMember ? ` → ${p.familyMember}` : ""}</Text>
+            <Row>{family.map((f) => (
+              <Chip key={f.id} label={f.name} on={p.familyMember === f.name}
+                onPress={async () => {
+                  const next = parcels.map((x) => x.id === p.id
+                    ? { ...x, familyMember: f.name } : x);
+                  setParcels(next); await saveParcels(next); }} />))}</Row>
+          </View>))}
+      </Section>, 3)}
+
+      {wrap(<Section title="Delivery calendar + price watch" icon="calendar-outline"
+        sub="Next 7 days from courier ETAs. Price watch alerts when you update a lower price.">
+        {calendar.map((d) => (
+          <Text key={d.date.toISOString()} style={pg.body}>
+            <Text style={pg.strong}>{d.label}</Text>
+            {d.parcels.length ? ` — ${d.parcels.map((p) => p.item).join(", ")}` : " — nothing due"}
+          </Text>))}
+        {watch.map((w) => (
+          <Row key={w.id}>
+            <Text style={[pg.body, { flex: 1 }]}>{w.item}: ₹{w.current} → target ₹{w.target}
+              {w.current <= w.target ? " · price dropped 🎉" : ""}</Text>
+            <Chip label="Remove" onPress={async () => {
+              const next = watch.filter((x) => x.id !== w.id);
+              setWatch(next); await savePriceWatch(next); }} />
+          </Row>))}
+        <Field label="Item" value={watchForm.item}
+          onChangeText={(v) => setWatchForm({ ...watchForm, item: v })} placeholder="Shoes" />
+        <Row>
+          <View style={{ flex: 1 }}><Field label="Current ₹" keyboardType="numeric"
+            value={watchForm.current}
+            onChangeText={(v) => setWatchForm({ ...watchForm, current: v })} placeholder="1999" /></View>
+          <View style={{ flex: 1 }}><Field label="Target ₹" keyboardType="numeric"
+            value={watchForm.target}
+            onChangeText={(v) => setWatchForm({ ...watchForm, target: v })} placeholder="1499" /></View>
+        </Row>
+        <Btn label="Watch price" ghost icon="pricetag-outline"
+          disabled={!watchForm.item.trim() || !Number(watchForm.target)}
+          onPress={async () => {
+            const next = [{ id: uid(), item: watchForm.item.trim(),
+              current: Number(watchForm.current) || 0,
+              target: Number(watchForm.target), at: new Date().toISOString() }, ...watch];
+            setWatch(next); await savePriceWatch(next);
+            setWatchForm({ item: "", current: "", target: "" }); }} />
+      </Section>, 4)}
+
+      {wrap(<Section title="Returns" icon="return-down-back-outline"
+        sub="Track a return pickup against a delivered order.">
+        <Field label="Return AWB / tracking ID" value={returnId} onChangeText={setReturnId}
+          placeholder="Return tracking ID" autoCapitalize="characters" />
+        {delivered.length === 0 && <Text style={pg.muted}>No delivered parcels yet — returns appear here after delivery.</Text>}
+        {delivered.slice(0, 5).map((p) => (
+          <Row key={p.id}>
+            <Text style={[pg.body, { flex: 1 }]}>{p.item}</Text>
+            <Chip label="Track return" onPress={() => addReturn(p)} />
+          </Row>))}
+        {parcels.filter((p) => p.isReturn).map((p) => (
+          <Text key={p.id} style={pg.body}>↩ {p.item} · {p.trackingId} · {STATUS_LABEL[p.status]}</Text>))}
+      </Section>, 5)}
+
+      {wrap(<Section title="Courier rating + delay report" icon="star-outline"
+        sub="Rate delivered parcels; summary is from your real history.">
+        {delivered.slice(0, 5).map((p) => (
+          <View key={p.id} style={{ gap: SPACING.xs }}>
+            <Text style={pg.body}>{p.item} · {p.courier}</Text>
+            <Row>{[1, 2, 3, 4, 5].map((n) => (
+              <Pressable key={n} onPress={() => rate(p, n)}
+                accessibilityLabel={`Rate ${p.courier} ${n} stars`} hitSlop={8}>
+                <Ionicons name="star" size={26} color={colors.accentIcon} />
+              </Pressable>))}</Row>
+          </View>))}
+        {ratingSummary.map((r) => (
+          <Text key={r.courier} style={pg.body}>{r.courier}: {r.avg ? `${r.avg}★ (${r.count})` : "not rated"} · {r.delivered} delivered · {r.active} active</Text>))}
+      </Section>, 6)}
+
+      {wrap(<Section title="Address book" icon="book-outline"
+        sub="Saved on this device for pickup/sharing.">
+        {addresses.map((a) => (
+          <Row key={a.id}>
+            <Text style={[pg.body, { flex: 1 }]}>{a.label} — {a.name}, {a.line}, {a.city} {a.pincode}</Text>
+            <Chip label="Remove" onPress={async () => {
+              const next = addresses.filter((x) => x.id !== a.id);
+              setAddresses(next); await saveAddresses(next); }} />
+          </Row>))}
+        <Field label="Label" value={addr.label}
+          onChangeText={(v) => setAddr({ ...addr, label: v })} placeholder="Home" />
+        <Field label="Name" value={addr.name}
+          onChangeText={(v) => setAddr({ ...addr, name: v })} placeholder="Full name" />
+        <Field label="Phone" value={addr.phone} keyboardType="phone-pad"
+          onChangeText={(v) => setAddr({ ...addr, phone: v })} placeholder="98765 43210" />
+        <Field label="Address" value={addr.line}
+          onChangeText={(v) => setAddr({ ...addr, line: v })} placeholder="Flat, street, area" />
+        <Row>
+          <View style={{ flex: 1 }}><Field label="City" value={addr.city}
+            onChangeText={(v) => setAddr({ ...addr, city: v })} placeholder="Hyderabad" /></View>
+          <View style={{ flex: 1 }}><Field label="Pincode" keyboardType="numeric" maxLength={6}
+            value={addr.pincode}
+            onChangeText={(v) => setAddr({ ...addr, pincode: v })} placeholder="500001" /></View>
+        </Row>
+        <Btn label="Save address" icon="bookmark-outline"
+          disabled={!addr.name.trim() || !addr.line.trim()}
+          onPress={async () => {
+            const next = [...addresses, { id: uid(), ...addr }];
+            setAddresses(next); await saveAddresses(next);
+            setAddr({ label: "Home", name: "", phone: "", line: "", city: "", pincode: "" }); }} />
+      </Section>, 7)}
+
+      {wrap(<Section title="OTP vault" icon="key-outline"
+        sub="Delivery OTPs, masked. Stored in secure storage on native; never share an OTP with a caller.">
+        {otps.map((o) => (
+          <Row key={o.id}>
+            <Text style={[pg.body, { flex: 1 }]}>{o.label}: <Text style={pg.strong}>{maskOtp(o.code, !!showOtp[o.id])}</Text></Text>
+            <Chip label={showOtp[o.id] ? "Hide" : "Show"}
+              onPress={() => setShowOtp({ ...showOtp, [o.id]: !showOtp[o.id] })} />
+            <Chip label="Delete" onPress={async () => {
+              const next = otps.filter((x) => x.id !== o.id);
+              setOtps(next); await saveOtps(next); }} />
+          </Row>))}
+        <Field label="Label" value={otpForm.label}
+          onChangeText={(v) => setOtpForm({ ...otpForm, label: v })} placeholder="Amazon delivery" />
+        <Field label="OTP" value={otpForm.code} keyboardType="numeric" maxLength={8}
+          onChangeText={(v) => setOtpForm({ ...otpForm, code: v })} placeholder="4821" />
+        <Btn label="Save OTP" ghost icon="lock-closed-outline"
+          disabled={!otpForm.code.trim()}
+          onPress={async () => {
+            const next = [{ id: uid(), label: otpForm.label.trim() || "Delivery OTP",
+              code: otpForm.code.trim(), at: new Date().toISOString() }, ...otps];
+            setOtps(next); await saveOtps(next); setOtpForm({ label: "", code: "" }); }} />
+      </Section>, 8)}
+
+      {wrap(<Section title="Pincode serviceability" icon="location-outline">
+        <Field label="Pincode" value={pin} onChangeText={setPin}
+          keyboardType="numeric" maxLength={6} placeholder="500001" />
+        <Btn label="Check serviceability" icon="search-outline"
+          disabled={pin.trim().length !== 6}
+          onPress={() => setPinResult(pincodeServiceability(pin))} />
+        {!!pinResult && (<>
+          <Text style={pg.body}><Text style={pg.strong}>{pinResult.pincode}</Text> · {pinResult.region}{pinResult.remote ? " · remote zone" : ""}</Text>
+          {pinResult.couriers.map((c) => (
+            <Text key={c.courier} style={pg.body}>
+              {c.serviceable ? "✓" : "✕"} {c.courier} — {c.days}{c.cod ? " · COD" : " · no COD"}</Text>))}
+          <Text style={pg.muted}>{pinResult.note}</Text>
+        </>)}
+      </Section>, 9)}
+
+      {wrap(<Section title="Compare couriers + book pickup" icon="git-compare-outline"
+        sub="Estimate-based comparison. Pickup saves a draft until live booking is connected.">
+        <Field label="From (pincode or city)" value={pick.from}
+          onChangeText={(v) => setPick({ ...pick, from: v })} placeholder="Mumbai" />
+        <Field label="To (pincode or city)" value={pick.to}
+          onChangeText={(v) => setPick({ ...pick, to: v })} placeholder="560001" />
+        <Field label="Weight (kg)" value={pick.weight} keyboardType="numeric"
+          onChangeText={(v) => setPick({ ...pick, weight: v })} placeholder="1" />
+        <Row>
+          <Chip label="Compare" onPress={() => runCompare(false)} />
+          <Chip label="Book pickup (draft)" onPress={() => runCompare(true)} />
+        </Row>
+        {!!compare && compare.results.map((r) => (
+          <Text key={r.courier} style={pg.body}>
+            {r.cheapest ? "💰 " : r.fastest ? "⚡ " : ""}{r.courier}: ₹{r.priceLow}–₹{r.priceHigh} · {r.daysLow}–{r.daysHigh} days</Text>))}
+        {!!compare && <Text style={pg.muted}>{compare.note}</Text>}
+        {pickups.map((p) => (
+          <Text key={p.id} style={pg.body}>Pickup draft: {p.from} → {p.to} · {p.courier} · {p.estimate}</Text>))}
+      </Section>, 10)}
+
+      {wrap(<Section title="Language" icon="language-outline"
+        sub="Hindi / Telugu / Tamil for key screens; full translation rolls out screen by screen.">
+        <Row>{(Object.keys(LANG_LABEL) as Lang[]).map((l) => (
+          <Chip key={l} label={LANG_LABEL[l]} on={lang === l}
+            onPress={async () => { setLang(l); await saveLang(l); }} />))}</Row>
+        <Text style={pg.body}>{t("home", lang)} · {t("addParcel", lang)} · {t("outForDelivery", lang)} · {t("delivered", lang)}</Text>
+      </Section>, 11)}
+
+      {wrap(<Section title="Widget + Live Activity" icon="phone-portrait-outline"
+        sub="Snapshot the home-screen widget / Live Activity shows. Native widget ships with the next store build.">
+        <View style={s.widget}>
+          <Text style={[pg.strong, { color: colors.onAccent }]}>Dacovo</Text>
+          <Text style={{ color: colors.onAccent }}>
+            {widget.next ? `${widget.next.item} — ${widget.next.eta}` : "No active parcels"}
+          </Text>
+          <Text style={{ color: colors.onAccent }}>
+            {widget.active} active · {widget.outToday} out today · COD ₹{widget.codDue.toLocaleString("en-IN")}
+          </Text>
+        </View>
+      </Section>, 12)}
+
+      {wrap(<Section title="Dacovo Premium ₹99/month" icon="diamond-outline"
+        sub={isPremium ? "Premium active on this device."
+          : "Unlimited parcels, AI priority, no ads, family sharing. Payment opens with store billing — no fake charge here."}>
+        <Text style={pg.body}>Free: tracking, Gmail review, estimator, scan, import, scam check.</Text>
+        <Text style={pg.body}>Premium: unlimited, Dacovo AI priority, no ads, family + widgets priority.</Text>
+        {isPremium
+          ? <Btn label="Turn off Premium (this device)" ghost onPress={async () => {
+              const next = { plan: "free" as const }; setPremium(next); await savePremium(next); }} />
+          : <Btn label="Start 7-day free trial" icon="diamond-outline" onPress={async () => {
+              const next: PremiumState = { plan: "free",
+                trialEnds: new Date(Date.now() + 7 * 86400000).toISOString() };
+              setPremium(next); await savePremium(next);
+              Alert.alert("Trial started", "7 days of Premium on this device. ₹99/month billing will be through the app store when it launches — nothing was charged.");
+            }} />}
+      </Section>, 13)}
+    </ScrollView>
+  );
+}
+
+function makeStyles(c: ThemeColors) {
+  return StyleSheet.create({
+    widget: { backgroundColor: c.accent, borderRadius: SPACING.radius,
+      padding: SPACING.card, gap: SPACING.xs },
+  });
+}

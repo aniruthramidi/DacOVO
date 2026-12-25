@@ -1,11 +1,12 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { Animated, Linking, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Animated, Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { usePathname, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import Constants from "expo-constants";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ThemeColors, useTheme } from "@/lib/theme";
 import { GlassBackdrop } from "@/components/Glass";
+import { DacovoLogo } from "@/components/Logo";
 
 export const DISCORD_URL = "https://discord.gg/AHTXnRV5Xb";
 
@@ -39,7 +40,10 @@ const ITEMS: Item[] = [
   { label: "Add parcel", icon: "add-circle-outline", href: "/add" },
   { label: "Scan barcode", sub: "Barcode / QR tracking ID", icon: "barcode-outline", href: "/scan" },
   { label: "Shipping estimator", sub: "Estimate courier cost", icon: "calculator-outline", href: "/estimate" },
+  { label: "Import", sub: "WhatsApp / SMS / screenshot / voice / scam check", icon: "download-outline", href: "/import" },
+  { label: "Tools", sub: "Family · COD · returns · calendar · OTP · Premium", icon: "construct-outline", href: "/tools" },
   { label: "Connect Gmail", sub: "Account linking · review orders from email", icon: "mail-outline", href: "/gmail" },
+  { label: "Account", sub: "Sign in / sign up / guest", icon: "person-circle-outline", href: "/account" },
   { label: "Settings", sub: "Appearance & parcels", icon: "settings-outline", href: "/settings" },
 ];
 
@@ -71,7 +75,7 @@ export function DrawerProvider({ children }: { children: ReactNode }) {
     else router.push(href as never);
   };
 
-  const version = Constants.expoConfig?.version ?? "1.2.0";
+  const version = Constants.expoConfig?.version ?? "1.3.0";
   const themeLabel = preference === "system" ? "System" : preference === "amoled" ? "AMOLED Black" : preference === "dark" ? "Dark" : "Light";
 
   return (
@@ -92,7 +96,7 @@ export function DrawerProvider({ children }: { children: ReactNode }) {
             }]}>
               <GlassBackdrop />
               <View style={s.head}>
-                <View style={s.logo}><Ionicons name="cube" size={22} color={colors.onAccent} /></View>
+                <DacovoLogo size={46} accent={colors.accent} />
                 <View style={{ flex: 1 }}>
                   <Text style={s.appName}>Dacovo</Text>
                   <Text style={s.appSub}>Every parcel, tracked.</Text>
@@ -102,6 +106,7 @@ export function DrawerProvider({ children }: { children: ReactNode }) {
                 </Pressable>
               </View>
 
+              <ScrollView showsVerticalScrollIndicator={false} style={{ flexShrink: 1 }}>
               <View style={s.items}>
                 {ITEMS.map((item) => {
                   const active = pathname === item.href;
@@ -147,6 +152,7 @@ export function DrawerProvider({ children }: { children: ReactNode }) {
                 </View>
               </View>
 
+              </ScrollView>
               <View style={s.footer}>
                 <Text style={s.about}>About</Text>
                 <Text style={s.itemSub}>

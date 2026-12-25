@@ -25,6 +25,8 @@ function ThemedStack() {
         headerTintColor: colors.text,
         headerShadowVisible: false,
         contentStyle: { backgroundColor: colors.bg },
+        animation: "slide_from_right",
+        animationDuration: 220,
       }}>
         <Stack.Screen name="index" options={{
           title: "Dacovo",
@@ -36,6 +38,10 @@ function ThemedStack() {
         <Stack.Screen name="parcel/[id]" options={{ title: "Parcel" }} />
         <Stack.Screen name="gmail" options={{ title: "Connect Gmail" }} />
         <Stack.Screen name="settings" options={{ title: "Settings" }} />
+        <Stack.Screen name="import" options={{ title: "Import parcels" }} />
+        <Stack.Screen name="tools" options={{ title: "Tools" }} />
+        <Stack.Screen name="account" options={{ title: "Account" }} />
+        <Stack.Screen name="share" options={{ title: "Shared parcel" }} />
         <Stack.Screen name="legal" options={{ title: "Privacy & terms" }} />
       </Stack>
     </>

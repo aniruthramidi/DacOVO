@@ -13,7 +13,8 @@ LIMITS = {
     "health": (120, 60),
     "cities": (120, 60),
     "shipping_estimate": (30, 60),
-    "gmail_auth": (5, 600),       # start sign-in
+    "gmail_auth": (5, 600),
+    "auth": (10, 600),            # signup/signin brute-force guard       # start sign-in
     "gmail_callback": (10, 600),
     "gmail_sync": (3, 600),       # expensive: up to 50 Gmail fetches
     "gmail_sync_hour": (10, 3600),
@@ -113,6 +114,8 @@ def route_class(method: str, path: str) -> str:
         return "cities"
     if path == "/api/shipping/estimate":
         return "shipping_estimate"
+    if path.startswith("/api/auth/"):
+        return "auth"
     if path == "/api/gmail/auth/start":
         return "gmail_auth"
     if path == "/api/gmail/auth/callback":

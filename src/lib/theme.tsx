@@ -47,6 +47,8 @@ export function accentOption(name: AccentName): AccentOption {
   return ACCENT_OPTIONS.find((a) => a.value === name) ?? ACCENT_OPTIONS[0];
 }
 
+/** One spacing scale everywhere (4pt grid) — cross-checked screens. */
+export const SPACING = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, page: 20, card: 16, radius: 18 } as const;
 export interface ThemeColors {
   bg: string; surface: string; surfaceAlt: string;
   border: string; borderStrong: string;

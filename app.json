@@ -2,26 +2,31 @@
   "expo": {
     "android": {
       "package": "com.aniruthreddy.trackly",
-      "versionCode": 3,
+      "versionCode": 4,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#000000"
       },
       "predictiveBackGestureEnabled": false,
       "permissions": [
-        "android.permission.CAMERA"
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_MEDIA_IMAGES"
       ]
     },
     "backgroundColor": "#000000",
     "ios": {
       "bundleIdentifier": "com.aniruthreddy.trackly",
-      "buildNumber": "3",
+      "buildNumber": "4",
       "supportsTablet": true,
       "requireFullScreen": false,
       "infoPlist": {
         "CADisableMinimumFrameDurationOnPhone": true,
         "ITSAppUsesNonExemptEncryption": false,
-        "NSCameraUsageDescription": "Dacovo uses the camera only to scan parcel barcode/QR tracking IDs. Images are not uploaded."
+        "NSCameraUsageDescription": "Dacovo uses the camera only to scan parcel barcode/QR tracking IDs. Images are not uploaded.",
+        "NSPhotoLibraryUsageDescription": "Dacovo uses photos only when you pick a screenshot to import a tracking ID. Images are not uploaded.",
+        "NSMicrophoneUsageDescription": "Dacovo uses the microphone only when you use voice add. Audio is not uploaded by Dacovo.",
+        "NSSpeechRecognitionUsageDescription": "Dacovo uses speech recognition only for voice add when you tap it."
       },
       "deploymentTarget": "17.0"
     },
@@ -54,12 +59,21 @@
           "microphonePermission": false,
           "recordAudioAndroid": false
         }
+      ],
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Dacovo uses photos only when you pick a screenshot to import a tracking ID. Images are not uploaded.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
       ]
     ],
     "scheme": "trackly",
     "slug": "trackly",
     "userInterfaceStyle": "automatic",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "owner": "aniruthreddy",
     "icon": "./assets/icon.png",
     "web": {

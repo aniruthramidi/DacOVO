@@ -29,6 +29,8 @@ export interface Parcel {
   store?: string; orderId?: string; seller?: string; quantity?: number;
   amount?: string; codAmount?: string; expectedDelivery?: string;
   emailSubject?: string; emailDate?: string; productImageUrl?: string;
+  isReturn?: boolean; returnOf?: string; familyMember?: string;
+  pricePaid?: number; priceTarget?: number;
 }
 
 /** Generic placeholder names that a real product name should replace. */

@@ -13,6 +13,7 @@ import { predictDelivery, type AiAggregates } from "@/lib/tracklyAi";
 import { learnAndLoadAggregates } from "@/lib/tracklyAiStore";
 import { distanceKm, findCity } from "@/lib/cities";
 import { ThemeColors, useTheme } from "@/lib/theme";
+import { codParcels, codTotal, saveWidgetSnapshot } from "@/lib/features";
 
 const FILTERS = ["All", "Shipped", "Out for delivery", "Delivered"] as const;
 
@@ -70,6 +71,7 @@ export default function Home() {
   const load = useCallback(async () => {
     const list = await loadParcels();
     setParcels(list);
+    saveWidgetSnapshot(list).catch(() => {});
     learnAndLoadAggregates(list).then(setAiAgg).catch(() => {});
     refreshLive();
   }, [refreshLive]);
@@ -149,6 +151,15 @@ export default function Home() {
               ))}
             </View>
 
+            {codParcels(parcels).length > 0 && (
+              <Link href="/tools" asChild>
+                <Pressable accessibilityRole="button" accessibilityLabel="COD reminder"
+                  style={({ pressed }) => [s.codBanner, pressed && s.pressed]}>
+                  <Ionicons name="cash-outline" size={20} color={colors.onAccent} />
+                  <Text style={s.codT}>Keep ₹{codTotal(parcels).toLocaleString("en-IN")} ready · {codParcels(parcels).length} COD parcel(s)</Text>
+                  <Ionicons name="chevron-forward" size={16} color={colors.onAccent} />
+                </Pressable>
+              </Link>)}
             {!!refreshMsg && (
               <Text style={s.refreshMsg} accessibilityLiveRegion="polite">
                 {refreshMsg}</Text>)}
@@ -221,6 +232,7 @@ const ParcelCard = memo(function ParcelCard({ p, s, colors, scheme, aiAgg, onPre
         )}
         <View style={{ flex: 1 }}>
           <Text style={s.item} numberOfLines={2}>{p.item}</Text>
+          {!!(p.familyMember || p.isReturn) && <Text style={s.order}>{p.isReturn ? "Return" : `For ${p.familyMember}`}</Text>}
           {!!orderSummary(p) && <Text style={s.order} numberOfLines={1}>{orderSummary(p)}</Text>}
           <Text style={s.meta} numberOfLines={1}>{p.courier} · {p.trackingId}</Text>
           {!!routeSummary(p) && (
@@ -253,6 +265,9 @@ function makeStyles(c: ThemeColors) { return StyleSheet.create({
   statN: { color: c.text, fontSize: 20, fontWeight: "800" },
   statL: { color: c.textMuted, fontSize: 12, fontWeight: "600" },
   filterScroll: { marginBottom: 4 },
+  codBanner: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: c.accent,
+    borderRadius: 16, paddingHorizontal: 16, paddingVertical: 13, marginBottom: 12 },
+  codT: { flex: 1, color: c.onAccent, fontWeight: "800", fontSize: 14 },
   refreshMsg: { color: c.textMuted, lineHeight: 19, marginBottom: 10 },
   row: { flexDirection: "row", flexWrap: "nowrap", gap: 8, paddingRight: 4 },
   chip: { flexShrink: 0, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, borderRadius: 999, paddingHorizontal: 16, minHeight: 44, justifyContent: "center" },

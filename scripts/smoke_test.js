@@ -369,6 +369,17 @@ check("animated onboarding first launch + replay", () => {
     "never hijack shared links");
   assert.ok(settings.includes("Replay onboarding"));
   assert.ok(settings.includes('router.push("/onboarding")'));
+  // Even spacing on every slide (esp. theme/accent + message steps):
+  // each step is a gapped column, headings grouped, pickers labelled.
+  assert.ok((comp.match(/style=\{s\.slide\}/g) || []).length === 4,
+    "all 4 slides use the even-gap column");
+  assert.ok(comp.includes("slide: { gap: 20 }"));
+  assert.ok(comp.includes('flexBasis: "47%"'),
+    "theme picker is an even 2x2 grid");
+  assert.ok(comp.includes('width: "18%"') && comp.includes("rowGap: 16"),
+    "accent swatches evenly spaced 5 per row");
+  for (const label of ["Theme", "Accent", "Preview"])
+    assert.ok(comp.includes(`>{label}</Text>`), `${label} group label`);
 });
 
 console.log(`\n${passed} smoke tests passed`);

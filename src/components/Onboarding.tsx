@@ -12,7 +12,7 @@ import {
 import {
   IPHONE_SHORTCUT_STEPS, ONBOARDING_STEPS, saveOnboardingDone,
 } from "@/lib/onboarding";
-import { Btn, Chip, FadeIn, Row } from "@/components/ui";
+import { Btn, FadeIn } from "@/components/ui";
 import { DacovoLogo } from "@/components/Logo";
 import { AutoImportCard } from "@/components/AutoImportCard";
 
@@ -110,7 +110,13 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
     strong: { color: colors.text, fontWeight: "800", fontSize: 16 },
     card: { backgroundColor: colors.surface, borderWidth: 1,
       borderColor: colors.border, borderRadius: 18, padding: 16,
-      gap: 8 },
+      gap: 10 },
+    // One even rhythm on every slide: 20 between blocks, 8 inside a
+    // heading group, 12 inside a labelled picker group.
+    slide: { gap: 20 },
+    head: { gap: 8 },
+    group: { gap: 12 },
+    label: { color: colors.text, fontWeight: "800", fontSize: 14 },
   }), [colors]);
 
   async function finish(skipped: boolean, go?: string) {
@@ -141,128 +147,199 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
       </View>
 
       <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
         contentContainerStyle={{ maxWidth: 720, width: "100%",
-          alignSelf: "center", paddingVertical: 20, gap: 18 }}>
+          alignSelf: "center", flexGrow: 1,
+          paddingTop: 20, paddingBottom: 24 }}>
         <FadeIn key={step}>
-          {step === 0 && (<>
+          {step === 0 && (
+          <View style={s.slide}>
             <CubeRoute />
-            <Text style={s.title} accessibilityRole="header">
-              Every parcel, tracked.</Text>
-            <Text style={s.sub}>Dacovo follows your Indian parcels —
-              courier scans, movement map, COD and delivery OTP — with
-              no clutter and no demo orders. Guest mode works fully;
-              nothing is added without your approval.</Text>
-            {([
-              ["map-outline", "Live movement map + ETA"],
-              ["mail-outline", "Gmail orders, reviewed before adding"],
-              ["shield-checkmark-outline", "Scam detector for fake delivery messages"],
-            ] as const).map(([icon, label]) => (
-              <View key={label} style={{ flexDirection: "row", gap: 12,
-                alignItems: "center", paddingVertical: 6 }}>
-                <Ionicons name={icon} size={22} color={colors.accentIcon} />
-                <Text style={s.strong}>{label}</Text>
-              </View>
-            ))}
-          </>)}
+            <View style={s.head}>
+              <Text style={s.title} accessibilityRole="header">
+                Every parcel, tracked.</Text>
+              <Text style={s.sub}>Dacovo follows your Indian parcels —
+                courier scans, movement map, COD and delivery OTP — with
+                no clutter and no demo orders. Guest mode works fully;
+                nothing is added without your approval.</Text>
+            </View>
+            <View style={{ gap: 14 }}>
+              {([
+                ["map-outline", "Live movement map + ETA"],
+                ["mail-outline", "Gmail orders, reviewed before adding"],
+                ["shield-checkmark-outline", "Scam detector for fake delivery messages"],
+              ] as const).map(([icon, label]) => (
+                <View key={label} style={{ flexDirection: "row", gap: 12,
+                  alignItems: "center", minHeight: 28 }}>
+                  <Ionicons name={icon} size={22} color={colors.accentIcon} />
+                  <Text style={[s.strong, { flex: 1 }]}>{label}</Text>
+                </View>
+              ))}
+            </View>
+          </View>)}
 
-          {step === 1 && (<>
-            <Text style={s.title} accessibilityRole="header">
-              Gmail auto-import</Text>
-            <Text style={s.sub}>Connect Gmail once and Dacovo finds
-              shipping emails for you. It is read-only, and every order
-              is shown for your approval first — no flooding, no random
-              orders. You can disconnect any time in Settings.</Text>
+          {step === 1 && (
+          <View style={s.slide}>
+            <View style={s.head}>
+              <Text style={s.title} accessibilityRole="header">
+                Gmail auto-import</Text>
+              <Text style={s.sub}>Connect Gmail once and Dacovo finds
+                shipping emails for you. It is read-only, and every order
+                is shown for your approval first — no flooding, no random
+                orders. You can disconnect any time in Settings.</Text>
+            </View>
             <View style={s.card}>
               <Text style={s.strong}>How it works</Text>
-              <Text style={s.body}>1. Connect Gmail (Google sign-in).
-                {"\n"}2. Tap Sync — Dacovo lists likely parcels.
-                {"\n"}3. Tick what to add. Nothing is added silently.</Text>
+              <Text style={s.body}>1. Connect Gmail (Google sign-in).</Text>
+              <Text style={s.body}>2. Tap Sync — Dacovo lists likely parcels.</Text>
+              <Text style={s.body}>3. Tick what to add. Nothing is added silently.</Text>
             </View>
-            <Btn label="Connect Gmail" icon="mail-outline"
-              onPress={() => finish(false, "/gmail")} />
-            <Text style={s.body}>Or tap Next and connect later from
-              the menu or Settings → Account linking.</Text>
-          </>)}
+            <View style={{ gap: 12 }}>
+              <Btn label="Connect Gmail" icon="mail-outline"
+                onPress={() => finish(false, "/gmail")} />
+              <Text style={s.body}>Or tap Next and connect later from
+                the menu or Settings → Account linking.</Text>
+            </View>
+          </View>)}
 
-          {step === 2 && (<>
-            <Text style={s.title} accessibilityRole="header">
-              Make it yours</Text>
-            <Text style={s.sub}>Pick a theme and accent — the preview
-              (and the whole app) updates live. Change any time in
-              Settings.</Text>
-            <Row>{THEMES.map((t) => (
-              <Chip key={t.value} label={t.label} icon={t.icon}
-                on={preference === t.value}
-                onPress={() => setPreference(t.value)} />))}</Row>
-            <View style={{ flexDirection: "row", flexWrap: "wrap",
-              rowGap: 14 }}>
-              {ACCENT_OPTIONS.map((opt) => {
-                const selected = accent === opt.value;
-                return (
-                  <Pressable key={opt.value}
-                    onPress={() => setAccent(opt.value)}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected }}
-                    accessibilityLabel={`${opt.label} accent`}
-                    style={{ alignItems: "center", gap: 6, width: "20%" }}>
-                    <View style={{ width: 44, height: 44, borderRadius: 22,
-                      backgroundColor: opt.accent, borderWidth: 3,
-                      borderColor: selected ? colors.text
-                        : opt.value === "white" ? colors.border
-                        : "transparent",
-                      alignItems: "center", justifyContent: "center" }}>
-                      {selected && <Ionicons name="checkmark" size={22}
-                        color={opt.onAccent} />}
-                    </View>
-                    <Text style={{ color: colors.textMuted, fontSize: 12 }}>
-                      {opt.label}</Text>
-                  </Pressable>
-                );
-              })}
+          {step === 2 && (
+          <View style={s.slide}>
+            <View style={s.head}>
+              <Text style={s.title} accessibilityRole="header">
+                Make it yours</Text>
+              <Text style={s.sub}>Pick a theme and accent — the preview
+                (and the whole app) updates live. Change any time in
+                Settings.</Text>
             </View>
-            <View style={[s.card, { borderColor: colors.accent }]}>
-              <View style={{ flexDirection: "row", gap: 12,
-                alignItems: "center" }}>
-                <View style={{ width: 44, height: 44, borderRadius: 14,
-                  backgroundColor: colors.accent, alignItems: "center",
-                  justifyContent: "center" }}>
-                  <Ionicons name="cube" size={24} color={colors.onAccent} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={s.strong}>Delhivery parcel</Text>
-                  <Text style={s.body}>Out for delivery · arriving today</Text>
-                </View>
-                <Text style={{ color: colors.accentIcon, fontWeight: "900" }}>
-                  COD ₹499</Text>
+            <View style={s.group}>
+              <Text style={s.label}>Theme</Text>
+              <View style={{ flexDirection: "row", flexWrap: "wrap",
+                gap: 12 }}>
+                {THEMES.map((t) => {
+                  const on = preference === t.value;
+                  return (
+                    <Pressable key={t.value}
+                      onPress={() => setPreference(t.value)}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: on }}
+                      accessibilityLabel={`${t.label} theme`}
+                      style={({ pressed }) => ({
+                        flexBasis: "47%", flexGrow: 1, minHeight: 52,
+                        flexDirection: "row", alignItems: "center",
+                        justifyContent: "center", gap: 8,
+                        paddingHorizontal: 12, borderRadius: 16,
+                        borderWidth: 1,
+                        borderColor: on ? colors.accent : colors.border,
+                        backgroundColor: on ? colors.accent
+                          : colors.surface,
+                        opacity: pressed ? 0.75 : 1,
+                      })}>
+                      <Ionicons name={t.icon} size={18}
+                        color={on ? colors.onAccent : colors.accentIcon} />
+                      <Text style={{ fontWeight: "800", fontSize: 14,
+                        color: on ? colors.onAccent : colors.text }}>
+                        {t.label}</Text>
+                    </Pressable>
+                  );
+                })}
               </View>
             </View>
-          </>)}
+            <View style={s.group}>
+              <Text style={s.label}>Accent</Text>
+              <View style={{ flexDirection: "row", flexWrap: "wrap",
+                justifyContent: "space-between", rowGap: 16 }}>
+                {ACCENT_OPTIONS.map((opt) => {
+                  const selected = accent === opt.value;
+                  return (
+                    <Pressable key={opt.value}
+                      onPress={() => setAccent(opt.value)}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected }}
+                      accessibilityLabel={`${opt.label} accent`}
+                      style={({ pressed }) => ({
+                        alignItems: "center", gap: 6, width: "18%",
+                        paddingVertical: 2,
+                        opacity: pressed ? 0.75 : 1,
+                      })}>
+                      <View style={{ width: 44, height: 44,
+                        borderRadius: 22, backgroundColor: opt.accent,
+                        borderWidth: 3,
+                        borderColor: selected ? colors.text
+                          : opt.value === "white" ? colors.border
+                          : "transparent",
+                        alignItems: "center", justifyContent: "center" }}>
+                        {selected && <Ionicons name="checkmark" size={22}
+                          color={opt.onAccent} />}
+                      </View>
+                      <Text numberOfLines={1}
+                        style={{ color: selected ? colors.text
+                            : colors.textMuted, fontSize: 12,
+                          fontWeight: selected ? "800" : "600" }}>
+                        {opt.label}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+            <View style={s.group}>
+              <Text style={s.label}>Preview</Text>
+              <View style={[s.card, { borderColor: colors.accent }]}>
+                <View style={{ flexDirection: "row", gap: 12,
+                  alignItems: "center" }}>
+                  <View style={{ width: 44, height: 44, borderRadius: 14,
+                    backgroundColor: colors.accent, alignItems: "center",
+                    justifyContent: "center" }}>
+                    <Ionicons name="cube" size={24}
+                      color={colors.onAccent} />
+                  </View>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={s.strong}>Delhivery parcel</Text>
+                    <Text style={s.body}>Out for delivery · arriving today</Text>
+                  </View>
+                  <Text style={{ color: colors.accentIcon,
+                    fontWeight: "900", flexShrink: 0 }}>COD ₹499</Text>
+                </View>
+              </View>
+            </View>
+          </View>)}
 
-          {step === 3 && (<>
-            <Text style={s.title} accessibilityRole="header">
-              Message auto-import</Text>
-            {Platform.OS === "android" ? (<>
-              <Text style={s.sub}>Turn this on and Dacovo checks SMS +
-                WhatsApp delivery notifications on your phone, queues
-                parcels for your approval, and saves delivery OTPs to
-                the vault. Personal messages are ignored.</Text>
+          {step === 3 && (
+          <View style={s.slide}>
+            <View style={s.head}>
+              <Text style={s.title} accessibilityRole="header">
+                Message auto-import</Text>
+              {Platform.OS === "android" ? (
+                <Text style={s.sub}>Turn this on and Dacovo checks SMS +
+                  WhatsApp delivery notifications on your phone, queues
+                  parcels for your approval, and saves delivery OTPs to
+                  the vault. Personal messages are ignored.</Text>
+              ) : (
+                <Text style={s.sub}>On iPhone, Apple and WhatsApp block
+                  apps from reading SMS/WhatsApp — so Dacovo cannot
+                  auto-read messages here. (The Android app can, with
+                  Notification access.) Use this Shortcut instead: one
+                  tap from a delivery message into Dacovo Import.</Text>
+              )}
+            </View>
+            {Platform.OS === "android" ? (
               <AutoImportCard />
-            </>) : (<>
-              <Text style={s.sub}>On iPhone, Apple and WhatsApp block
-                apps from reading SMS/WhatsApp — so Dacovo cannot
-                auto-read messages here. (The Android app can, with
-                Notification access.) Use this Shortcut instead: one
-                tap from a delivery message into Dacovo Import.</Text>
+            ) : (<>
               <View style={s.card}>
                 <Text style={s.strong}>iPhone Shortcut guide</Text>
                 {IPHONE_SHORTCUT_STEPS.map((line, i) => (
-                  <Text key={line} style={s.body}>{i + 1}. {line}</Text>
+                  <View key={line} style={{ flexDirection: "row",
+                    gap: 10, alignItems: "flex-start" }}>
+                    <Text style={[s.body, { fontWeight: "800",
+                      color: colors.accentIcon, minWidth: 18 }]}>
+                      {i + 1}.</Text>
+                    <Text style={[s.body, { flex: 1 }]}>{line}</Text>
+                  </View>
                 ))}
               </View>
               <Btn label="Open Import" icon="download-outline"
                 onPress={() => finish(false, "/import")} />
             </>)}
-          </>)}
+          </View>)}
         </FadeIn>
       </ScrollView>
 

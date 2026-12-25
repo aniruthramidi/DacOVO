@@ -4,6 +4,13 @@ All notable changes to Dacovo are listed here, newest first.
 
 ## v1.3.0 — Unreleased (PWA testing)
 
+- **Onboarding spacing** — every slide now uses one even rhythm
+  (20pt between blocks, grouped headings); the theme/accent slide
+  gets labelled Theme (even 2×2 grid) / Accent (5-per-row swatches)
+  / Preview groups, and the message auto-import slide gets the same
+  gaps with numbered Shortcut-guide rows. Scrolls cleanly on small
+  screens; dots/back/next unchanged.
+
 - **Email password reset** — Forgot password now emails an expiring
   (60 min default) single-use reset link (`/reset-password?token=…`);
   only the token's SHA-256 hash is stored, the request response is

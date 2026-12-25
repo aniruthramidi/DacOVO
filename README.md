@@ -93,8 +93,8 @@ npx tsc --noEmit && npx expo lint
 cd backend && python -m pytest
 ```
 
-**Roadmap ideas:** more couriers, Amazon + itch.io listings, WhatsApp support,
-home-screen widgets, delivery-day reminders.
+See the [roadmap](docs/ROADMAP.md) for the project structure, what's built,
+and what's next.
 
 ## Licence
 

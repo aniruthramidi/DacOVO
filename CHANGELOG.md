@@ -4,6 +4,13 @@ All notable changes to Dacovo are listed here, newest first.
 
 ## v1.4.0 — Unreleased (PWA testing)
 
+- **Account/drawer spacing + icons** — sections stacked in one
+  wrapper now get a 16pt gap (Your Dacovo/About no longer touch),
+  page top padding is explicit, shared buttons/inputs compacted
+  52→48pt, drawer rows compacted with fixed-width icon/chevron
+  slots so icons centre on title+subtitle, Settings rows and
+  Add/Estimate/Scan/Gmail primary buttons compacted to match.
+
 - **Onboarding footer clear of content** — step 4 dots no longer
   overlap the Open Import button; tall slides grow/scroll instead
   of shrinking under the footer, with scroll bottom padding and a

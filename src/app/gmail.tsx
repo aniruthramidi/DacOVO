@@ -480,7 +480,7 @@ function makeStyles(c: ThemeColors) { return StyleSheet.create({
   card: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderRadius: 18, padding: 20, marginTop: 20, gap: 8 },
   statusLabel: { color: c.accentIcon, fontSize: 16, fontWeight: "800" },
   statusSub: { color: c.text, fontSize: 15, lineHeight: 22 },
-  btn: { backgroundColor: c.accent, borderRadius: 16, padding: 18, minHeight: 56, justifyContent: "center", alignItems: "center", marginTop: 24 },
+  btn: { backgroundColor: c.accent, borderRadius: 15, padding: 14, minHeight: 50, justifyContent: "center", alignItems: "center", marginTop: 24 },
   btnDisabled: { opacity: 0.4 },
   btnT: { color: c.onAccent, fontWeight: "800", fontSize: 16 },
   btnGhost: { borderWidth: 1, borderColor: c.borderStrong, borderRadius: 16, padding: 16, minHeight: 52, justifyContent: "center", alignItems: "center", marginTop: 12 },

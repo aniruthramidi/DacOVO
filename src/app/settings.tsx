@@ -151,7 +151,7 @@ export default function Settings() {
   }
 
   return (
-    <ScrollView style={s.wrap} contentContainerStyle={{ padding: 20, paddingBottom: 120 + insets.bottom, width: "100%", maxWidth: 820, alignSelf: "center" }}>
+    <ScrollView style={s.wrap} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: 120 + insets.bottom, width: "100%", maxWidth: 820, alignSelf: "center" }}>
       <Text style={s.section}>Appearance</Text>
       <View style={s.card}>
         {THEME_OPTIONS.map((opt, i) => {
@@ -459,19 +459,19 @@ export default function Settings() {
 function makeStyles(c: ThemeColors) {
   return StyleSheet.create({
     wrap: { flex: 1, backgroundColor: c.bg },
-    section: { color: c.text, fontWeight: "800", fontSize: 17, marginTop: 20, marginBottom: 12 },
+    section: { color: c.text, fontWeight: "800", fontSize: 16, marginTop: 16, marginBottom: 10 },
     card: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.border,
       borderRadius: 18, paddingHorizontal: 16, marginBottom: 8 },
-    row: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 14, minHeight: 64 },
+    row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, minHeight: 56 },
     rowText: { flex: 1, minWidth: 0, flexShrink: 1 },
     switch: { flexShrink: 0, marginLeft: 4 },
     rowBorder: { borderTopWidth: 1, borderTopColor: c.border },
     rowPressed: { opacity: 0.7 },
-    iconBox: { width: 42, height: 42, borderRadius: 13, backgroundColor: c.surfaceAlt,
+    iconBox: { width: 38, height: 38, borderRadius: 12, backgroundColor: c.surfaceAlt,
       alignItems: "center", justifyContent: "center" },
     iconBoxOn: { backgroundColor: c.accent },
-    rowLabel: { color: c.text, fontSize: 16, fontWeight: "700" },
-    rowSub: { color: c.textMuted, fontSize: 13, lineHeight: 18, marginTop: 2, flexShrink: 1 },
+    rowLabel: { color: c.text, fontSize: 15, fontWeight: "700", lineHeight: 19 },
+    rowSub: { color: c.textMuted, fontSize: 12.5, lineHeight: 16, marginTop: 1, flexShrink: 1 },
     note: { color: c.textMuted, lineHeight: 20, marginBottom: 24, paddingHorizontal: 2 },
     // Exactly 5 per row: 10 accents = 2 equal rows at any width.
     swatchRow: { flexDirection: "row", flexWrap: "wrap", rowGap: 16,

@@ -106,14 +106,14 @@ export function DrawerProvider({ children }: { children: ReactNode }) {
                 accessibilityLabel="Close menu" />
             </Animated.View>
             <Animated.View style={[s.drawer, {
-              paddingTop: insets.top + 20,
-              paddingBottom: insets.bottom + 20, width: drawerWidth,
+              paddingTop: insets.top + 14,
+              paddingBottom: insets.bottom + 14, width: drawerWidth,
               transform: [{ translateX: anim.interpolate({
                 inputRange: [0, 1], outputRange: [-drawerWidth - 24, 0] }) }],
             }]}>
               <GlassBackdrop />
               <View style={s.head}>
-                <DacovoLogo size={46} accent={colors.accent} />
+                <DacovoLogo size={42} accent={colors.accent} />
                 <View style={{ flex: 1 }}>
                   <Text style={s.appName}>Dacovo</Text>
                   <Text style={s.appSub}>Every parcel, tracked.</Text>
@@ -125,23 +125,23 @@ export function DrawerProvider({ children }: { children: ReactNode }) {
 
               <ScrollView showsVerticalScrollIndicator={false} style={{ flexShrink: 1 }}>
               {GROUPS.map((group) => (
-              <View key={group.title} style={[s.items, { marginBottom: 16 }]}>
+              <View key={group.title} style={[s.items, { marginBottom: 12 }]}>
                 <Text style={s.groupTitle}>{group.title}</Text>
                 {group.items.map((item) => {
                   const active = pathname === item.href;
                   return (
-                    <Pressable key={item.href} onPress={() => go(item.href)}
+                    <Pressable key={`${item.label}-${item.href}`} onPress={() => go(item.href)}
                       accessibilityRole="button" accessibilityLabel={item.label}
                       accessibilityState={{ selected: active }}
                       style={({ pressed }) => [s.item, active && s.itemActive, pressed && s.itemPressed]}>
-                      <Ionicons name={item.icon} size={22}
-                        color={active ? colors.accentIcon : colors.textSecondary} />
+                      <View style={s.iconSlot}><Ionicons name={item.icon} size={21}
+                        color={active ? colors.accentIcon : colors.textSecondary} /></View>
                       <View style={{ flex: 1 }}>
                         <Text style={[s.itemLabel, active && s.itemLabelActive]}>{item.label}</Text>
                         {!!item.sub && <Text style={s.itemSub}>{item.sub}</Text>}
                       </View>
                       {item.href === "/settings" && <Text style={s.itemSub}>{themeLabel}</Text>}
-                      <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
+                      <View style={s.chevSlot}><Ionicons name="chevron-forward" size={17} color={colors.textSecondary} /></View>
                     </Pressable>
                   );
                 })}
@@ -165,14 +165,14 @@ export function DrawerProvider({ children }: { children: ReactNode }) {
                   style={({ pressed }) => [s.item, pressed && s.itemPressed]}
                   accessibilityRole="link"
                   accessibilityLabel={`${row.label} support`}>
-                  <Ionicons name={row.icon} size={22}
-                    color={colors.textSecondary} />
+                  <View style={s.iconSlot}><Ionicons name={row.icon} size={21}
+                    color={colors.textSecondary} /></View>
                   <View style={{ flex: 1 }}>
                     <Text style={s.itemLabel}>{row.label}</Text>
                     <Text style={s.itemSub}>{row.sub}</Text>
                   </View>
-                  <Ionicons name="open-outline" size={18}
-                    color={colors.textSecondary} />
+                  <View style={s.chevSlot}><Ionicons name="open-outline" size={17}
+                    color={colors.textSecondary} /></View>
                 </Pressable>
                 ))}
               </View>
@@ -192,26 +192,28 @@ function makeStyles(c: ThemeColors) {
     drawer: {
       position: "absolute", left: 0, top: 0, bottom: 0, overflow: "hidden",
       backgroundColor: c.surface, borderRightWidth: 1, borderRightColor: c.border,
-      paddingHorizontal: 18,
+      paddingHorizontal: 14,
       shadowColor: "#000", shadowOpacity: 0.3, shadowRadius: 18,
       shadowOffset: { width: 4, height: 0 }, elevation: 16,
     },
-    head: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 24 },
+    head: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 16, paddingHorizontal: 4 },
     logo: { width: 46, height: 46, borderRadius: 15, backgroundColor: c.accent,
       alignItems: "center", justifyContent: "center" },
     appName: { color: c.text, fontSize: 22, fontWeight: "800" },
     appSub: { color: c.textMuted, fontSize: 12, marginTop: 1 },
-    items: { gap: 4 },
-    groupTitle: { color: c.textMuted, fontSize: 12, fontWeight: "800",
+    items: { gap: 2 },
+    groupTitle: { color: c.textMuted, fontSize: 11.5, fontWeight: "800",
       letterSpacing: 0.8, textTransform: "uppercase",
-      paddingHorizontal: 12, marginBottom: 6, marginTop: 4 },
-    item: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 52, paddingVertical: 10,
-      paddingHorizontal: 12, borderRadius: 14 },
+      paddingHorizontal: 10, marginBottom: 4, marginTop: 2 },
+    item: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48, paddingVertical: 7,
+      paddingHorizontal: 10, borderRadius: 13 },
+    iconSlot: { width: 28, alignItems: "center", justifyContent: "center" },
+    chevSlot: { width: 20, alignItems: "center", justifyContent: "center" },
     itemActive: { backgroundColor: c.surfaceAlt },
     itemPressed: { opacity: 0.7 },
-    itemLabel: { color: c.text, fontSize: 16, fontWeight: "700" },
+    itemLabel: { color: c.text, fontSize: 15, fontWeight: "700", lineHeight: 19 },
     itemLabelActive: { color: c.accentIcon },
-    itemSub: { color: c.textMuted, fontSize: 12, marginTop: 2 },
+    itemSub: { color: c.textMuted, fontSize: 11.5, lineHeight: 15, marginTop: 1 },
     footer: { marginTop: "auto", borderTopWidth: 1, borderTopColor: c.border, paddingTop: 16, gap: 4 },
     about: { color: c.text, fontWeight: "700", fontSize: 14 },
   });

@@ -638,4 +638,21 @@ check("v1.4 all 25 organized, home unchanged, honest limits", () => {
   assert.strictEqual(appJson.expo.ios.buildNumber, "5");
 });
 
+check("account/drawer compact spacing + aligned icons", () => {
+  const read = (f) => fs.readFileSync(path.join(root, f), "utf8");
+  const ui = read("src/components/ui.tsx");
+  const drawer = read("src/components/AppDrawer.tsx");
+  // Stacked sections in one FadeIn get a 16pt gap, never touch.
+  assert.ok(ui.includes("{ gap: SPACING.lg }, style"), "FadeIn section gap");
+  assert.ok(ui.includes("paddingTop: SPACING.lg"), "page top padding");
+  assert.ok(ui.includes("minHeight: 48"), "compact buttons/inputs");
+  assert.ok(!ui.includes("minHeight: 52"), "no oversized shared buttons");
+  // Drawer: fixed icon/chevron slots centre icons vs title+subtitle.
+  assert.ok(drawer.includes("iconSlot: { width: 28"), "fixed icon slot");
+  assert.ok(drawer.includes("chevSlot: { width: 20"), "fixed chevron slot");
+  assert.ok(drawer.includes("minHeight: 48, paddingVertical: 7"), "compact rows");
+  assert.ok(drawer.includes("key={`${item.label}-${item.href}`}"),
+    "unique drawer keys (Account + About share /account)");
+});
+
 console.log(`\n${passed} smoke tests passed`);

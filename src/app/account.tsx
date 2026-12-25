@@ -76,8 +76,8 @@ export default function Account() {
     <ScrollView style={pg.wrap} contentContainerStyle={pg.content}
       keyboardShouldPersistTaps="handled">
       <FadeIn>
-        <DacovoLogo size={64} accent={colors.accent} />
-        <Text style={[pg.muted, { marginTop: 12 }]}>Guest mode works fully — parcels stay on this device. An account keeps your identity ready for cloud sync and Premium.</Text>
+        <DacovoLogo size={52} accent={colors.accent} />
+        <Text style={pg.muted}>Guest mode works fully — parcels stay on this device. An account keeps your identity ready for cloud sync and Premium.</Text>
       </FadeIn>
 
       {!loaded ? (

@@ -32,7 +32,7 @@ export function FadeIn({ children, delay = 0, style }: { children: ReactNode; de
     }
     return () => { live = false; a?.stop(); };
   }, [anim, delay]);
-  return <Animated.View style={[style, { opacity: anim,
+  return <Animated.View style={[{ gap: SPACING.lg }, style, { opacity: anim,
     transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] }]}>
     {children}</Animated.View>;
 }
@@ -51,7 +51,7 @@ export function Section({ title, sub, icon, children }: {
           {!!sub && <Text style={s.sub}>{sub}</Text>}
         </View>
       </View>
-      <View style={{ gap: SPACING.md }}>{children}</View>
+      <View style={{ gap: SPACING.sm + 2 }}>{children}</View>
     </View>
   );
 }
@@ -177,22 +177,22 @@ function makeStyles(c: ThemeColors) {
       borderRadius: SPACING.radius, padding: SPACING.card, gap: SPACING.md,
       ...CARD_SHADOW },
     head: { flexDirection: "row", alignItems: "center", gap: SPACING.md },
-    iconWrap: { width: 40, height: 40, borderRadius: 13, backgroundColor: c.surfaceAlt,
+    iconWrap: { width: 36, height: 36, borderRadius: 12, backgroundColor: c.surfaceAlt,
       alignItems: "center", justifyContent: "center" },
-    title: { color: c.text, fontSize: 17, fontWeight: "800" },
+    title: { color: c.text, fontSize: 16, fontWeight: "800", lineHeight: 20 },
     sub: { color: c.textMuted, fontSize: 12.5, marginTop: 2, lineHeight: 17 },
     label: { color: c.textSecondary, fontSize: 13, fontWeight: "700" },
     input: { backgroundColor: c.surfaceAlt, borderWidth: 1, borderColor: c.border,
-      borderRadius: 14, paddingHorizontal: SPACING.lg, paddingVertical: 13,
-      color: c.text, fontSize: 15, minHeight: 50 },
-    btn: { backgroundColor: c.accent, borderRadius: 15, minHeight: 52,
+      borderRadius: 14, paddingHorizontal: SPACING.lg, paddingVertical: 11,
+      color: c.text, fontSize: 15, minHeight: 48 },
+    btn: { backgroundColor: c.accent, borderRadius: 14, minHeight: 48,
       paddingHorizontal: SPACING.xl, flexDirection: "row", gap: SPACING.sm,
       alignItems: "center", justifyContent: "center" },
-    btnT: { color: c.onAccent, fontSize: 15, fontWeight: "800", textAlign: "center", flexShrink: 1 },
-    btnGhost: { borderWidth: 1, borderColor: c.borderStrong, borderRadius: 15, minHeight: 52,
+    btnT: { color: c.onAccent, fontSize: 14.5, fontWeight: "800", textAlign: "center", flexShrink: 1 },
+    btnGhost: { borderWidth: 1, borderColor: c.borderStrong, borderRadius: 14, minHeight: 48,
       paddingHorizontal: SPACING.xl, flexDirection: "row", gap: SPACING.sm,
       alignItems: "center", justifyContent: "center", backgroundColor: c.surface },
-    btnGhostT: { color: c.text, fontSize: 15, fontWeight: "700", textAlign: "center", flexShrink: 1 },
+    btnGhostT: { color: c.text, fontSize: 14.5, fontWeight: "700", textAlign: "center", flexShrink: 1 },
     chip: { flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, borderColor: c.border, borderRadius: 999,
       paddingHorizontal: 14, minHeight: 44, justifyContent: "center",
       backgroundColor: c.surface },
@@ -203,7 +203,7 @@ function makeStyles(c: ThemeColors) {
 }
 export const pageStyle = (c: ThemeColors) => StyleSheet.create({
   wrap: { flex: 1, backgroundColor: c.bg },
-  content: { padding: SPACING.page, paddingBottom: 120, gap: SPACING.lg,
+  content: { paddingHorizontal: SPACING.page, paddingTop: SPACING.lg, paddingBottom: 120, gap: SPACING.lg,
     width: "100%", maxWidth: 760, alignSelf: "center" },
   h1: { color: c.text, fontSize: 26, fontWeight: "900", letterSpacing: -0.4 },
   muted: { color: c.textMuted, fontSize: 13.5, lineHeight: 19 },
@@ -284,7 +284,7 @@ export function Accordion({ title, sub, icon, open, onToggle, children }: {
         <Ionicons name={open ? "chevron-up" : "chevron-down"} size={20}
           color={colors.textMuted} />
       </Pressable>
-      {open && <View style={{ gap: SPACING.md }}>{children}</View>}
+      {open && <View style={{ gap: SPACING.sm + 2 }}>{children}</View>}
     </View>
   );
 }

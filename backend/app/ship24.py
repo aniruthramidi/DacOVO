@@ -32,7 +32,7 @@ from .cities import find_cities_in_text, route_points
 BASE = "https://api.ship24.com/public/v1"
 TIMEOUT = 20
 
-# Xkargo courier label -> Ship24 courierCode hint. Only well-known codes;
+# Dacovo courier label -> Ship24 courierCode hint. Only well-known codes;
 # unknown couriers omit courierCode and Ship24 auto-detects.
 COURIER_CODES = {
     "delhivery": "delhivery", "blue dart": "blue-dart", "dtdc": "dtdc",

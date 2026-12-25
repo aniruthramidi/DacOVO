@@ -27,7 +27,7 @@ function ThemedStack() {
         contentStyle: { backgroundColor: colors.bg },
       }}>
         <Stack.Screen name="index" options={{
-          title: "Xkargo",
+          title: "Dacovo",
           headerLeft: () => <HamburgerButton />,
         }} />
         <Stack.Screen name="add" options={{ title: "Add parcel" }} />

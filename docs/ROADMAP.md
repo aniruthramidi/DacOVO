@@ -1,4 +1,4 @@
-# Xkargo Roadmap
+# Dacovo Roadmap
 
 Every parcel, tracked. This is the clear structure of the project as it
 scales: what exists today, what is planned, and the order we build in.
@@ -12,7 +12,7 @@ the next, and nothing ships that adds clutter or random/demo content.
 
 ## 1. Core Tracking
 
-The heart of Xkargo: add a parcel, see exactly where it is.
+The heart of Dacovo: add a parcel, see exactly where it is.
 
 - ✅ Manual tracking ID add (tracking ID + shipping partner dropdown)
 - ✅ Courier auto-suggest from the tracking ID pattern, with partner search
@@ -77,7 +77,7 @@ Parcels are often for someone else.
 
 Useful estimates, on-device first, privacy always.
 
-- ✅ Xkargo AI: on-device delivery estimate + delay risk, learns locally
+- ✅ Dacovo AI: on-device delivery estimate + delay risk, learns locally
   from delivered parcels, no data leaves the phone
 - 🔜 Courier rating + delay report from real delivery history
 - 🔜 Delivery calendar + price-drop alerts

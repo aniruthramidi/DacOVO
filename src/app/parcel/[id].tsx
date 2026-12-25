@@ -135,11 +135,11 @@ export default function Detail() {
     if (!p) return;
     const text = `${p.item} — ${STATUS_LABEL[p.status]}`
       + `${current ? ` · in ${current.name}` : ""}\n`
-      + `${p.courier} tracking ${p.trackingId}\nTracked with Xkargo`;
+      + `${p.courier} tracking ${p.trackingId}\nTracked with Dacovo`;
     try {
       if (Platform.OS === "web" && typeof navigator !== "undefined"
           && navigator.share) {
-        await navigator.share({ title: "Xkargo parcel", text });
+        await navigator.share({ title: "Dacovo parcel", text });
       } else if (Platform.OS === "web" && typeof navigator !== "undefined"
           && navigator.clipboard) {
         await navigator.clipboard.writeText(text);
@@ -307,7 +307,7 @@ export default function Detail() {
               color={colors.accentIcon} />
             <View style={{ flex: 1 }}>
               <Text style={s.routeT}>
-                Xkargo AI: likely {ai.windowLabel} · delay risk {ai.delayRisk}
+                Dacovo AI: likely {ai.windowLabel} · delay risk {ai.delayRisk}
               </Text>
               <Text style={s.sub}>
                 Based on {ai.basis}. On-device estimate, not a guarantee.

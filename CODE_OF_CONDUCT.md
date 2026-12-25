@@ -1,6 +1,6 @@
 # Code of Conduct
 
-Xkargo is built in the open with contributors from everywhere. Keep it a
+Dacovo is built in the open with contributors from everywhere. Keep it a
 good place to build.
 
 ## Expected
@@ -17,7 +17,7 @@ good place to build.
 - Harassment, insults, discrimination, or personal attacks.
 - Spam, self-promotion, or off-topic flooding in issues, PRs or Discord.
 - Sharing secrets, credentials, or other people's private information.
-- Copying or redistributing Xkargo code outside this project (see
+- Copying or redistributing Dacovo code outside this project (see
   [LICENSE](LICENSE)).
 
 ## Enforcement

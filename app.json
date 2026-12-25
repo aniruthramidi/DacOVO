@@ -21,11 +21,11 @@
       "infoPlist": {
         "CADisableMinimumFrameDurationOnPhone": true,
         "ITSAppUsesNonExemptEncryption": false,
-        "NSCameraUsageDescription": "Xkargo uses the camera only to scan parcel barcode/QR tracking IDs. Images are not uploaded."
+        "NSCameraUsageDescription": "Dacovo uses the camera only to scan parcel barcode/QR tracking IDs. Images are not uploaded."
       },
       "deploymentTarget": "17.0"
     },
-    "name": "Xkargo",
+    "name": "Dacovo",
     "orientation": "default",
     "plugins": [
       "expo-router",
@@ -50,7 +50,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Xkargo uses the camera only to scan parcel barcode/QR tracking IDs. Images are not uploaded.",
+          "cameraPermission": "Dacovo uses the camera only to scan parcel barcode/QR tracking IDs. Images are not uploaded.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }
@@ -66,8 +66,8 @@
       "bundler": "metro",
       "output": "single",
       "favicon": "./assets/icon.png",
-      "name": "Xkargo \u2014 Parcel Tracker",
-      "shortName": "Xkargo",
+      "name": "Dacovo \u2014 Parcel Tracker",
+      "shortName": "Dacovo",
       "lang": "en",
       "scope": "/",
       "themeColor": "#000000",

@@ -1,6 +1,6 @@
-/* Xkargo PWA service worker: app-shell cache only.
+/* Dacovo PWA service worker: app-shell cache only.
    API/Gmail/backend requests are never cached. */
-const CACHE = "xkargo-pwa-v4";
+const CACHE = "dacovo-pwa-v5";
 const SHELL = ["/", "/manifest.json", "/icons/icon-192.png",
   "/icons/icon-512.png", "/icons/maskable-512.png",
   "/icons/apple-touch-icon.png", "/privacy.html", "/terms.html"];

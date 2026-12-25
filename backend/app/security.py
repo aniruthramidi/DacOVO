@@ -1,5 +1,5 @@
 from __future__ import annotations
-"""Production abuse controls for the Xkargo API.
+"""Production abuse controls for the Dacovo API.
 
 Rate limits are sliding-window and keyed by hashed IP + session +
 endpoint (see db.rate_limit_hit). Scanner paths get a plain 404.

@@ -1,4 +1,4 @@
-# Xkargo backend — Google Cloud Run
+# Dacovo backend — Google Cloud Run
 FROM python:3.12-slim
 
 ENV PYTHONUNBUFFERED=1 \

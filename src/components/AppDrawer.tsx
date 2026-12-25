@@ -94,7 +94,7 @@ export function DrawerProvider({ children }: { children: ReactNode }) {
               <View style={s.head}>
                 <View style={s.logo}><Ionicons name="cube" size={22} color={colors.onAccent} /></View>
                 <View style={{ flex: 1 }}>
-                  <Text style={s.appName}>Xkargo</Text>
+                  <Text style={s.appName}>Dacovo</Text>
                   <Text style={s.appSub}>Every parcel, tracked.</Text>
                 </View>
                 <Pressable onPress={closeDrawer} hitSlop={12} accessibilityLabel="Close menu">
@@ -150,7 +150,7 @@ export function DrawerProvider({ children }: { children: ReactNode }) {
               <View style={s.footer}>
                 <Text style={s.about}>About</Text>
                 <Text style={s.itemSub}>
-                  Xkargo v{version} — track parcels across India, orders reviewed from your email.
+                  Dacovo v{version} — track parcels across India, orders reviewed from your email.
                 </Text>
                 <Text style={s.itemSub}>© 2026 Aniruth Reddy. All rights reserved.</Text>
               </View>

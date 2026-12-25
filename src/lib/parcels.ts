@@ -592,7 +592,7 @@ export async function buildLocalExport(): Promise<Record<string, unknown>> {
   const [parcels, blocked] = await Promise.all([
     loadParcels(), loadBlockedTrackingIds()]);
   return {
-    app: "Xkargo", exportedAt: new Date().toISOString(),
+    app: "Dacovo", exportedAt: new Date().toISOString(),
     parcels, blockedTrackingIds: [...blocked],
   };
 }

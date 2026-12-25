@@ -1,6 +1,6 @@
 from __future__ import annotations
 from typing import Optional
-"""Gmail OAuth + inbox sync for Xkargo (read-only).
+"""Gmail OAuth + inbox sync for Dacovo (read-only).
 
 Env (backend only, e.g. Vercel env vars — never in the app or git):
   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET,
@@ -222,7 +222,7 @@ def complete_auth(code: str, state: str) -> str:
         raise GmailError(503, not_configured_message())
     if not code:
         raise GmailError(400, "No authorization code from Google. "
-                         "Go back to Xkargo and tap Connect Gmail again.")
+                         "Go back to Dacovo and tap Connect Gmail again.")
     sid = None
     with _lock:
         _import_legacy_json()
@@ -231,7 +231,7 @@ def complete_auth(code: str, state: str) -> str:
             sid = _decrypt_sid(entry.get("sid_enc"))
     if state and not sid:
         raise GmailError(400, "This sign-in link expired or was already "
-                         "used. Go back to Xkargo and tap Connect Gmail "
+                         "used. Go back to Dacovo and tap Connect Gmail "
                          "again.")
     tokens = exchange_code(code)
     access = tokens.get("access_token")
@@ -311,12 +311,12 @@ def _access_token(sid: str, session: dict) -> str:
     refresh = session.get("refresh_token")
     if not refresh:
         raise GmailError(401, "Gmail session expired. Tap Connect Gmail "
-                         "again in Xkargo.")
+                         "again in Dacovo.")
     tokens = refresh_tokens(refresh)
     access = tokens.get("access_token")
     if not access:
         raise GmailError(401, "Gmail session expired. Tap Connect Gmail "
-                         "again in Xkargo.")
+                         "again in Dacovo.")
     with _lock:
         _db.update_access_token(
             sid, access,
@@ -372,7 +372,7 @@ def gmail_get(access_token: str, path: str, params: Optional[dict] = None) -> di
     except urllib.error.HTTPError as e:
         if e.code in (401, 403):
             raise GmailError(401, "Gmail access expired or was revoked. "
-                             "Tap Connect Gmail again in Xkargo.")
+                             "Tap Connect Gmail again in Dacovo.")
         raise GmailError(502, "Gmail is unavailable right now. "
                          "Please try Sync again later.")
     except GmailError:
@@ -590,7 +590,7 @@ def sync(sid: Optional[str], now=None) -> dict:
     session = get_session(sid)
     if not session or not session.get("connected"):
         raise GmailError(401, "Gmail not connected. Tap Connect Gmail "
-                         "in Xkargo first.")
+                         "in Dacovo first.")
     now = now or datetime.datetime.now(datetime.timezone.utc)
     access = _access_token(sid, session)
     listing = gmail_get(access, "/messages", {

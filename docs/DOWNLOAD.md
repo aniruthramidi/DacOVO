@@ -1,11 +1,11 @@
 <div align="center">
 
-# 📦 Xkargo — Download
+# 📦 Dacovo — Download
 
 ### Every parcel, tracked.
 
-> Xkargo was formerly Trackly — the GitHub repo and PWA/backend URLs
-> still use the old name. The app files are `Xkargo.apk` / `Xkargo.ipa`.
+> Dacovo was formerly Xkargo (and Trackly before that) — the GitHub repo and PWA/backend URLs
+> still use the old name. The app files are `Dacovo.apk` / `Dacovo.ipa`.
 
 Track parcels from Delhivery, Blue Dart, DTDC, Ekart, India Post, Amazon,
 Flipkart, Xpressbees, Shadowfax and more — with Gmail auto-import,
@@ -26,9 +26,9 @@ courier route cities, hourly refresh and private notifications.
 
 | Platform | Download | Size | Install time | Notes |
 |---|---|---|---|---|
-| 🌐 **iPhone / Android / Desktop** | [**Open Xkargo PWA →**](https://trackly-pwa.vercel.app) | — | 10 seconds | Recommended for most people, auto-updates |
-| 🍎 **iPhone / iPad** | [**`Xkargo.ipa` ⬇️**](https://github.com/aniruthramidi/Trackly/releases/download/v1.0.0/Xkargo.ipa) | 12.3 MB | 5 minutes | AltStore / SideStore sideload, re-sign every 7 days |
-| 🤖 **Android** | [**`Xkargo.apk` ⬇️**](https://github.com/aniruthramidi/Trackly/releases/download/v1.0.0/Xkargo.apk) | 88 MB | 1 minute | Direct install, no Play Store needed |
+| 🌐 **iPhone / Android / Desktop** | [**Open Dacovo PWA →**](https://trackly-pwa.vercel.app) | — | 10 seconds | Recommended for most people, auto-updates |
+| 🍎 **iPhone / iPad** | [**`Dacovo.ipa` ⬇️**](https://github.com/aniruthramidi/Trackly/releases/download/v1.0.0/Xkargo.ipa) | 12.3 MB | 5 minutes | AltStore / SideStore sideload, re-sign every 7 days |
+| 🤖 **Android** | [**`Dacovo.apk` ⬇️**](https://github.com/aniruthramidi/Trackly/releases/download/v1.0.0/Xkargo.apk) | 88 MB | 1 minute | Direct install, no Play Store needed |
 
 ---
 
@@ -39,7 +39,7 @@ courier route cities, hourly refresh and private notifications.
 ### iPhone / iPad
 1. Open the link in **Safari**
 2. Tap **Share** ⬆️ → **Add to Home Screen**
-3. Tap **Add** — Xkargo now opens like a normal app
+3. Tap **Add** — Dacovo now opens like a normal app
 
 ### Android
 1. Open the link in **Chrome**
@@ -56,12 +56,12 @@ Open the link in Chrome/Edge → click the **install icon** in the address bar.
 
 ## 🍎 iOS — install the IPA (detailed guide)
 
-> **Read this first:** `Xkargo.ipa` is **unsigned**. iOS will not install
+> **Read this first:** `Dacovo.ipa` is **unsigned**. iOS will not install
 > it by simply tapping it. You sign it yourself with your own free
 > Apple ID using **AltStore** or **SideStore** — this is called
 > sideloading. It takes about 5–10 minutes the first time.
 >
-> - **Free Apple ID = 7-day expiry.** After 7 days Xkargo stops
+> - **Free Apple ID = 7-day expiry.** After 7 days Dacovo stops
 >   opening until you refresh/re-sign it (steps below). Your parcels
 >   and settings are **not** deleted when it expires.
 > - **Max 3 sideloaded apps** at a time with a free Apple ID
@@ -72,21 +72,21 @@ Open the link in Chrome/Edge → click the **install icon** in the address bar.
 >   [PWA](#-pwa--recommended-works-everywhere) — no expiry, auto-updates.
 >
 > ⚠️ Only ever enter your Apple ID password inside AltStore/SideStore/
-> AltServer itself, downloaded from the official sites below. Xkargo
+> AltServer itself, downloaded from the official sites below. Dacovo
 > will never ask for it. Never use random "IPA installer" websites.
 
 ### What you need
 
-- iPhone/iPad on iOS 17 or newer (Xkargo's minimum), charged, with
+- iPhone/iPad on iOS 17 or newer (Dacovo's minimum), charged, with
   ~100 MB free space
 - Your Apple ID + password (2FA code ready if you use two-factor)
 - For first-time AltStore setup: a Mac or Windows PC + USB cable
 - Wi-Fi (phone and computer on the same network for refreshes)
 
-### Step 0 — Download Xkargo.ipa
+### Step 0 — Download Dacovo.ipa
 
 1. On the iPhone, open
-   [**Download Xkargo.ipa ⬇️**](https://github.com/aniruthramidi/Trackly/releases/download/v1.0.0/Xkargo.ipa)
+   [**Download Dacovo.ipa ⬇️**](https://github.com/aniruthramidi/Trackly/releases/download/v1.0.0/Xkargo.ipa)
    (12.3 MB) in Safari.
 2. If Safari asks, tap **Download**.
 3. It saves to **Files → Downloads**. Don't tap it expecting install —
@@ -134,16 +134,16 @@ Open the link in Chrome/Edge → click the **install icon** in the address bar.
 3. Tap **Trust "your@email"** → **Trust** again to confirm.
 4. Open **AltStore** once to check it launches.
 
-**A5. Install Xkargo.ipa**
+**A5. Install Dacovo.ipa**
 
 1. Open **AltStore** → **My Apps** tab → tap **＋** (top-left).
-2. Pick **`Xkargo.ipa`** from **Files → Downloads**
+2. Pick **`Dacovo.ipa`** from **Files → Downloads**
    (or in Files, long-press the IPA → **Share → AltStore**).
 3. Sign in with your Apple ID if AltStore asks; enter the 2FA code
    if prompted.
-4. Wait for the progress bar to finish — **Xkargo** appears in
+4. Wait for the progress bar to finish — **Dacovo** appears in
    My Apps and on your Home Screen with **7 days** remaining.
-5. Open Xkargo. Done 🎉
+5. Open Dacovo. Done 🎉
 
 **A6. Refresh before day 7 (important)**
 
@@ -153,8 +153,8 @@ Open the link in Chrome/Edge → click the **install icon** in the address bar.
   computer on the **same Wi-Fi**, and AltStore **Background Refresh**
   on (AltStore → Settings). AltStore then refreshes by itself.
 - **Manual:** same Wi-Fi + AltServer running → AltStore → **My Apps
-  → Refresh All** (or long-press Xkargo → Refresh).
-- **Already expired?** Xkargo won't open, but nothing is deleted.
+  → Refresh All** (or long-press Dacovo → Refresh).
+- **Already expired?** Dacovo won't open, but nothing is deleted.
   Refresh in AltStore as above and it opens again with data intact.
   If Refresh fails, reconnect by USB once and refresh again.
 
@@ -171,15 +171,15 @@ every week. First-time setup is slightly longer:
    available — SideStore needs it ON while refreshing.
 2. Turn on **Developer Mode** and **Trust** your Apple ID exactly as
    in steps **A3–A4** above.
-3. Download `Xkargo.ipa` (Step 0), open **SideStore → My Apps → ＋**,
+3. Download `Dacovo.ipa` (Step 0), open **SideStore → My Apps → ＋**,
    select the IPA, sign in with your Apple ID (+ 2FA code if asked).
 4. **Refresh weekly:** turn the VPN **ON**, open SideStore →
    **My Apps → Refresh All**. Same 7-day free-Apple-ID limit and
    3-app limit as AltStore.
 
-### Updating Xkargo on iOS
+### Updating Dacovo on iOS
 
-1. Download the newer `Xkargo.ipa` from the
+1. Download the newer `Dacovo.ipa` from the
    [latest Release](https://github.com/aniruthramidi/Trackly/releases/tag/v1.0.0).
 2. AltStore/SideStore → **My Apps → ＋** → select the new IPA →
    **Replace** when asked. Parcels/settings are kept.
@@ -189,7 +189,7 @@ every week. First-time setup is slightly longer:
 
 | Problem | Fix |
 |---|---|
-| "Untrusted Developer" when opening AltStore/Xkargo | Do step **A4**: Settings → General → VPN & Device Management → your Apple ID → **Trust** |
+| "Untrusted Developer" when opening AltStore/Dacovo | Do step **A4**: Settings → General → VPN & Device Management → your Apple ID → **Trust** |
 | "Unable to Install" / "Integrity could not be verified" | Developer Mode is off — do step **A3**, restart, try again. Also re-download the IPA; a partial download won't install |
 | App suddenly won't open after ~7 days | Signature expired (normal, free Apple ID). Refresh in AltStore/SideStore (step **A6**) — data is safe |
 | "Maximum number of apps" / can't install a 4th app | Free Apple ID allows 3 sideloaded apps incl. AltStore. Remove another sideloaded app, or use the PWA |
@@ -198,35 +198,35 @@ every week. First-time setup is slightly longer:
 | Apple ID sign-in fails / keeps asking | Check password + 2FA code; make sure date/time is automatic (Settings → General → Date & Time). Don't use someone else's Apple ID |
 | Developer Mode option missing | Connect to computer, attempt AltStore install once, then check Settings → Privacy & Security again |
 | SideStore refresh does nothing | Turn its VPN **ON** first, then Refresh All. Re-import pairing file if SideStore asks |
-| Xkargo icon greyed / "Waiting…" | Install still finishing or interrupted — keep AltStore open, stay on Wi-Fi, retry the ＋ install |
+| Dacovo icon greyed / "Waiting…" | Install still finishing or interrupted — keep AltStore open, stay on Wi-Fi, retry the ＋ install |
 | Still stuck? | Use the [PWA](https://trackly-pwa.vercel.app) (same app, no sideloading) and ask on [Discord](https://discord.gg/AHTXnRV5Xb) with a screenshot of the exact error |
 
-> Only install `Xkargo.ipa` from this GitHub repo. IPAs from other
-> sites claiming to be Xkargo are not ours.
+> Only install `Dacovo.ipa` from this GitHub repo. IPAs from other
+> sites claiming to be Dacovo are not ours.
 
 ---
 
 ## 🤖 Android — direct APK install
 
-Download **`Xkargo.apk`** (88 MB) from the
+Download **`Dacovo.apk`** (88 MB) from the
 [v1.0.0 Release](https://github.com/aniruthramidi/Trackly/releases/tag/v1.0.0)
 — scroll to **Assets** at the bottom of the release page.
 
-1. Tap the downloaded **`Xkargo.apk`** (in Chrome's download bar, or
+1. Tap the downloaded **`Dacovo.apk`** (in Chrome's download bar, or
    **Files → Downloads**)
 2. Android will warn about installing from your browser/files app —
    tap **Settings** → turn on **Allow from this source**
    (**Install unknown apps**) → go back
 3. Tap **Install** → **Open**
-4. If Play Protect asks, tap **Install anyway** — Xkargo is distributed
+4. If Play Protect asks, tap **Install anyway** — Dacovo is distributed
    directly from GitHub, not the Play Store, so this prompt is expected
 
-> Updates: download the newer `Xkargo.apk` and install it over the old
+> Updates: download the newer `Dacovo.apk` and install it over the old
 > version — your parcels and settings stay. Only install APKs from this
-> GitHub repo; never from random sites claiming to be Xkargo.
+> GitHub repo; never from random sites claiming to be Dacovo.
 
 Prefer no download? The [PWA](#-pwa--recommended-works-everywhere) gives
-the full Xkargo experience on Android too.
+the full Dacovo experience on Android too.
 
 ---
 
@@ -239,7 +239,7 @@ the full Xkargo experience on Android too.
 | 🧭 **Courier route** | Origin → scan cities → current city, fetched from the shipping partner — you never type cities |
 | 📦 **Order details** | Product, store, order ID, COD amount, expected date — recognised from the email |
 | ⏱️ **Standard ETA** | "Arriving today / tomorrow / in 3–5 days", same format everywhere |
-| 🤖 **Xkargo AI** | On-device delivery window + delay risk, learns from your delivered parcels |
+| 🤖 **Dacovo AI** | On-device delivery window + delay risk, learns from your delivered parcels |
 | 🔔 **Hourly refresh** | Checks couriers every hour, notifies only when something actually changes |
 | 🎨 **Your look** | Light / Dark / AMOLED Black, 10 accent colours, optional Liquid Glass |
 | 🔒 **Private by design** | Your parcels are yours — other users can't see them, even by guessing IDs |
@@ -254,13 +254,13 @@ the full Xkargo experience on Android too.
 - In-app: **Settings → Privacy & data** to export or delete your data anytime
 
 Gmail access is read-only and only for finding shipping emails.
-Xkargo never sells your data.
+Dacovo never sells your data.
 
 ---
 
 <div align="center">
 
-**Xkargo** · [Open the app](https://trackly-pwa.vercel.app) · [Releases](https://github.com/aniruthramidi/Trackly/releases) · [Discord](https://discord.gg/AHTXnRV5Xb)
+**Dacovo** · [Open the app](https://trackly-pwa.vercel.app) · [Releases](https://github.com/aniruthramidi/Trackly/releases) · [Discord](https://discord.gg/AHTXnRV5Xb)
 
 © 2026 Aniruth Reddy. All rights reserved.
 

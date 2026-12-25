@@ -5,7 +5,7 @@ import {
 } from "./tracklyAi";
 
 /**
- * On-device learning store for Xkargo AI. Stores only aggregates
+ * On-device learning store for Dacovo AI. Stores only aggregates
  * (per-courier count + total transit days) and hashed ids of parcels
  * already learned from — never item names, tracking ids, or addresses,
  * and nothing is sent to any server.

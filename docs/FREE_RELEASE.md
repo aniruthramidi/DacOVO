@@ -1,4 +1,4 @@
-# Xkargo free release — no Play Store / App Store fees
+# Dacovo free release — no Play Store / App Store fees
 
 Chosen route (2026-12-24): **Android APK via GitHub Releases +
 Amazon Appstore + Samsung Galaxy Store + itch.io, and a PWA for
@@ -7,7 +7,7 @@ iPhone/everyone else.** F-Droid/IzzyOnDroid metadata is drafted but
 is proprietary — see bottom). No store account has been created and
 nothing has been submitted; every account step below is yours to do.
 
-One signed APK (`xkargo.apk`, package `com.aniruthreddy.trackly`)
+One signed APK (`dacovo.apk`, package `com.aniruthreddy.trackly`)
 is reused for GitHub, Amazon, Samsung and itch.io. **Always build
 with the same EAS signing key** — if the key changes, existing users
 cannot update over the old install and must uninstall first (losing
@@ -25,7 +25,7 @@ support link when ready.
 
 ## 1. Build the APK (once per release)
 
-On your Mac, in the Xkargo clone:
+On your Mac, in the Dacovo clone:
 
 ```bash
 cd ~/Downloads/Trackly
@@ -42,7 +42,7 @@ eas build --platform android --profile preview
   distribution, EAS-managed signing. First build asks to generate a
   keystore — say yes, and keep using it for every release.
 - When the build finishes, download the `.apk` from the EAS build
-  page and rename it exactly `xkargo.apk`.
+  page and rename it exactly `dacovo.apk`.
 - Test it on a real Android phone before publishing anywhere:
   install, add a parcel, connect Gmail (test user), sync, review,
   notifications on, hourly refresh. Bump `version` in `app.json`
@@ -54,21 +54,21 @@ eas build --platform android --profile preview
 1. https://github.com/aniruthramidi/Trackly → **Releases** →
    **Draft a new release**.
 2. Tag `v1.0.0` (match `app.json` version), title
-   `Xkargo v1.0.0 — Parcel Tracker`.
-3. Notes: what it does, "Android: download `xkargo.apk` below.
+   `Dacovo v1.0.0 — Parcel Tracker`.
+3. Notes: what it does, "Android: download `dacovo.apk` below.
    iPhone: use the web app (Add to Home Screen) — link. Gmail
    connect is in beta (Google test users) until Google verification;
    manual tracking works for all." + privacy URL (section 6).
-4. Attach `xkargo.apk`, publish. Share the release URL — that is
+4. Attach `dacovo.apk`, publish. Share the release URL — that is
    the public Android download link.
 5. Updates: new tag + new APK each release, same signing key;
    users download and install over the old version.
 
 ### Install instructions for users (put in release notes)
 
-Download `xkargo.apk` → open it → Android will ask to allow
+Download `dacovo.apk` → open it → Android will ask to allow
 installs from your browser/Files app ("Install unknown apps") →
-allow for that app only → Install. Xkargo is not on Play Store, so
+allow for that app only → Install. Dacovo is not on Play Store, so
 this one-time prompt is normal. Only download from this repo's
 Releases page.
 
@@ -81,7 +81,7 @@ iOS has no free native-store alternative, so **iPhone = PWA only**:
 Safari → Share → **Add to Home Screen**. Android Chrome offers
 **Install app**. PWA limits: refresh runs while the app is open
 (no OS background task), and parcel notifications need the Android
-APK; everything else (manual tracking, Gmail review, Xkargo AI,
+APK; everything else (manual tracking, Gmail review, Dacovo AI,
 themes) works the same. Gmail on web uses the same backend session
 flow as the app.
 
@@ -114,9 +114,9 @@ Account steps (yours): https://developer.amazon.com → sign in /
 create Amazon developer account (free) → complete tax/identity
 prompts if shown (free apps still need the profile completed).
 
-Submission pack (same `xkargo.apk`):
+Submission pack (same `dacovo.apk`):
 
-- App title: **Xkargo — Parcel Tracker**; category: Shopping
+- App title: **Dacovo — Parcel Tracker**; category: Shopping
   (alt Utilities/Productivity); content rating questionnaire:
   no violence/sex/gambling, shares location? **No** (no GPS),
   user data: email address only if Gmail connected.
@@ -137,9 +137,9 @@ Submission pack (same `xkargo.apk`):
 Account steps (yours): https://seller.samsungapps.com → register
 as an individual seller (free) → verify identity if asked.
 
-Submission pack (same `xkargo.apk`):
+Submission pack (same `dacovo.apk`):
 
-- App name **Xkargo — Parcel Tracker**, category Shopping,
+- App name **Dacovo — Parcel Tracker**, category Shopping,
   age rating questionnaire (Everyone-equivalent answers as Amazon).
 - Description/keywords: `docs/STORE_LISTING.md` copy.
 - Icon 512×512 (`public/icons/icon-512.png`); screenshots: same
@@ -154,9 +154,9 @@ Submission pack (same `xkargo.apk`):
 Account steps (yours): https://itch.io → register (free) →
 Dashboard → Create new project.
 
-- Title **Xkargo — Parcel Tracker**, kind: **Downloadable**,
+- Title **Dacovo — Parcel Tracker**, kind: **Downloadable**,
   classification: Tool/App, pricing: Free (donations optional).
-- Upload `xkargo.apk` as the downloadable file; tick Android
+- Upload `dacovo.apk` as the downloadable file; tick Android
   platform. Page text: short description from
   `docs/STORE_LISTING.md` + install-unknown-apps note (section 2)
   + PWA link for iPhone + privacy URL.
@@ -167,7 +167,7 @@ Dashboard → Create new project.
 ## 7. F-Droid / IzzyOnDroid — BLOCKED, metadata draft only
 
 F-Droid requires a free/open-source licence and builds from source;
-IzzyOnDroid also expects open source. Xkargo's current `LICENSE`
+IzzyOnDroid also expects open source. Dacovo's current `LICENSE`
 is proprietary ("All rights reserved"), so **do not submit** until
 you choose an open-source licence (e.g. MIT/Apache-2.0/GPL-3.0) and
 accept that anyone may then copy/fork the code. The licence has
@@ -188,7 +188,7 @@ dependency and the backend requirement as anti-features.
        built + tested on a real Android phone.
 3. [ ] PWA Vercel project deployed; `CORS_ORIGINS` set on backend
        project + backend redeployed; Gmail connect tested in PWA.
-4. [ ] GitHub Release `v1.0.0` with `xkargo.apk` + install notes.
+4. [ ] GitHub Release `v1.0.0` with `dacovo.apk` + install notes.
 5. [ ] Amazon + Samsung accounts created by you; same APK +
        listing pack submitted.
 6. [ ] itch.io project published with same APK.

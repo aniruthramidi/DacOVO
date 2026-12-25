@@ -167,7 +167,7 @@ export default function Gmail() {
     await persistPending(kept, selected);
     setBusy(null);
     setMsg(`Skipped ${uncheckedNew.length} order${uncheckedNew.length === 1 ? "" : "s"} — ` +
-      "Xkargo won't ask about them again. You can still add one manually.");
+      "Dacovo won't ask about them again. You can still add one manually.");
   }
 
   async function addSelected() {
@@ -213,7 +213,7 @@ export default function Gmail() {
     await gmailLogout();
     setBusy(null);
     setStatus((prev) => prev ? { ...prev, connected: false, email: null } : prev);
-    setMsg("Gmail disconnected. Parcels already added stay in Xkargo.");
+    setMsg("Gmail disconnected. Parcels already added stay in Dacovo.");
     refresh();
   }
 
@@ -266,7 +266,7 @@ export default function Gmail() {
   return (
     <ScrollView style={s.wrap} contentContainerStyle={{ padding: 20, paddingBottom: 64, width: "100%", maxWidth: 820, alignSelf: "center" }}>
       <Text style={s.h}>Orders from Gmail</Text>
-      <Text style={s.body}>Connect Gmail (read-only) and Xkargo finds shipping emails from
+      <Text style={s.body}>Connect Gmail (read-only) and Dacovo finds shipping emails from
         Amazon, Flipkart, Myntra, Meesho, Delhivery, Blue Dart, DTDC and Ekart.
         You review every order first — nothing is added without your OK.
         We never send or delete mail.</Text>
@@ -352,7 +352,7 @@ export default function Gmail() {
           )}
         </View>
       )}
-      <Text style={s.note}>Read-only access. Xkargo never sends or deletes
+      <Text style={s.note}>Read-only access. Dacovo never sends or deletes
         your mail, and you can disconnect anytime.</Text>
     </ScrollView>
   );

@@ -1,6 +1,6 @@
 from __future__ import annotations
 from typing import Optional
-"""Xkargo backend. Run: uvicorn app.main:app --reload --port 8000
+"""Dacovo backend. Run: uvicorn app.main:app --reload --port 8000
 
 Production hardening: sliding-window rate limits (IP + session +
 endpoint), tracking cache + concurrent-request dedupe, provider quota
@@ -28,7 +28,7 @@ from .parser import parse_email
 
 COPYRIGHT = "© 2026 Aniruth Reddy. All rights reserved."
 # Integration/API docs are not public pages: no Swagger/ReDoc/OpenAPI.
-app = FastAPI(title="Xkargo", version="1.2.0", docs_url=None, redoc_url=None,
+app = FastAPI(title="Dacovo", version="1.2.0", docs_url=None, redoc_url=None,
               openapi_url=None)
 app.add_middleware(
     CORSMiddleware, allow_origins=security.cors_origins(),
@@ -40,7 +40,7 @@ app.add_middleware(
 
 GENERIC = {
     400: "That request could not be completed. Please try again.",
-    401: "Please connect Gmail again in Xkargo.",
+    401: "Please connect Gmail again in Dacovo.",
     403: "That request is not allowed.",
     404: "Not found.",
     405: "Method not allowed.",
@@ -241,7 +241,7 @@ class TrackingTrackIn(BaseModel):
 # --- public basics ----------------------------------------------------------
 @app.get("/")
 def root():
-    return {"ok": True, "service": "Xkargo", "copyright": COPYRIGHT}
+    return {"ok": True, "service": "Dacovo", "copyright": COPYRIGHT}
 
 
 @app.get("/robots.txt")
@@ -252,7 +252,7 @@ def robots():
 @app.get("/api/health")
 def health():
     # Minimal by design: booleans only, no config/provider/DB detail.
-    return {"ok": True, "service": "Xkargo",
+    return {"ok": True, "service": "Dacovo",
             "gmailConfigured": gmail.configured(),
             "persistent": _db.is_postgres()}
 
@@ -307,7 +307,7 @@ def _require_session(request: Request, connected: bool = False) -> str:
     if not sid or not session or session.get("rotated_to_enc") \
             or (connected and not session.get("connected")):
         raise HTTPException(401, "Gmail not connected. Tap Connect Gmail "
-                                 "in Xkargo first.")
+                                 "in Dacovo first.")
     # Cookie-only mutations need a custom header (CSRF defence); a
     # session header is itself proof the request came from the app.
     if request.method.upper() in ("POST", "PATCH", "DELETE") and \
@@ -430,7 +430,7 @@ def _callback_page(title: str, message: str, ok: bool) -> HTMLResponse:
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>{_html.escape(title)} - Xkargo</title>
+<title>{_html.escape(title)} - Dacovo</title>
 <style>
   body{{margin:0;min-height:100vh;display:flex;align-items:center;
     justify-content:center;background:#000;color:#fff;
@@ -443,7 +443,7 @@ def _callback_page(title: str, message: str, ok: bool) -> HTMLResponse:
   h1{{font-size:24px;margin:0 0 12px}} p{{color:#E0E0E0;line-height:1.6;margin:0}}
   .brand{{color:#00E5FF;font-weight:800;letter-spacing:2px;margin-bottom:24px}}
 </style></head><body><div class="card">
-<div class="brand">XKARGO</div>
+<div class="brand">DACOVO</div>
 <div class="icon">{icon}</div>
 <h1>{_html.escape(title)}</h1>
 <p>{_html.escape(message)}</p>
@@ -468,7 +468,7 @@ def gmail_callback(code: str = "", state: str = "", error: str = ""):
         return _callback_page(
             "Gmail not connected",
             "Google sign-in was cancelled or incomplete. Go back to "
-            "Xkargo and tap Connect Gmail to try again.", ok=False)
+            "Dacovo and tap Connect Gmail to try again.", ok=False)
     if not gmail.configured():
         return _callback_page("Gmail unavailable",
                               gmail.not_configured_message(), ok=False)
@@ -479,7 +479,7 @@ def gmail_callback(code: str = "", state: str = "", error: str = ""):
                               _safe_detail(e.status, e.message), ok=False)
     response = _callback_page(
         "Gmail connected",
-        "All done. Go back to Xkargo and tap Sync now, then review "
+        "All done. Go back to Dacovo and tap Sync now, then review "
         "which orders to add.", ok=True)
     response.set_cookie(gmail.COOKIE_NAME, sid, max_age=gmail.SESSION_TTL,
                         httponly=True, secure=True, samesite="lax",

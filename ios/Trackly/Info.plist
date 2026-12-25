@@ -11,7 +11,7 @@
     <key>CFBundleDevelopmentRegion</key>
     <string>$(DEVELOPMENT_LANGUAGE)</string>
     <key>CFBundleDisplayName</key>
-    <string>Xkargo</string>
+    <string>Dacovo</string>
     <key>CFBundleExecutable</key>
     <string>$(EXECUTABLE_NAME)</string>
     <key>CFBundleIdentifier</key>
@@ -108,6 +108,6 @@
     <key>UIViewControllerBasedStatusBarAppearance</key>
     <true/>
     <key>NSCameraUsageDescription</key>
-  <string>Xkargo uses the camera only to scan parcel barcode/QR tracking IDs. Images are not uploaded.</string>
+  <string>Dacovo uses the camera only to scan parcel barcode/QR tracking IDs. Images are not uploaded.</string>
 </dict>
 </plist>

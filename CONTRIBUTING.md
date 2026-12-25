@@ -1,10 +1,10 @@
-# Contributing to Xkargo
+# Contributing to Dacovo
 
-Thanks for helping build Xkargo — every parcel, tracked. 📦
+Thanks for helping build Dacovo — every parcel, tracked. 📦
 
-Xkargo is a proprietary project (see [LICENSE](LICENSE)). Contributions are
+Dacovo is a proprietary project (see [LICENSE](LICENSE)). Contributions are
 welcome by pull request; by submitting one you agree your contribution is
-included in Xkargo under the same licence, and you will be credited (see
+included in Dacovo under the same licence, and you will be credited (see
 "Credit" below). Please don't copy or redistribute the code elsewhere.
 
 New here? Start with [docs/GOOD_FIRST_ISSUES.md](docs/GOOD_FIRST_ISSUES.md)

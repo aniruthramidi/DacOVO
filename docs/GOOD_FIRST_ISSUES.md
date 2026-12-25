@@ -1,6 +1,6 @@
 # Good First Issues
 
-Beginner-friendly tasks to start contributing to Xkargo. Pick one, comment
+Beginner-friendly tasks to start contributing to Dacovo. Pick one, comment
 on the issue (or ask on [Discord](https://discord.gg/AHTXnRV5Xb)) before
 starting, and read [CONTRIBUTING.md](../CONTRIBUTING.md) first.
 Categories follow [ROADMAP.md](ROADMAP.md).

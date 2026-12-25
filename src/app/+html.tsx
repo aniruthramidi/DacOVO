@@ -11,7 +11,7 @@ export default function Root({ children }: PropsWithChildren) {
         <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
         <meta name="viewport"
           content="width=device-width, initial-scale=1, viewport-fit=cover" />
-        <title>Xkargo — Parcel Tracker</title>
+        <title>Dacovo — Parcel Tracker</title>
         <meta name="description"
           content="Track Indian parcels and review orders from Gmail before adding." />
         <meta name="theme-color" content="#000000" />
@@ -20,7 +20,7 @@ export default function Root({ children }: PropsWithChildren) {
         <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
-        <meta name="apple-mobile-web-app-title" content="Xkargo" />
+        <meta name="apple-mobile-web-app-title" content="Dacovo" />
         <meta name="apple-mobile-web-app-status-bar-style"
           content="black-translucent" />
         <ScrollViewStyleReset />

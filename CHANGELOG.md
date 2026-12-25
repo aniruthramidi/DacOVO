@@ -1,10 +1,17 @@
 # Changelog
 
-All notable changes to Xkargo are listed here, newest first.
+All notable changes to Dacovo are listed here, newest first.
 
 ## v1.2.0 — Unreleased (planned 2026-12-26)
 
 In testing on the PWA; release planned tomorrow, not today.
+
+### Rebrand
+
+- **Xkargo is now Dacovo** — same app, same cyan cube logo, same
+  tagline “Every parcel, tracked.” App/PWA/backend/docs renamed;
+  technical identifiers (package/bundle ID, storage keys, URLs) kept
+  so existing installs and saved parcels keep working.
 
 ### Shipping cost estimator
 
@@ -78,7 +85,7 @@ In testing on the PWA; release planned tomorrow, not today.
 
 ## v1.0.0 — 2026-12-24
 
-First public release of Xkargo (formerly Trackly).
+First public release (as Xkargo, formerly Trackly; now Dacovo).
 
 - Live tracking for Indian couriers (Delhivery, Blue Dart, DTDC,
   Ekart, India Post, Amazon, Flipkart, Xpressbees, Shadowfax and
@@ -86,7 +93,7 @@ First public release of Xkargo (formerly Trackly).
 - Gmail auto-import that asks before adding anything — no random
   orders, no flooding.
 - Hourly courier checks with change-only notifications.
-- Xkargo AI on-device delivery estimate and delay risk.
+- Dacovo AI on-device delivery estimate and delay risk.
 - Light / Dark / AMOLED black themes, 10 accent colours,
   Liquid Glass toggle.
 - Private by design: per-user isolation, rate limiting, and

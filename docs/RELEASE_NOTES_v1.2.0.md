@@ -1,4 +1,4 @@
-# Xkargo v1.2.0 — planned 2026-12-26
+# Dacovo v1.2.0 — planned 2026-12-26
 
 > Status: in PWA testing. Release planned tomorrow (2026-12-26), not today.
 
@@ -17,6 +17,6 @@ Every parcel, tracked. 📦
 ## Downloads
 
 - PWA: https://trackly-pwa.vercel.app
-- Android APK / iOS IPA: attach `Xkargo.apk` / `Xkargo.ipa` on release day.
+- Android APK / iOS IPA: attach `Dacovo.apk` / `Dacovo.ipa` on release day.
 
 © 2026 Aniruth Reddy. All rights reserved.

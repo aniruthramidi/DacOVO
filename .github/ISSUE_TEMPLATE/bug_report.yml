@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in Xkargo is broken
+description: Something in Dacovo is broken
 title: "[Bug] "
 labels: ["bug"]
 body:

@@ -1,9 +1,9 @@
 <!-- Copy everything below into the GitHub Release description for tag v1.1.0.
-     Attach the freshly built Xkargo.apk and Xkargo.ipa as release assets. -->
+     Attach the freshly built Dacovo.apk and Dacovo.ipa as release assets. -->
 
 <div align="center">
 
-# 📦 Xkargo v1.1.0
+# 📦 Dacovo v1.1.0
 
 ### Every parcel, tracked.
 
@@ -37,8 +37,8 @@ Full list: [CHANGELOG.md](https://github.com/aniruthramidi/XkargO/blob/main/CHAN
 | Platform | Download | How |
 |---|---|---|
 | 🌐 **iPhone / Android / Desktop** | [**Open the PWA →**](https://trackly-pwa.vercel.app) | iPhone: Safari → Share → **Add to Home Screen** · Android: Chrome → **Install app** |
-| 🤖 **Android (native)** | **`Xkargo.apk`** below | Tap the APK → allow **Install unknown apps** → **Install** |
-| 🍎 **iPhone / iPad (native)** | **`Xkargo.ipa`** below | Sideload with [AltStore](https://altstore.io) / [SideStore](https://sidestore.io) (signs with your Apple ID, refresh every 7 days) |
+| 🤖 **Android (native)** | **`Dacovo.apk`** below | Tap the APK → allow **Install unknown apps** → **Install** |
+| 🍎 **iPhone / iPad (native)** | **`Dacovo.ipa`** below | Sideload with [AltStore](https://altstore.io) / [SideStore](https://sidestore.io) (signs with your Apple ID, refresh every 7 days) |
 
 📖 Full install guide: [docs/DOWNLOAD.md](https://github.com/aniruthramidi/XkargO/blob/main/docs/DOWNLOAD.md)
 

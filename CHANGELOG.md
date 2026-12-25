@@ -4,6 +4,34 @@ All notable changes to Dacovo are listed here, newest first.
 
 ## v1.3.0 — Unreleased (PWA testing)
 
+- **UX pass (all screens)** — Home parcel search, tappable stat cards,
+  filter counts (Shipped now includes ordered/exception), visible
+  Refresh button, sticky bulk-action bar above the dock, undo after
+  delete, proper bottom-sheet parcel menu (no web prompt); floating
+  toast feedback above the dock for Import/Gmail/Shipping/Family/
+  Delivery/Utilities so messages are never stranded off-screen;
+  duplicate page titles removed; top-level navigation no longer stacks
+  duplicates and Back falls back Home on direct entry; password
+  show/hide eye; keyboard-avoiding forms; Add: clear button, autofocus,
+  tappable courier suggestion, open-existing-parcel, picker close;
+  Import: mode icons, stale results cleared, already-tracked marked,
+  select all/clear, scam section only when relevant; Tools: confirm
+  before removals, success feedback everywhere, duplicate family/
+  return guards, stricter address + price-watch validation, re-rating
+  replaces, show-all lists, collapsed empty calendar days, pickup
+  drafts removable, OTP auto-hides, one free trial per device;
+  Estimator: stale results cleared, numeric-only inputs, same-city
+  guard, L/W/H dims, tappable COD row, Live/Estimate badge; Gmail:
+  disconnect + skip confirmations, status-failure fallback, collapsed
+  already-added, View-parcels toast; Account: tab switch clears
+  password, Enter submits, copy recovery codes, confirm regenerate,
+  sign-out feedback, Delete account moved last; Settings: fresh parcel
+  count, tappable switch rows, dead WhatsApp row removed, clearer
+  destructive labels; Parcel: copy tracking ID, no-scans/no-map empty
+  states, auto-refresh indicator, pull-to-refresh, action hierarchy;
+  Scan: Enter submits, camera frame guide, torch, blocked-permission
+  settings link, unsupported-browser state; drawer Escape-to-close.
+
 All 20 roadmap features are now in the app (estimator + scan landed in
 v1.2.0; the remaining 18 below), plus accounts and a UI pass.
 

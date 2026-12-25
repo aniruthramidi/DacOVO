@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { extractTrackingId } from "@/lib/scanId";
 import { ThemeColors, useTheme } from "@/lib/theme";
@@ -21,12 +22,20 @@ export default function Scan() {
     Platform.OS === "web" && (!(globalThis as any).BarcodeDetector
       || !navigator?.mediaDevices?.getUserMedia) ? "unsupported" : "idle");
   const done = useRef(false);
+  const [torch, setTorch] = useState(false);
+  const lastBad = useRef(0);
   const videoHost = useRef<any>(null);
 
   function accept(raw: string) {
     if (done.current) return;
     const id = extractTrackingId(raw);
-    if (!id) { setMsg("No tracking ID found in that code. Try again or paste it below."); return; }
+    if (!id) {
+      if (Date.now() - lastBad.current > 2500) {
+        lastBad.current = Date.now();
+        setMsg("No tracking ID found in that code. Try again or paste it below.");
+      }
+      return;
+    }
     done.current = true;
     router.replace(`/add?trackingId=${encodeURIComponent(id)}`);
   }
@@ -103,7 +112,20 @@ export default function Scan() {
 
       {Platform.OS === "web" ? (
         <>
-          <View ref={videoHost} style={s.camera} accessibilityLabel="Camera preview" />
+          {webState === "unsupported" || webState === "denied" ? (
+            <View style={s.camera}>
+              <Text style={s.msg}>{webState === "denied"
+                ? "Camera permission was denied."
+                : "Live scanning is not supported in this browser."}</Text>
+            </View>
+          ) : (
+            <View style={s.cameraWrap}>
+              <View ref={videoHost} style={s.cameraFill}
+                accessibilityLabel="Camera preview" />
+              <View style={s.frame} pointerEvents="none" />
+              {webState === "idle" && (
+                <Text style={s.cameraHint}>Starting camera…</Text>)}
+            </View>)}
           {webState === "unsupported" && (
             <Text style={s.msg}>Live scanning is not supported in this browser
               (try Chrome on Android). Use a photo or paste the ID below.</Text>)}
@@ -116,26 +138,49 @@ export default function Scan() {
           </Pressable>
         </>
       ) : permission?.granted ? (
-        <CameraView style={s.camera} facing="back"
+        <View style={s.cameraWrap}>
+        <CameraView style={s.cameraFill} facing="back" enableTorch={torch}
           barcodeScannerSettings={{ barcodeTypes: ["qr", "code128", "code39",
             "ean13", "ean8", "upc_a", "upc_e", "itf14", "codabar",
             "datamatrix", "pdf417"] }}
           onBarcodeScanned={({ data }) => accept(data)} />
+        <View style={s.frame} pointerEvents="none" />
+        <Pressable onPress={() => setTorch(!torch)}
+          accessibilityRole="button" accessibilityState={{ selected: torch }}
+          accessibilityLabel={torch ? "Turn torch off" : "Turn torch on"}
+          style={{ position: "absolute", right: 12, bottom: 12,
+            width: 48, height: 48, borderRadius: 24,
+            backgroundColor: "rgba(0,0,0,0.55)", alignItems: "center",
+            justifyContent: "center" }}>
+          <Ionicons name={torch ? "flashlight" : "flashlight-outline"}
+            size={22} color="#FFFFFF" />
+        </Pressable>
+        </View>
       ) : (
         <View style={s.camera}>
           <Text style={s.msg}>Camera is used only to scan the tracking barcode.</Text>
-          <Pressable style={s.btn} onPress={requestPermission}
-            accessibilityRole="button" accessibilityLabel="Allow camera">
-            <Text style={s.btnT}>Allow camera</Text>
-          </Pressable>
+          {permission && !permission.canAskAgain ? (<>
+            <Text style={s.msg}>Camera is blocked for Dacovo. Allow it in
+              phone settings, or paste the ID below.</Text>
+            <Pressable style={s.btn} onPress={() => Linking.openSettings()}
+              accessibilityRole="button" accessibilityLabel="Open phone settings">
+              <Text style={s.btnT}>Open settings</Text>
+            </Pressable>
+          </>) : (
+            <Pressable style={s.btn} onPress={requestPermission}
+              accessibilityRole="button" accessibilityLabel="Allow camera">
+              <Text style={s.btnT}>Allow camera</Text>
+            </Pressable>)}
         </View>
       )}
 
       {!!msg && <Text style={s.msg} accessibilityLiveRegion="polite">{msg}</Text>}
       <Text style={s.label}>Or paste tracking ID</Text>
-      <TextInput style={s.input} value={manual} onChangeText={setManual}
+      <TextInput style={s.input} value={manual}
+        onChangeText={(v) => { setManual(v); setMsg(""); }}
         placeholder="e.g. 2821234567890" placeholderTextColor={colors.placeholder}
         autoCapitalize="characters" autoCorrect={false}
+        returnKeyType="done" onSubmitEditing={() => accept(manual)}
         accessibilityLabel="Paste tracking ID" />
       <Pressable style={[s.btn, !manual.trim() && { opacity: 0.45 }]}
         onPress={() => accept(manual)} disabled={!manual.trim()}
@@ -152,6 +197,15 @@ function makeStyles(c: ThemeColors) { return StyleSheet.create({
   wrap: { padding: 20, paddingBottom: 128, width: "100%",
     maxWidth: 820, alignSelf: "center" },
   sub: { color: c.textMuted, lineHeight: 20, marginBottom: 16 },
+  cameraWrap: { height: 320, borderRadius: 20, overflow: "hidden",
+    backgroundColor: c.surface, borderWidth: 1, borderColor: c.border },
+  cameraFill: { flex: 1 },
+  frame: { position: "absolute", left: "12%", right: "12%",
+    top: "22%", bottom: "22%", borderWidth: 2, borderRadius: 16,
+    borderColor: c.accent },
+  cameraHint: { position: "absolute", bottom: 14, alignSelf: "center",
+    color: "#FFFFFF", fontWeight: "700",
+    textShadowColor: "rgba(0,0,0,0.8)", textShadowRadius: 6 },
   camera: { height: 320, borderRadius: 20, overflow: "hidden",
     backgroundColor: c.surface, borderWidth: 1, borderColor: c.border,
     alignItems: "center", justifyContent: "center", padding: 16, gap: 14 },

@@ -13,7 +13,7 @@ import {
 } from "@/lib/features";
 import { etaFor, loadParcels, Parcel, saveParcels, STATUS_LABEL } from "@/lib/parcels";
 import { SPACING, ThemeColors, useTheme } from "@/lib/theme";
-import { Btn, Chip, EmptyState, FadeIn, Field, Notice, pageStyle, Row, Section } from "@/components/ui";
+import { Btn, Chip, EmptyState, FadeIn, Field, FloatingNotice, Notice, pageStyle, Row, Section } from "@/components/ui";
 import { CityField } from "@/components/CityField";
 import { Alert } from "@/lib/alert";
 import { shippingEstimate } from "@/lib/backend";
@@ -55,6 +55,7 @@ export default function Tools({ area = "utilities" }: { area?: FeatureArea }) {
   const [watchForm, setWatchForm] = useState({ item: "", current: "", target: "" });
   const [msg, setMsg] = useState("");
   const [loaded, setLoaded] = useState(false);
+  const [showAll, setShowAll] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -81,13 +82,19 @@ export default function Tools({ area = "utilities" }: { area?: FeatureArea }) {
     catch { setMsg(link); }
   }
   async function rate(p: Parcel, stars: number) {
+    // Re-rating replaces the old rating instead of inflating the summary.
     const next = [{ courier: p.courier, stars, note: "", at: new Date().toISOString(),
-      trackingId: p.trackingId }, ...ratings];
+      trackingId: p.trackingId },
+      ...ratings.filter((r) => r.trackingId !== p.trackingId)];
     setRatings(next); await saveRatings(next);
     setMsg(`Rated ${p.courier} ${stars}★. Thanks — this builds real courier ratings.`);
   }
   async function addReturn(p: Parcel) {
     if (!returnId.trim()) { setMsg("Enter the return AWB / tracking ID first."); return; }
+    if (parcels.some((x) => x.trackingId.toUpperCase()
+        === returnId.trim().toUpperCase())) {
+      setMsg("That return ID is already tracked."); return;
+    }
     const next = [returnParcel(p, returnId), ...parcels];
     setParcels(next); await saveParcels(next); setReturnId("");
     setMsg(`Return tracking added for ${p.item}.`);
@@ -117,18 +124,20 @@ export default function Tools({ area = "utilities" }: { area?: FeatureArea }) {
     finally { setBusy(false); }
   }
 
+  const confirmRemove = (what: string, fn: () => void) =>
+    Alert.alert(`Remove ${what}?`, "This cannot be undone.",
+      [{ text: "Cancel", style: "cancel" },
+       { text: "Remove", style: "destructive", onPress: fn }]);
   const wrap = (node: React.ReactNode, i = 0) =>
     AREA_SECTIONS[area].includes(i)
       ? <FadeIn key={i} delay={AREA_SECTIONS[area].indexOf(i) * 50}>{node}</FadeIn> : null;
 
-  return (
+  return (<>
     <ScrollView style={pg.wrap} contentContainerStyle={pg.content}
       keyboardShouldPersistTaps="handled">
       <FadeIn>
-        <Text style={pg.h1}>{AREA_COPY[area][0]}</Text>
         <Text style={pg.muted}>{AREA_COPY[area][1]}</Text>
         {area === "shipping" && (<View style={{ marginTop: 12 }}><Btn ghost icon="calculator-outline" label="Shipping estimator" onPress={() => router.push("/estimate")} /></View>)}
-        {!!msg && <View style={{ marginTop: 12 }}><Notice text={msg} /></View>}
         {!loaded && <Text style={[pg.muted, { marginTop: 12 }]} accessibilityLiveRegion="polite">Loading…</Text>}
       </FadeIn>
 
@@ -144,7 +153,7 @@ export default function Tools({ area = "utilities" }: { area?: FeatureArea }) {
         sub="Anyone with the link sees status — no app or account needed.">
         <Notice text={SHARE_LINK_WARNING} />
         {loaded && active.length === 0 && <EmptyState icon="cube-outline" title="No active parcels" sub="Add a parcel first, then share its tracking link." />}
-        {active.slice(0, 5).map((p) => (
+        {(showAll ? active : active.slice(0, 5)).map((p) => (
           <Row key={p.id}>
             <Text style={[pg.body, { flex: 1 }]}>{p.item} · {STATUS_LABEL[p.status]}</Text>
             <Chip label="Share link" accessibilityLabel={`Share tracking link for ${p.item}`} onPress={() => share(p)} />
@@ -158,17 +167,24 @@ export default function Tools({ area = "utilities" }: { area?: FeatureArea }) {
           <Row key={f.id}>
             <Text style={[pg.body, { flex: 1 }]}>{f.name}{f.relation ? ` · ${f.relation}` : ""} — {parcels.filter((p) => p.familyMember === f.name).length} parcel(s)</Text>
             <Chip label="Remove" accessibilityLabel={`Remove family member ${f.name}`}
-              onPress={async () => {
+              onPress={() => confirmRemove(f.name, async () => {
               const next = family.filter((x) => x.id !== f.id);
-              setFamily(next); await saveFamily(next); }} />
+              setFamily(next); await saveFamily(next);
+              setMsg(`Removed ${f.name}.`); })} />
           </Row>))}
         <Field label="Name" value={famName} onChangeText={setFamName} placeholder="e.g. Amma" />
         <Field label="Relation (optional)" value={famRel} onChangeText={setFamRel} placeholder="Mother" />
         <Btn label="Add family member" icon="person-add-outline" disabled={!famName.trim()}
           onPress={async () => {
+            if (family.some((f) => f.name.toLowerCase()
+                === famName.trim().toLowerCase())) {
+              setMsg(`${famName.trim()} is already added.`); return;
+            }
             const next = [...family, { id: uid(), name: famName.trim(), relation: famRel.trim() }];
-            setFamily(next); await saveFamily(next); setFamName(""); setFamRel(""); }} />
-        {!!family.length && active.slice(0, 3).map((p) => (
+            setFamily(next); await saveFamily(next);
+            setMsg(`Added ${famName.trim()}.`);
+            setFamName(""); setFamRel(""); }} />
+        {!!family.length && (showAll ? active : active.slice(0, 3)).map((p) => (
           <View key={p.id} style={{ gap: SPACING.sm }}>
             <Text style={pg.muted}>{p.item}{p.familyMember ? ` → ${p.familyMember}` : ""}</Text>
             <Row>{family.map((f) => (
@@ -176,25 +192,30 @@ export default function Tools({ area = "utilities" }: { area?: FeatureArea }) {
                 onPress={async () => {
                   const next = parcels.map((x) => x.id === p.id
                     ? { ...x, familyMember: f.name } : x);
-                  setParcels(next); await saveParcels(next); }} />))}</Row>
+                  setParcels(next); await saveParcels(next);
+                  setMsg(`${p.item} assigned to ${f.name}.`); }} />))}</Row>
           </View>))}
       </Section>, 3)}
 
       {wrap(<Section title="Delivery calendar + price watch" icon="calendar-outline"
         sub="Next 7 days from courier ETAs. Price watch alerts when you update a lower price.">
-        {calendar.map((d) => (
+        {calendar.filter((d) => d.parcels.length).map((d) => (
           <Text key={d.date.toISOString()} style={pg.body}>
             <Text style={pg.strong}>{d.label}</Text>
-            {d.parcels.length ? ` — ${d.parcels.map((p) => p.item).join(", ")}` : " — nothing due"}
+            {` — ${d.parcels.map((p) => p.item).join(", ")}`}
           </Text>))}
+        {calendar.every((d) => !d.parcels.length)
+          ? <Text style={pg.body}>Nothing due in the next 7 days.</Text>
+          : <Text style={pg.muted}>Other days: nothing due.</Text>}
         {watch.map((w) => (
           <Row key={w.id}>
             <Text style={[pg.body, { flex: 1 }]}>{w.item}: ₹{w.current} → target ₹{w.target}
               {w.current <= w.target ? " · price dropped" : ""}</Text>
             <Chip label="Remove" accessibilityLabel={`Remove price watch for ${w.item}`}
-              onPress={async () => {
+              onPress={() => confirmRemove(`price watch for ${w.item}`, async () => {
               const next = watch.filter((x) => x.id !== w.id);
-              setWatch(next); await savePriceWatch(next); }} />
+              setWatch(next); await savePriceWatch(next);
+              setMsg(`Stopped watching ${w.item}.`); })} />
           </Row>))}
         <Field label="Item" value={watchForm.item}
           onChangeText={(v) => setWatchForm({ ...watchForm, item: v })} placeholder="Shoes" />
@@ -207,12 +228,17 @@ export default function Tools({ area = "utilities" }: { area?: FeatureArea }) {
             onChangeText={(v) => setWatchForm({ ...watchForm, target: v })} placeholder="1499" /></View>
         </Row>
         <Btn label="Watch price" ghost icon="pricetag-outline"
-          disabled={!watchForm.item.trim() || !Number(watchForm.target)}
+          disabled={!watchForm.item.trim()}
           onPress={async () => {
+            if (!(Number(watchForm.current) > 0)
+                || !(Number(watchForm.target) > 0)) {
+              setMsg("Enter current and target prices above ₹0."); return;
+            }
             const next = [{ id: uid(), item: watchForm.item.trim(),
               current: Number(watchForm.current) || 0,
               target: Number(watchForm.target), at: new Date().toISOString() }, ...watch];
             setWatch(next); await savePriceWatch(next);
+            setMsg(`Watching ${watchForm.item.trim()} — target ₹${watchForm.target}.`);
             setWatchForm({ item: "", current: "", target: "" }); }} />
       </Section>, 4)}
 
@@ -221,7 +247,7 @@ export default function Tools({ area = "utilities" }: { area?: FeatureArea }) {
         <Field label="Return AWB / tracking ID" value={returnId} onChangeText={setReturnId}
           placeholder="Return tracking ID" autoCapitalize="characters" />
         {loaded && delivered.length === 0 && <EmptyState icon="return-down-back-outline" title="No delivered parcels yet" sub="Returns appear here after a delivery." />}
-        {delivered.slice(0, 5).map((p) => (
+        {(showAll ? delivered : delivered.slice(0, 5)).map((p) => (
           <Row key={p.id}>
             <Text style={[pg.body, { flex: 1 }]}>{p.item}</Text>
             <Chip label="Track return" accessibilityLabel={`Track return for ${p.item}`} onPress={() => addReturn(p)} />
@@ -259,9 +285,10 @@ export default function Tools({ area = "utilities" }: { area?: FeatureArea }) {
           <Row key={a.id}>
             <Text style={[pg.body, { flex: 1 }]}>{a.label} — {a.name}, {a.line}, {a.city} {a.pincode}</Text>
             <Chip label="Remove" accessibilityLabel={`Remove address ${a.label}`}
-              onPress={async () => {
+              onPress={() => confirmRemove(`address ${a.label}`, async () => {
               const next = addresses.filter((x) => x.id !== a.id);
-              setAddresses(next); await saveAddresses(next); }} />
+              setAddresses(next); await saveAddresses(next);
+              setMsg(`Removed address ${a.label}.`); })} />
           </Row>))}
         <Field label="Label" value={addr.label}
           onChangeText={(v) => setAddr({ ...addr, label: v })} placeholder="Home" />
@@ -284,14 +311,17 @@ export default function Tools({ area = "utilities" }: { area?: FeatureArea }) {
         <Btn label="Save address" icon="bookmark-outline"
           disabled={!addr.name.trim() || !addr.line.trim()}
           onPress={async () => {
-            if (addr.pincode && !/^[1-9]\d{5}$/.test(addr.pincode.trim())) {
-              setMsg("Pincode must be 6 digits."); return;
+            if (!addr.city.trim() || !/^[1-9]\d{5}$/.test(addr.pincode.trim())) {
+              setMsg("Add city and a 6-digit pincode."); return;
             }
-            if (addr.phone && addr.phone.replace(/\D/g, "").length < 10) {
-              setMsg("Phone number looks short — check it."); return;
+            const digits = addr.phone.replace(/\D/g, "");
+            if (addr.phone && (digits.length < 10 || digits.length > 13)) {
+              setMsg("Phone number looks wrong — check it."); return;
             }
-            const next = [...addresses, { id: uid(), ...addr }];
+            const next = [...addresses, { id: uid(), ...addr,
+              label: addr.label.trim() || "Home" }];
             setAddresses(next); await saveAddresses(next);
+            setMsg(`Saved address ${addr.label.trim() || "Home"}.`);
             setAddr({ label: "Home", name: "", phone: "", line: "", city: "", pincode: "" }); }} />
       </Section>, 7)}
 
@@ -304,12 +334,18 @@ export default function Tools({ area = "utilities" }: { area?: FeatureArea }) {
             <Text style={[pg.body, { flex: 1 }]}>{o.label}: <Text style={pg.strong}>{maskOtp(o.code, !!showOtp[o.id])}</Text></Text>
             <Chip label={showOtp[o.id] ? "Hide" : "Show"}
               accessibilityLabel={`${showOtp[o.id] ? "Hide" : "Show"} OTP ${o.label}`}
-              onPress={() => setShowOtp({ ...showOtp, [o.id]: !showOtp[o.id] })} />
+              onPress={() => {
+                const next = !showOtp[o.id];
+                setShowOtp({ ...showOtp, [o.id]: next });
+                if (next) setTimeout(() =>
+                  setShowOtp((cur) => ({ ...cur, [o.id]: false })), 15000);
+              }} />
             <Chip label="Delete" accessibilityLabel={`Delete OTP ${o.label}`}
-              onPress={async () => {
+              onPress={() => confirmRemove(`OTP ${o.label}`, async () => {
               const next = otps.filter((x) => x.id !== o.id);
-              try { await saveOtps(next); setOtps(next); }
-              catch (e) { setMsg(e instanceof Error ? e.message : "Could not update OTP vault."); } }} />
+              try { await saveOtps(next); setOtps(next);
+                setMsg(`Deleted OTP ${o.label}.`); }
+              catch (e) { setMsg(e instanceof Error ? e.message : "Could not update OTP vault."); } })} />
           </Row>))}
         <Field label="Label" value={otpForm.label}
           onChangeText={(v) => setOtpForm({ ...otpForm, label: v })} placeholder="Amazon delivery" />
@@ -322,6 +358,7 @@ export default function Tools({ area = "utilities" }: { area?: FeatureArea }) {
               code: otpForm.code.trim(), at: new Date().toISOString() }, ...otps];
             try {
               await saveOtps(next); setOtps(next);
+              setMsg("OTP saved to vault.");
               setOtpForm({ label: "", code: "" });
             } catch (e) {
               setMsg(e instanceof Error ? e.message : "OTP was not saved.");
@@ -330,10 +367,12 @@ export default function Tools({ area = "utilities" }: { area?: FeatureArea }) {
 
       {wrap(<Section title="Pincode serviceability" icon="location-outline">
         <CityField label="From pincode or city (for live check)" fill="pin"
-          value={pinFrom} onChangeText={setPinFrom}
+          value={pinFrom}
+          onChangeText={(v) => { setPinFrom(v); setPinResult(null); setPinLive(""); }}
           placeholder="500001 or Hyderabad" />
         <CityField label="To pincode or city" fill="pin"
-          value={pin} onChangeText={setPin}
+          value={pin}
+          onChangeText={(v) => { setPin(v); setPinResult(null); setPinLive(""); }}
           placeholder="560001 or Bengaluru" />
         <Btn label={busy ? "Checking…" : "Check serviceability"} icon="search-outline"
           busy={busy} disabled={!pin.trim()}
@@ -368,28 +407,40 @@ export default function Tools({ area = "utilities" }: { area?: FeatureArea }) {
       {wrap(<Section title="Compare couriers + book pickup" icon="git-compare-outline"
         sub="Live Shiprocket rates for pincode → pincode, else labelled estimate. Pickup saves a draft; booking is not placed yet.">
         <CityField label="From (pincode or city)" value={pick.from}
-          onChangeText={(v) => setPick({ ...pick, from: v })} placeholder="Mumbai" />
+          onChangeText={(v) => { setPick({ ...pick, from: v }); setCompare(null); }}
+          placeholder="Mumbai" />
         <CityField label="To (pincode or city)" value={pick.to}
-          onChangeText={(v) => setPick({ ...pick, to: v })} placeholder="560001" />
+          onChangeText={(v) => { setPick({ ...pick, to: v }); setCompare(null); }}
+          placeholder="560001" />
         <Field label="Weight (kg)" value={pick.weight} keyboardType="numeric"
-          onChangeText={(v) => setPick({ ...pick, weight: v })} placeholder="1" />
+          onChangeText={(v) => { setPick({ ...pick,
+            weight: v.replace(/[^0-9.]/g, "") }); setCompare(null); }}
+          placeholder="1" />
         <Btn label={busy ? "Checking…" : "Compare couriers"} icon="git-compare-outline"
           busy={busy} onPress={() => runCompare(false)} />
-        <Btn label="Book pickup (draft)" ghost icon="cube-outline"
+        <Btn label="Save pickup draft" ghost icon="cube-outline"
           disabled={busy} onPress={() => runCompare(true)} />
         {!!compare && compare.results.map((r) => (
           <Text key={r.courier} style={pg.body}>
             {r.courier}{r.cheapest ? " · Cheapest" : r.fastest ? " · Fastest" : ""}: {r.priceLow === r.priceHigh ? `₹${r.priceLow}` : `₹${r.priceLow}–₹${r.priceHigh}`} · {r.daysLow}–{r.daysHigh} days{r.live ? " · live" : ""}</Text>))}
         {!!compare && <Text style={pg.muted}>{compare.note}</Text>}
         {pickups.map((p) => (
-          <Text key={p.id} style={pg.body}>Pickup draft: {p.from} → {p.to} · {p.courier} · {p.estimate}</Text>))}
+          <Row key={p.id}>
+            <Text style={[pg.body, { flex: 1 }]}>Pickup draft: {p.from} → {p.to} · {p.courier} · {p.estimate}</Text>
+            <Chip label="Remove" accessibilityLabel={`Remove pickup draft ${p.from} to ${p.to}`}
+              onPress={() => confirmRemove("pickup draft", async () => {
+                const next = pickups.filter((x) => x.id !== p.id);
+                setPickups(next); await savePickups(next);
+                setMsg("Pickup draft removed."); })} />
+          </Row>))}
       </Section>, 10)}
 
       {wrap(<Section title="Language" icon="language-outline"
         sub="Hindi / Telugu / Tamil for key screens; full translation rolls out screen by screen.">
         <Row>{(Object.keys(LANG_LABEL) as Lang[]).map((l) => (
           <Chip key={l} label={LANG_LABEL[l]} accessibilityLabel={`Language ${LANG_LABEL[l]}`} on={lang === l}
-            onPress={async () => { setLang(l); await saveLang(l); }} />))}</Row>
+            onPress={async () => { setLang(l); await saveLang(l);
+              setMsg(`Language set to ${LANG_LABEL[l]} for key screens.`); }} />))}</Row>
         <Text style={pg.body}>{t("home", lang)} · {t("addParcel", lang)} · {t("outForDelivery", lang)} · {t("delivered", lang)}</Text>
       </Section>, 11)}
 
@@ -411,9 +462,18 @@ export default function Tools({ area = "utilities" }: { area?: FeatureArea }) {
           : "Unlimited parcels, AI priority, no ads, family sharing. Payment opens with store billing — no fake charge here."}>
         <Text style={pg.body}>Free: tracking, Gmail review, estimator, scan, import, scam check.</Text>
         <Text style={pg.body}>Premium: unlimited, Dacovo AI priority, no ads, family + widgets priority.</Text>
+        {isPremium && premium.trialEnds && (
+          <Text style={pg.body}>Trial ends {new Date(premium.trialEnds)
+            .toLocaleDateString("en-IN", { day: "numeric", month: "short" })}.</Text>)}
         {isPremium
-          ? <Btn label="Turn off Premium (this device)" ghost onPress={async () => {
-              const next = { plan: "free" as const }; setPremium(next); await savePremium(next); }} />
+          ? <Btn label="Turn off Premium (this device)" ghost onPress={() =>
+              confirmRemove("Premium on this device", async () => {
+              const next = { plan: "free" as const, trialEnds: premium.trialEnds };
+              setPremium(next); await savePremium(next);
+              setMsg("Premium turned off on this device."); })} />
+          : premium.trialEnds
+            ? <Text style={pg.body}>Free trial already used on this device.
+                ₹99/month billing opens with store billing.</Text>
           : <Btn label="Start 7-day free trial" icon="diamond-outline" onPress={async () => {
               const next: PremiumState = { plan: "free",
                 trialEnds: new Date(Date.now() + 7 * 86400000).toISOString() };
@@ -421,7 +481,14 @@ export default function Tools({ area = "utilities" }: { area?: FeatureArea }) {
               Alert.alert("Trial started", "7 days of Premium on this device. ₹99/month billing will be through the app store when it launches — nothing was charged.");
             }} />}
       </Section>, 13)}
+      {((area === "family" && (active.length > 3 || active.length > 5))
+        || (area === "delivery" && delivered.length > 5)) && (
+        <Btn ghost label={showAll ? "Show less" : "Show all parcels"}
+          icon={showAll ? "chevron-up-outline" : "chevron-down-outline"}
+          onPress={() => setShowAll(!showAll)} />)}
     </ScrollView>
+    <FloatingNotice text={msg} onClose={() => setMsg("")} />
+    </>
   );
 }
 

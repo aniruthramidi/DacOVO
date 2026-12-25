@@ -54,7 +54,7 @@ export function DeleteAccountSection({ onDeleted }: {
           <Text style={pg.muted}>
             Sign in first — deletion needs your account password.</Text>
           <Btn label="Go to Account" ghost icon="person-outline"
-            onPress={() => router.push("/account")} />
+            onPress={() => router.navigate("/account")} />
         </>
       ) : (
         <>

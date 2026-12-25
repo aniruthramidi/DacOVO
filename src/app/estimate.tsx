@@ -28,6 +28,9 @@ export default function EstimateScreen() {
   async function run() {
     const w = parseFloat(weight);
     if (!origin.trim() || !destination.trim()) { setErr("Enter from and to — pincode or city."); return; }
+    if (origin.trim().toLowerCase() === destination.trim().toLowerCase()) {
+      setErr("From and To are the same — pick a different destination."); return;
+    }
     if (!Number.isFinite(w) || w <= 0 || w > 100) { setErr("Weight must be 0.1–100 kg."); return; }
     const [l, wd, h] = dims.map((d) => parseFloat(d) || undefined);
     if (dims.some((d) => d.trim()) && (!l || !wd || !h)) {
@@ -49,30 +52,35 @@ export default function EstimateScreen() {
       <Text style={s.sub}>Live Shiprocket rates for pincode → pincode; city routes show a labelled estimate.</Text>
       <View style={s.row}>
         <View style={{ flex: 1 }}>
-          <CityField label="From" value={origin} onChangeText={setOrigin}
+          <CityField label="From" value={origin} onChangeText={(v) => { setOrigin(v); setResult(null); setErr(""); }}
             placeholder="Pincode or city" />
         </View>
-        <Pressable onPress={() => { setOrigin(destination); setDestination(origin); }}
+        <Pressable onPress={() => { setOrigin(destination); setDestination(origin);
+            setResult(null); setErr(""); }}
           accessibilityRole="button" accessibilityLabel="Swap from and to"
           hitSlop={6} style={{ marginTop: 32, width: 44, height: 44,
             alignItems: "center", justifyContent: "center" }}>
           <Ionicons name="swap-horizontal" size={20} color={colors.accentIcon} />
         </Pressable>
         <View style={{ flex: 1 }}>
-          <CityField label="To" value={destination} onChangeText={setDestination}
+          <CityField label="To" value={destination} onChangeText={(v) => { setDestination(v); setResult(null); setErr(""); }}
             placeholder="Pincode or city" />
         </View>
       </View>
       <Text style={s.label}>Weight (kg)</Text>
-      <TextInput style={s.input} value={weight} onChangeText={setWeight}
+      <TextInput style={s.input} value={weight}
+        onChangeText={(v) => { setWeight(v.replace(/[^0-9.]/g, ""));
+          setResult(null); setErr(""); }}
         keyboardType="decimal-pad" placeholder="1" placeholderTextColor={colors.placeholder}
         accessibilityLabel="Weight in kilograms" />
       <Text style={s.label}>Size in cm — optional (L × W × H)</Text>
       <View style={s.row}>
         {["Length", "Width", "Height"].map((ph, i) => (
           <TextInput key={ph} style={[s.input, { flex: 1 }]} value={dims[i]}
-            onChangeText={(v) => setDims(dims.map((d, j) => (j === i ? v : d)))}
-            keyboardType="decimal-pad" placeholder={ph}
+            onChangeText={(v) => { setDims(dims.map((d, j) =>
+              (j === i ? v.replace(/[^0-9.]/g, "") : d)));
+              setResult(null); setErr(""); }}
+            keyboardType="decimal-pad" placeholder={["L", "W", "H"][i]}
             placeholderTextColor={colors.placeholder} accessibilityLabel={`${ph} in centimetres`} />
         ))}
       </View>
@@ -86,11 +94,14 @@ export default function EstimateScreen() {
           </Pressable>
         ))}
       </View>
-      <View style={s.codRow}>
+      <Pressable style={s.codRow} onPress={() => { setCod(!cod); setResult(null); }}
+        accessibilityRole="switch" accessibilityState={{ checked: cod }}
+        accessibilityLabel="Cash on delivery">
         <Text style={s.codT}>Cash on delivery (COD)</Text>
-        <Switch value={cod} onValueChange={setCod} accessibilityLabel="Cash on delivery"
+        <Switch value={cod} onValueChange={(v) => { setCod(v); setResult(null); }}
+          accessibilityLabel="Cash on delivery"
           trackColor={{ true: colors.accent }} />
-      </View>
+      </Pressable>
       {!!err && <Text style={s.err} accessibilityLiveRegion="polite">{err}</Text>}
       <Pressable style={[s.btn, busy && { opacity: 0.6 }]} onPress={run}
         disabled={busy} accessibilityRole="button"
@@ -108,6 +119,7 @@ export default function EstimateScreen() {
             {result.origin} → {result.destination} · {result.zone} · ~{result.distanceKm} km
           </Text>
           <Text style={s.resultSub}>
+            {result.source === "live" ? "Live rates · " : "Estimate · "}
             Chargeable weight {result.chargeableWeightKg} kg
             {result.volumetricWeightKg > 0 ? ` (volumetric ${result.volumetricWeightKg} kg)` : ""}
           </Text>

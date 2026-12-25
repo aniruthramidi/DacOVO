@@ -178,4 +178,53 @@ check("delete account guarded + in account/settings", () => {
   assert.ok(auth.includes("setGuest(true)"), "guest after delete");
 });
 
+// UX pass: home search/filter/undo/menu, floating feedback, no dead ends.
+check("ux pass invariants", () => {
+  const read = (f) => fs.readFileSync(path.join(root, f), "utf8");
+  const home = read("src/app/index.tsx");
+  const ui = read("src/components/ui.tsx");
+  const layout = read("src/app/_layout.tsx");
+  const tools = read("src/app/tools.tsx");
+  const gmail = read("src/app/gmail.tsx");
+  const imp = read("src/app/import.tsx");
+  const account = read("src/app/account.tsx");
+  const settings = read("src/app/settings.tsx");
+  const scan = read("src/app/scan.tsx");
+  const drawer = read("src/components/AppDrawer.tsx");
+  const add = read("src/app/add.tsx");
+  // Home: search, shipped filter includes ordered/exception, undo delete,
+  // bottom-sheet menu instead of web prompt, sticky bulk bar.
+  assert.ok(home.includes("Search item, courier or tracking ID"));
+  assert.ok(home.includes('"ordered", "shipped", "exception"'));
+  assert.ok(home.includes("\"Undo\""));
+  assert.ok(home.includes("unblockTrackingId"));
+  assert.ok(home.includes("Open parcel"));
+  assert.ok(!home.includes("Mark delivered / share / delete?"));
+  // Global: toast above dock, password eye, keyboard avoiding.
+  assert.ok(ui.includes("FloatingNotice"));
+  assert.ok(ui.includes("eye-outline"));
+  assert.ok(layout.includes("KeyboardAvoidingView"));
+  // No duplicate in-page H1 under the stack header.
+  for (const src of [imp, tools, account, gmail]) {
+    assert.ok(!src.includes("pg.h1"), "no duplicate H1");
+  }
+  // Tools: rating replaces, confirm removals, floating feedback.
+  assert.ok(tools.includes("ratings.filter((r) => r.trackingId !== p.trackingId)"));
+  assert.ok(tools.includes("confirmRemove"));
+  assert.ok(tools.includes("FloatingNotice"));
+  assert.ok(tools.includes("Free trial already used"));
+  // Import: already-tracked marked + select all; Gmail confirm + sticky view.
+  assert.ok(imp.includes("Already tracked"));
+  assert.ok(imp.includes("Select all"));
+  assert.ok(gmail.includes("confirmDisconnect"));
+  assert.ok(gmail.includes('actionLabel="View parcels"'));
+  // Account/settings/scan/drawer dead ends removed.
+  assert.ok(account.includes("Copy recovery codes"));
+  assert.ok(!settings.includes("Link coming soon"));
+  assert.ok(!drawer.includes("Link coming soon"));
+  assert.ok(scan.includes("enableTorch"));
+  assert.ok(scan.includes("onSubmitEditing={() => accept(manual)}"));
+  assert.ok(add.includes("Open tracked parcel"));
+});
+
 console.log(`\n${passed} smoke tests passed`);

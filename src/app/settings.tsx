@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Alert } from "@/lib/alert";
 import { Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Switch, Text, View } from "react-native";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import Constants from "expo-constants";
@@ -39,7 +39,9 @@ export default function Settings() {
   const [checkedAt, setCheckedAt] = useState<string | null>(null);
   const [updatesMsg, setUpdatesMsg] = useState("");
   const [updatesBusy, setUpdatesBusy] = useState(false);
-  useEffect(() => { loadParcels().then((p) => setParcelCount(p.length)); }, []);
+  useFocusEffect(useCallback(() => {
+    loadParcels().then((p) => setParcelCount(p.length));
+  }, []));
   useEffect(() => {
     loadRefreshPrefs().then(setPrefs);
     lastCheckedAt().then(setCheckedAt);
@@ -177,7 +179,11 @@ export default function Settings() {
         })}
       </View>
       <View style={s.card}>
-        <View style={s.row}>
+        <Pressable style={({ pressed }) => [s.row, pressed && s.rowPressed]}
+          onPress={() => setLiquidGlass(!liquidGlass)}
+          accessibilityRole="switch"
+          accessibilityState={{ checked: liquidGlass }}
+          accessibilityLabel="Liquid Glass">
           <View style={s.iconBox}>
             <Ionicons name="sparkles-outline" size={20}
               color={colors.textSecondary} />
@@ -192,7 +198,7 @@ export default function Settings() {
             accessibilityLabel="Liquid Glass" style={s.switch}
             trackColor={{ true: colors.accent }}
             thumbColor={liquidGlass ? colors.onAccent : undefined} />
-        </View>
+        </Pressable>
       </View>
       <Text style={s.note}>Your choice is saved on this device and applied
         everywhere in Dacovo. Liquid Glass stays off in AMOLED Black
@@ -242,7 +248,12 @@ export default function Settings() {
             prefs.quietHours,
             (on: boolean) => updatePrefs({ ...prefs, quietHours: on })],
         ] as const).map(([icon, label, sub, value, onChange], i) => (
-          <View key={label} style={[s.row, i > 0 && s.rowBorder]}>
+          <Pressable key={label} onPress={() => onChange(!value)}
+            accessibilityRole="switch" accessibilityState={{ checked: value }}
+            accessibilityLabel={label}
+            style={({ pressed }) => [s.row, i > 0 && s.rowBorder,
+              privacyBusy && { opacity: 0.5 },
+              pressed && s.rowPressed]}>
             <View style={s.iconBox}>
               <Ionicons name={icon} size={20} color={colors.textSecondary} />
             </View>
@@ -254,7 +265,7 @@ export default function Settings() {
               accessibilityLabel={label} style={s.switch}
               trackColor={{ true: colors.accent }}
               thumbColor={value ? colors.onAccent : undefined} />
-          </View>
+          </Pressable>
         ))}
         <Pressable onPress={checkNow} disabled={updatesBusy}
           style={({ pressed }) => [s.row, s.rowBorder, pressed && s.rowPressed]}
@@ -274,8 +285,8 @@ export default function Settings() {
                 : "Not checked yet"}
             </Text>
           </View>
-          <Ionicons name="chevron-forward" size={18}
-            color={colors.placeholder} />
+          <Ionicons name={updatesBusy ? "hourglass-outline" : "refresh-outline"}
+            size={18} color={colors.placeholder} />
         </Pressable>
       </View>
       {!!updatesMsg && <Text style={s.clearMsg} accessibilityLiveRegion="polite">{updatesMsg}</Text>}
@@ -304,9 +315,11 @@ export default function Settings() {
 
       <Text style={s.section}>Parcels</Text>
       <View style={s.card}>
-        <Pressable onPress={confirmClearAll}
+        <Pressable onPress={confirmClearAll} disabled={parcelCount === 0}
           accessibilityRole="button" accessibilityLabel="Clear all parcels"
-          style={({ pressed }) => [s.row, pressed && s.rowPressed]}>
+          accessibilityState={{ disabled: parcelCount === 0 }}
+          style={({ pressed }) => [s.row, parcelCount === 0 && { opacity: 0.45 },
+            pressed && s.rowPressed]}>
           <View style={s.iconBox}>
             <Ionicons name="trash-outline" size={20} color={colors.danger} />
           </View>
@@ -359,9 +372,10 @@ export default function Settings() {
           </View>
           <View style={s.rowText}>
             <Text style={[s.rowLabel, { color: colors.danger }]}>
-              Delete my data</Text>
+              Delete device + Gmail data</Text>
             <Text style={s.rowSub}>
-              Disconnect Gmail, revoke access, delete server + device data
+              Disconnect Gmail, revoke access, delete server + device data.
+              Your Dacovo account itself stays — delete it below.
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={18}
@@ -379,7 +393,9 @@ export default function Settings() {
       <Text style={s.section}>Support</Text>
       <View style={s.card}>
         <Pressable onPress={() =>
-            Linking.openURL("https://discord.gg/AHTXnRV5Xb").catch(() => {})}
+            Linking.openURL("https://discord.gg/AHTXnRV5Xb").catch(() =>
+              Alert.alert("Could not open Discord",
+                "Check your connection and try again."))}
           style={({ pressed }) => [s.row, pressed && s.rowPressed]}
           accessibilityRole="link" accessibilityLabel="Discord support">
           <View style={s.iconBox}>
@@ -392,17 +408,6 @@ export default function Settings() {
           </View>
           <Ionicons name="open-outline" size={18} color={colors.placeholder} />
         </Pressable>
-        <View style={[s.row, s.rowBorder, { opacity: 0.5 }]}
-          accessibilityState={{ disabled: true }}>
-          <View style={s.iconBox}>
-            <Ionicons name="logo-whatsapp" size={20}
-              color={colors.textSecondary} />
-          </View>
-          <View style={s.rowText}>
-            <Text style={s.rowLabel}>WhatsApp</Text>
-            <Text style={s.rowSub}>Link coming soon</Text>
-          </View>
-        </View>
         <Pressable onPress={support}
           style={({ pressed }) => [s.row, s.rowBorder, pressed && s.rowPressed]}
           accessibilityRole="button" accessibilityLabel="Support email">

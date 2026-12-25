@@ -27,6 +27,7 @@ export default function Add() {
     }
   }, [topSuggestion]);
   const [err, setErr] = useState("");
+  const [existingId, setExistingId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const router = useRouter();
   const { colors } = useTheme();
@@ -53,7 +54,10 @@ export default function Add() {
     setBusy(true);
     try {
       const parcels = await loadParcels();
-      if (parcels.some((p) => normalizeTrackingId(p.trackingId) === normalizeTrackingId(trackingId))) {
+      const existing = parcels.find((p) =>
+        normalizeTrackingId(p.trackingId) === normalizeTrackingId(trackingId));
+      if (existing) {
+        setExistingId(existing.id);
         setErr("This parcel is already tracked."); return;
       }
       // Everything else — order details, origin/current/delivery cities and
@@ -77,10 +81,11 @@ export default function Add() {
         // Still saved — tell the user, then go back.
         Alert.alert("Parcel saved",
           `${live.notConfigured ? NOT_CONFIGURED_MSG : live.message}\n\nIt will update when the courier shares tracking.`,
-          [{ text: "OK", onPress: () => router.back() }]);
+          [{ text: "OK", onPress: () =>
+              router.canGoBack() ? router.back() : router.navigate("/") }]);
         return;
       }
-      router.back();
+      if (router.canGoBack()) router.back(); else router.navigate("/");
     } finally {
       setBusy(false);
     }
@@ -90,11 +95,25 @@ export default function Add() {
     <ScrollView style={s.scroll} contentContainerStyle={s.wrap}
       keyboardShouldPersistTaps="handled">
       <Text style={s.label}>Tracking ID</Text>
-      <TextInput style={s.input} value={trackingId} onChangeText={setTrackingId}
-        placeholder="e.g. 2821234567890" placeholderTextColor={colors.placeholder}
-        autoCapitalize="characters" autoCorrect={false} editable={!busy}
-        maxLength={50} accessibilityLabel="Tracking ID"
-        returnKeyType="done" onSubmitEditing={save} />
+      <View>
+        <TextInput style={[s.input, !!trackingId && { paddingRight: 52 }]}
+          value={trackingId}
+          onChangeText={(v) => { setTrackingId(v); setErr(""); setExistingId(null); }}
+          placeholder="e.g. 2821234567890" placeholderTextColor={colors.placeholder}
+          autoCapitalize="characters" autoCorrect={false} editable={!busy}
+          autoFocus={!params.trackingId}
+          maxLength={50} accessibilityLabel="Tracking ID"
+          returnKeyType="done" onSubmitEditing={save} />
+        {!!trackingId && !busy && (
+          <Pressable onPress={() => { setTrackingId(""); setErr("");
+              setExistingId(null); }}
+            hitSlop={8} accessibilityRole="button"
+            accessibilityLabel="Clear tracking ID"
+            style={{ position: "absolute", right: 4, top: 0, bottom: 0,
+              width: 44, alignItems: "center", justifyContent: "center" }}>
+            <Ionicons name="close-circle" size={20} color={colors.textMuted} />
+          </Pressable>)}
+      </View>
       <Pressable style={s.scanBtn} onPress={() => router.push("/scan")}
         accessibilityRole="button" accessibilityLabel="Scan barcode or QR code">
         <Ionicons name="barcode-outline" size={20} color={colors.accentIcon} />
@@ -107,13 +126,28 @@ export default function Add() {
         <Ionicons name="chevron-down" size={20} color={colors.textMuted} />
       </Pressable>
       {!!topSuggestion && (
-        <Text style={s.hint}>
-          {topSuggestion.courier === courier
-            ? `Looks like ${topSuggestion.courier} — ${topSuggestion.reason}. Tap to change.`
-            : `This ID looks like ${topSuggestion.courier} (${topSuggestion.reason}). Tap partner to switch.`}
-        </Text>
+        <Pressable accessibilityRole="button"
+          accessibilityLabel={topSuggestion.courier === courier
+            ? `Suggested partner ${topSuggestion.courier}. Tap to change partner`
+            : `Use suggested partner ${topSuggestion.courier}`}
+          onPress={() => topSuggestion.courier === courier
+            ? setPickerOpen(true) : pickCourier(topSuggestion.courier)}
+          style={{ minHeight: 44, justifyContent: "center" }}>
+          <Text style={s.hint}>
+            {topSuggestion.courier === courier
+              ? `Looks like ${topSuggestion.courier} — ${topSuggestion.reason}. Tap to change.`
+              : `This ID looks like ${topSuggestion.courier} (${topSuggestion.reason}). Tap here to switch.`}
+          </Text>
+        </Pressable>
       )}
       {!!err && <Text style={s.err} accessibilityLiveRegion="polite">{err}</Text>}
+      {!!existingId && (
+        <Pressable style={s.scanBtn}
+          onPress={() => router.push(`/parcel/${existingId}`)}
+          accessibilityRole="button" accessibilityLabel="Open the tracked parcel">
+          <Ionicons name="cube-outline" size={20} color={colors.accentIcon} />
+          <Text style={s.scanT}>Open tracked parcel</Text>
+        </Pressable>)}
       <Pressable style={[s.btn, busy && { opacity: 0.7 }]} onPress={save}
         disabled={busy} accessibilityRole="button"
         accessibilityLabel="Track parcel"
@@ -126,7 +160,15 @@ export default function Add() {
         onRequestClose={() => setPickerOpen(false)}>
         <Pressable style={s.backdrop} onPress={() => setPickerOpen(false)}>
           <Pressable style={s.sheet} onPress={() => {}}>
-            <Text style={s.sheetTitle}>Shipping partner</Text>
+            <View style={{ flexDirection: "row", alignItems: "center" }}>
+              <Text style={[s.sheetTitle, { flex: 1 }]}>Shipping partner</Text>
+              <Pressable onPress={() => setPickerOpen(false)} hitSlop={8}
+                accessibilityRole="button" accessibilityLabel="Close partner picker"
+                style={{ width: 44, height: 44, alignItems: "center",
+                  justifyContent: "center" }}>
+                <Ionicons name="close" size={23} color={colors.textMuted} />
+              </Pressable>
+            </View>
             <View style={s.searchBox}>
               <Ionicons name="search-outline" size={18} color={colors.textMuted} />
               <TextInput style={s.searchInput} value={partnerSearch}

@@ -21,8 +21,7 @@ export default function ShareScreen() {
     <ScrollView style={pg.wrap} contentContainerStyle={[pg.content, { paddingBottom: 48 }]}>
       <FadeIn>
         <DacovoLogo size={64} accent={colors.accent} />
-        <Text style={[pg.h1, { marginTop: 12 }]}>Shared parcel</Text>
-        <Text style={pg.muted}>Every parcel, tracked.</Text>
+        <Text style={[pg.muted, { marginTop: 12 }]}>Every parcel, tracked.</Text>
       </FadeIn>
       {data ? (
         <FadeIn delay={60}>

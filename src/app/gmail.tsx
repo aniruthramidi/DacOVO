@@ -10,6 +10,9 @@ import { applyTracking, blockTrackingIds, displayItem, etaFor,
   normalizeTrackingId, Parcel, parcelFromGmail, saveParcels, sortParcels,
   STATUS_LABEL } from "@/lib/parcels";
 import { ThemeColors, useTheme } from "@/lib/theme";
+import { FloatingNotice } from "@/components/ui";
+import { Alert } from "@/lib/alert";
+import { useRouter } from "expo-router";
 
 type Kind = "new" | "update" | "already";
 interface Candidate { g: GmailParcel; kind: Kind; key: string }
@@ -50,6 +53,9 @@ function defaultSelected(candidates: Candidate[]): Set<string> {
 }
 
 export default function Gmail() {
+  const router = useRouter();
+  const [showAlready, setShowAlready] = useState(false);
+  const [addedMsg, setAddedMsg] = useState("");
   const [status, setStatus] = useState<GmailStatus | null>(null);
   const [busy, setBusy] = useState<"connect" | "sync" | "logout" | "add" | "skip" | null>(null);
   const [msg, setMsg] = useState("");
@@ -74,7 +80,12 @@ export default function Gmail() {
 
   useEffect(() => {
     let alive = true;
-    gmailStatus().then((r) => { if (alive && r.ok) setStatus(r.data); });
+    gmailStatus().then((r) => {
+      if (!alive) return;
+      if (r.ok) setStatus(r.data);
+      else { setStatus({ configured: false, connected: false, email: null, message: null });
+        setMsg(r.message); }
+    });
     // Restore an unfinished review (nothing was added yet).
     AsyncStorage.getItem(PENDING_KEY).then(async (raw) => {
       if (!alive || !raw) return;
@@ -200,7 +211,7 @@ export default function Gmail() {
     setCandidates([]); setSelected(new Set());
     await persistPending([], new Set());
     setBusy(null);
-    setMsg(`${added ? `Added ${added} order${added === 1 ? "" : "s"}` : ""}` +
+    setAddedMsg(`${added ? `Added ${added} order${added === 1 ? "" : "s"}` : ""}` +
       `${added && updated ? ", " : ""}` +
       `${updated ? `updated ${updated}` : ""}. Check Home.` +
       (uncheckedNew.length
@@ -208,6 +219,13 @@ export default function Gmail() {
         : ""));
   }
 
+  function confirmDisconnect() {
+    Alert.alert("Disconnect Gmail?",
+      "Dacovo will stop reading shipping emails. Parcels already added stay.",
+      [{ text: "Cancel", style: "cancel" },
+       { text: "Disconnect", style: "destructive",
+         onPress: () => disconnect() }]);
+  }
   async function disconnect() {
     setBusy("logout"); setMsg("");
     await gmailLogout();
@@ -264,16 +282,15 @@ export default function Gmail() {
     );
   }
 
-  return (
+  return (<>
     <ScrollView style={s.wrap} contentContainerStyle={{ padding: 20, paddingBottom: 128, width: "100%", maxWidth: 820, alignSelf: "center" }}>
-      <Text style={s.h}>Orders from Gmail</Text>
-      <Text style={s.body}>Connect Gmail (read-only) and Dacovo finds shipping emails from
+      <Text style={[s.body, { marginTop: 0 }]}>Connect Gmail (read-only) and Dacovo finds shipping emails from
         Amazon, Flipkart, Myntra, Meesho, Delhivery, Blue Dart, DTDC and Ekart.
         You review every order first — nothing is added without your OK.
         We never send or delete mail.</Text>
 
       <View style={s.card}>
-        <Text style={s.statusLabel}>
+        <Text style={s.statusLabel} numberOfLines={2}>
           {status === null ? "Checking connection…"
             : connected ? `Connected${status.email ? ` · ${status.email}` : ""}`
             : notConfigured ? "Gmail unavailable right now"
@@ -297,21 +314,22 @@ export default function Gmail() {
               : <Text style={s.btnT}>{candidates.length ? "Sync again" : "Sync now"}</Text>}
           </Pressable>
           <Pressable style={[s.btnGhost, busy !== null && { opacity: 0.5 }]}
-            onPress={disconnect} disabled={busy !== null}
+            onPress={confirmDisconnect} disabled={busy !== null}
             accessibilityRole="button" accessibilityLabel="Disconnect Gmail"
             accessibilityState={{ disabled: busy !== null, busy: busy === "logout" }}>
             <Text style={s.btnGhostT}>{busy === "logout" ? "Disconnecting…" : "Disconnect Gmail"}</Text>
           </Pressable>
         </>
       ) : (
-        <Pressable style={s.btn} onPress={connect} disabled={busy !== null}
-          accessibilityRole="button" accessibilityLabel="Connect Gmail">
+        <Pressable style={[s.btn, notConfigured && s.btnDisabled]}
+          onPress={connect} disabled={busy !== null || !!notConfigured}
+          accessibilityRole="button" accessibilityLabel="Connect Gmail"
+          accessibilityState={{ disabled: busy !== null || !!notConfigured }}>
           {busy === "connect"
             ? <ActivityIndicator color={colors.onAccent} />
             : <Text style={s.btnT}>Connect Gmail</Text>}
         </Pressable>
       )}
-      {!!msg && <Text style={s.msg} accessibilityLiveRegion="polite">{msg}</Text>}
 
       {!!candidates.length && (
         <View style={s.review}>
@@ -323,7 +341,7 @@ export default function Gmail() {
           <View style={s.reviewActions}>
             <Pressable style={s.chip} onPress={selectActive} disabled={busy !== null}
               accessibilityRole="button" accessibilityLabel="Select active orders">
-              <Text style={s.chipT}>Select active</Text>
+              <Text style={s.chipT}>Select all active</Text>
             </Pressable>
             <Pressable style={s.chip} onPress={clearSelection} disabled={busy !== null}
               accessibilityRole="button" accessibilityLabel="Clear selection">
@@ -337,6 +355,13 @@ export default function Gmail() {
           {sections.map(({ title, kind }) => {
             const rows = candidates.filter((c) => c.kind === kind);
             if (!rows.length) return null;
+            if (kind === "already" && !showAlready) return (
+              <Pressable key={kind} onPress={() => setShowAlready(true)}
+                accessibilityRole="button"
+                accessibilityLabel={`Show ${rows.length} already added orders`}
+                style={{ minHeight: 48, justifyContent: "center" }}>
+                <Text style={s.sectionH}>{title} ({rows.length}) · Show</Text>
+              </Pressable>);
             return (
               <View key={kind}>
                 <Text style={s.sectionH}>{title} ({rows.length})</Text>
@@ -355,7 +380,13 @@ export default function Gmail() {
           </Pressable>
           {!!uncheckedNew.length && (
             <Pressable style={[s.btnGhost, busy !== null && { opacity: 0.5 }]}
-              onPress={skipUnchecked} disabled={busy !== null}
+              onPress={() => Alert.alert(
+                `Skip ${uncheckedNew.length} order(s)?`,
+                "Dacovo won't ask about them again. You can still add one manually.",
+                [{ text: "Cancel", style: "cancel" },
+                 { text: "Skip", style: "destructive",
+                   onPress: () => skipUnchecked() }])}
+              disabled={busy !== null}
               accessibilityRole="button" accessibilityLabel="Skip unticked orders and do not ask again">
               <Text style={s.btnGhostT}>
                 {busy === "skip" ? "Skipping…"
@@ -367,6 +398,11 @@ export default function Gmail() {
       <Text style={s.note}>Read-only access. Dacovo never sends or deletes
         your mail, and you can disconnect anytime.</Text>
     </ScrollView>
+    <FloatingNotice text={addedMsg} actionLabel="View parcels"
+      onAction={() => { setAddedMsg(""); router.navigate("/"); }}
+      onClose={() => setAddedMsg("")} />
+    {!addedMsg && <FloatingNotice text={msg} onClose={() => setMsg("")} />}
+    </>
   );
 }
 function makeStyles(c: ThemeColors) { return StyleSheet.create({

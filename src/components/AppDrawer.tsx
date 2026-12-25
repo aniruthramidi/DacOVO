@@ -70,6 +70,14 @@ export function DrawerProvider({ children }: { children: ReactNode }) {
   const closeDrawer = useCallback(() => setOpen(false), []);
 
   useEffect(() => {
+    if (!open || typeof window === "undefined") return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeDrawer();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, closeDrawer]);
+  useEffect(() => {
     Animated.timing(anim, {
       toValue: open ? 1 : 0, duration: 240, useNativeDriver: true,
     }).start(({ finished }) => { if (finished && !open) setMounted(false); });
@@ -78,8 +86,7 @@ export function DrawerProvider({ children }: { children: ReactNode }) {
   const go = (href: string) => {
     closeDrawer();
     if (pathname === href) return;
-    if (href === "/") router.navigate("/");
-    else router.push(href as never);
+    router.navigate(href as never);
   };
 
   const version = Constants.expoConfig?.version ?? "1.3.0";
@@ -153,15 +160,6 @@ export function DrawerProvider({ children }: { children: ReactNode }) {
                   <Ionicons name="open-outline" size={16}
                     color={colors.placeholder} />
                 </Pressable>
-                <View style={[s.item, { opacity: 0.5 }]}
-                  accessibilityState={{ disabled: true }}>
-                  <Ionicons name="logo-whatsapp" size={22}
-                    color={colors.textSecondary} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={s.itemLabel}>WhatsApp</Text>
-                    <Text style={s.itemSub}>Link coming soon</Text>
-                  </View>
-                </View>
               </View>
 
               </ScrollView>

@@ -1,13 +1,14 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert } from "@/lib/alert";
-import { Animated, FlatList, Image, Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, View } from "react-native";
+import { Animated, FlatList, Image, Modal, Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, TextInput, View } from "react-native";
 import { Link, useFocusEffect, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLayout } from "@/lib/responsive";
 import { Ionicons } from "@expo/vector-icons";
 import { blockTrackingIds, etaFor, loadParcels, markDelivered,
   orderSummary, Parcel, routeSummary, saveParcels, sortParcels, statusColor, STATUS_LABEL,
-  STATUS_PROGRESS, undoManualDelivered } from "@/lib/parcels";
+  STATUS_PROGRESS, unblockTrackingId, undoManualDelivered } from "@/lib/parcels";
+import { FloatingNotice } from "@/components/ui";
 import { runHourlyRefresh } from "@/lib/refresh";
 import { predictDelivery, type AiAggregates } from "@/lib/tracklyAi";
 import { learnAndLoadAggregates } from "@/lib/tracklyAiStore";
@@ -40,6 +41,9 @@ export default function Home() {
   const [refreshing, setRefreshing] = useState(false);
   const [refreshMsg, setRefreshMsg] = useState("");
   const [aiAgg, setAiAgg] = useState<AiAggregates>({});
+  const [query, setQuery] = useState("");
+  const [undo, setUndo] = useState<{ parcels: Parcel[]; label: string } | null>(null);
+  const [menuParcel, setMenuParcel] = useState<Parcel | null>(null);
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const router = useRouter();
@@ -51,6 +55,7 @@ export default function Home() {
   const chipX = useRef<Record<string, number>>({});
   const pickFilter = useCallback((f: (typeof FILTERS)[number]) => {
     setFilter(f);
+    setSelected(new Set());
     const x = chipX.current[f];
     if (x !== undefined) {
       filterScroll.current?.scrollTo({ x: Math.max(0, x - 16), animated: true });
@@ -72,6 +77,11 @@ export default function Home() {
       setRefreshMsg("");
     }
   }, []);
+  useEffect(() => {
+    if (!refreshMsg) return;
+    const t = setTimeout(() => setRefreshMsg(""), 5000);
+    return () => clearTimeout(t);
+  }, [refreshMsg]);
   const load = useCallback(async () => {
     const list = await loadParcels();
     setParcels(list); setLoaded(true);
@@ -92,31 +102,31 @@ export default function Home() {
     const next = all.map((x) => (x.id === updated.id ? updated : x));
     await saveParcels(next); setParcels(next);
   }, []);
+  const deleteParcels = useCallback(async (victims: Parcel[]) => {
+    const all = await loadParcels();
+    await blockTrackingIds(victims.map((x) => x.trackingId));
+    const next = all.filter((x) => !victims.some((v) => v.id === x.id));
+    await saveParcels(next); setParcels(next);
+    setUndo({ parcels: victims,
+      label: victims.length === 1 ? `Deleted ${victims[0].item}`
+        : `Deleted ${victims.length} parcels` });
+  }, []);
+  const undoDelete = useCallback(async () => {
+    if (!undo) return;
+    const all = await loadParcels();
+    for (const v of undo.parcels) await unblockTrackingId(v.trackingId);
+    const restored = [...undo.parcels.filter((v) =>
+      !all.some((x) => x.id === v.id)), ...all];
+    await saveParcels(restored); setParcels(restored); setUndo(null);
+  }, [undo]);
   const confirmDelete = useCallback((p: Parcel) => {
     Alert.alert("Delete this order?",
-      `${p.item} (${p.trackingId}) will be removed and will not be re-added from Gmail.`,
+      `${p.item} (${p.trackingId}) will be removed and will not be re-added from Gmail. You can undo right after.`,
       [{ text: "Cancel", style: "cancel" },
-       { text: "Delete order", style: "destructive", onPress: async () => {
-          const all = await loadParcels();
-          await blockTrackingIds([p.trackingId]);
-          const next = all.filter((x) => x.id !== p.id);
-          await saveParcels(next); setParcels(next);
-        } }]);
-  }, []);
-  const parcelMenu = useCallback((p: Parcel) => {
-    const buttons = [];
-    if (p.manualDelivered) {
-      buttons.push({ text: "Undo delivered",
-        onPress: () => persistParcel(undoManualDelivered(p)) });
-    } else if (p.status !== "delivered") {
-      buttons.push({ text: "Mark as delivered",
-        onPress: () => persistParcel(markDelivered(p)) });
-    }
-    buttons.push({ text: "Delete order", style: "destructive" as const,
-      onPress: () => confirmDelete(p) });
-    buttons.push({ text: "Cancel", style: "cancel" as const });
-    Alert.alert(p.item, `${p.courier} · ${p.trackingId}`, buttons);
-  }, [confirmDelete, persistParcel]);
+       { text: "Delete order", style: "destructive",
+         onPress: () => deleteParcels([p]) }]);
+  }, [deleteParcels]);
+  const parcelMenu = useCallback((p: Parcel) => setMenuParcel(p), []);
   const openParcel = useCallback((p: Parcel) => router.push(`/parcel/${p.id}`), [router]);
 
   const toggleSelect = useCallback((id: string) => {
@@ -136,19 +146,31 @@ export default function Home() {
     }
     if (action === "delete") {
       Alert.alert(`Delete ${chosen.length} parcel(s)?`,
-        "They will not be re-added from Gmail.",
+        "They will not be re-added from Gmail. You can undo right after.",
         [{ text: "Cancel", style: "cancel" },
          { text: "Delete", style: "destructive", onPress: async () => {
-            await blockTrackingIds(chosen.map((x) => x.trackingId));
-            const next = parcels.filter((x) => !selected.has(x.id));
-            await saveParcels(next); setParcels(next); exitSelect();
+            await deleteParcels(chosen); exitSelect();
           } }]);
       return;
     }
     const next = parcels.map((x) => selected.has(x.id) ? markDelivered(x) : x);
     await saveParcels(next); setParcels(next); exitSelect();
-  }, [parcels, selected, exitSelect]);
-  const shown = sortParcels(parcels).filter((p) => filter === "All" || STATUS_LABEL[p.status] === filter);
+    setRefreshMsg(`Marked ${chosen.length} parcel${chosen.length === 1 ? "" : "s"} delivered.`);
+  }, [parcels, selected, exitSelect, deleteParcels]);
+  const matchesFilter = (p: Parcel) => filter === "All"
+    || (filter === "Shipped"
+      ? ["ordered", "shipped", "exception"].includes(p.status)
+      : STATUS_LABEL[p.status] === filter);
+  const q = query.trim().toLowerCase();
+  const shown = sortParcels(parcels).filter((p) => matchesFilter(p)
+    && (!q || [p.item, p.courier, p.trackingId, p.store ?? "",
+      p.currentCity ?? "", p.destinationCity ?? ""]
+      .some((v) => v.toLowerCase().includes(q))));
+  const filterCount = (f: (typeof FILTERS)[number]) => f === "All"
+    ? parcels.length
+    : parcels.filter((p) => f === "Shipped"
+      ? ["ordered", "shipped", "exception"].includes(p.status)
+      : STATUS_LABEL[p.status] === f).length;
   const inTransit = parcels.filter((p) => p.status === "shipped" || p.status === "ordered").length;
   const outToday = parcels.filter((p) => p.status === "out_for_delivery").length;
   const delivered = parcels.filter((p) => p.status === "delivered").length;
@@ -171,20 +193,42 @@ export default function Home() {
         ListHeaderComponent={(
           <View>
             <View style={s.stats}>
-              {([["In transit", inTransit, "airplane-outline"],
-                 ["Out today", outToday, "bicycle-outline"],
-                 ["Delivered", delivered, "checkmark-done-outline"]] as const).map(([label, n, icon]) => (
-                <View key={label} style={s.stat} accessibilityLabel={`${label}: ${n}`}>
+              {([["In transit", inTransit, "airplane-outline", "Shipped"],
+                 ["Out today", outToday, "bicycle-outline", "Out for delivery"],
+                 ["Delivered", delivered, "checkmark-done-outline", "Delivered"]] as const).map(([label, n, icon, f]) => (
+                <Pressable key={label} onPress={() => pickFilter(f)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: filter === f }}
+                  accessibilityLabel={`${label}: ${n}. Show these parcels`}
+                  style={({ pressed }) => [s.stat,
+                    filter === f && { borderColor: colors.accent, borderWidth: 2 },
+                    pressed && s.pressed]}>
                   <View style={s.statTop}>
                     <Ionicons name={icon} size={16} color={colors.accentIcon} />
                     <Text style={s.statN}>{n}</Text>
                   </View>
                   <Text style={s.statL} numberOfLines={1}>{label}</Text>
-                </View>
+                </Pressable>
               ))}
             </View>
 
 
+            {parcels.length > 0 && (
+              <View style={s.searchBox}>
+                <Ionicons name="search-outline" size={18} color={colors.textMuted} />
+                <TextInput value={query} onChangeText={setQuery}
+                  placeholder="Search item, courier or tracking ID"
+                  placeholderTextColor={colors.placeholder}
+                  autoCorrect={false} returnKeyType="search"
+                  accessibilityLabel="Search parcels" style={s.searchInput} />
+                {!!query && (
+                  <Pressable onPress={() => setQuery("")} hitSlop={10}
+                    accessibilityRole="button" accessibilityLabel="Clear search"
+                    style={{ width: 36, height: 44, alignItems: "center",
+                      justifyContent: "center" }}>
+                    <Ionicons name="close-circle" size={19} color={colors.textMuted} />
+                  </Pressable>)}
+              </View>)}
             {parcels.length > 0 && (
               <View style={s.selectBar}>
                 {selectMode ? (<>
@@ -206,6 +250,14 @@ export default function Home() {
                   </Pressable>
                 </>) : (<>
                   <Text style={s.selectT}>Parcels</Text>
+                  <Pressable accessibilityRole="button"
+                    accessibilityLabel="Check for courier updates"
+                    accessibilityState={{ busy: refreshing, disabled: refreshing }}
+                    disabled={refreshing} onPress={onRefresh}
+                    style={({ pressed }) => [s.selectBtn, pressed && s.pressed]}>
+                    <Ionicons name="refresh-outline" size={16} color={colors.accentIcon} />
+                    <Text style={s.selectBtnT}>{refreshing ? "Checking…" : "Refresh"}</Text>
+                  </Pressable>
                   <Pressable accessibilityRole="button" accessibilityLabel="Select parcels"
                     onPress={() => setSelectMode(true)}
                     style={({ pressed }) => [s.selectBtn, pressed && s.pressed]}>
@@ -213,23 +265,6 @@ export default function Home() {
                     <Text style={s.selectBtnT}>Select</Text>
                   </Pressable>
                 </>)}
-              </View>
-            )}
-            {selectMode && selected.size > 0 && (
-              <View style={s.bulkBar}>
-                {([["Delivered", "checkmark-done-outline", "delivered"],
-                   ["Share", "share-social-outline", "share"],
-                   ["Delete", "trash-outline", "delete"]] as const).map(([label, icon, action]) => (
-                  <Pressable key={action} accessibilityRole="button"
-                    accessibilityLabel={`${label} selected parcels`}
-                    onPress={() => bulk(action)}
-                    style={({ pressed }) => [s.bulkBtn, pressed && s.pressed]}>
-                    <Ionicons name={icon} size={17}
-                      color={action === "delete" ? colors.danger : colors.accentIcon} />
-                    <Text style={[s.selectBtnT,
-                      action === "delete" && { color: colors.danger }]}>{label}</Text>
-                  </Pressable>
-                ))}
               </View>
             )}
 
@@ -250,11 +285,11 @@ export default function Home() {
               style={s.filterScroll}
               contentContainerStyle={s.row}>
               {FILTERS.map((f) => (
-                <Pressable key={f} onPress={() => pickFilter(f)} hitSlop={{ top: 4, bottom: 4 }}
+                <Pressable key={f} onPress={() => pickFilter(f)} hitSlop={{ top: 6, bottom: 6 }}
                   onLayout={(e) => { chipX.current[f] = e.nativeEvent.layout.x; }}
                   accessibilityRole="button" accessibilityState={{ selected: filter === f }}
                   style={({ pressed }) => [s.chip, filter === f && s.chipOn, pressed && s.pressed]}>
-                  <Text numberOfLines={1} style={[s.chipT, filter === f && s.chipTOn]}>{f}</Text>
+                  <Text numberOfLines={1} style={[s.chipT, filter === f && s.chipTOn]}>{f} · {filterCount(f)}</Text>
                 </Pressable>
               ))}
             </ScrollView>
@@ -267,10 +302,18 @@ export default function Home() {
         ) : (
           <View style={s.empty}>
             <Ionicons name="cube-outline" size={40} color={colors.borderStrong} />
-            <Text style={s.emptyT}>{parcels.length === 0 ? "No parcels yet" : "Nothing in this filter"}</Text>
+            <Text style={s.emptyT}>{parcels.length === 0 ? "No parcels yet"
+              : q ? `No match for “${query.trim()}”` : "Nothing in this filter"}</Text>
             <Text style={[s.meta, s.emptyMeta]}>{parcels.length === 0
               ? "Tap Add below, import a WhatsApp/SMS message, or connect Gmail and review orders from email."
+              : q ? "Check the spelling, or clear the search."
               : "Try another filter above."}</Text>
+            {parcels.length > 0 && (
+              <Pressable onPress={() => { setQuery(""); pickFilter("All"); }}
+                accessibilityRole="button" accessibilityLabel="Show all parcels"
+                style={({ pressed }) => [s.emptyBtn, pressed && s.pressed]}>
+                <Text style={s.emptyBtnT}>Show all parcels</Text>
+              </Pressable>)}
             {parcels.length === 0 && (
               <Pressable onPress={() => router.push("/add")}
                 accessibilityRole="button" accessibilityLabel="Add your first parcel"
@@ -287,6 +330,66 @@ export default function Home() {
             onMenu={selectMode ? () => toggleSelect(p.id) : parcelMenu} />
         )}
       />
+      {selectMode && selected.size > 0 && (
+        <View style={s.bulkBar}>
+          {([["Delivered", "checkmark-done-outline", "delivered"],
+             ["Share", "share-social-outline", "share"],
+             ["Delete", "trash-outline", "delete"]] as const).map(([label, icon, action]) => (
+            <Pressable key={action} accessibilityRole="button"
+              accessibilityLabel={`${label} selected parcels`}
+              onPress={() => bulk(action)}
+              style={({ pressed }) => [s.bulkBtn, pressed && s.pressed]}>
+              <Ionicons name={icon} size={17}
+                color={action === "delete" ? colors.danger : colors.accentIcon} />
+              <Text style={[s.selectBtnT,
+                action === "delete" && { color: colors.danger }]}>{label}</Text>
+            </Pressable>
+          ))}
+        </View>)}
+      <FloatingNotice text={undo?.label ?? ""} actionLabel="Undo"
+        onAction={undoDelete} onClose={() => setUndo(null)} />
+      <Modal visible={!!menuParcel} transparent animationType="slide"
+        onRequestClose={() => setMenuParcel(null)}>
+        <Pressable style={s.backdrop} onPress={() => setMenuParcel(null)}>
+          <Pressable style={s.sheet} onPress={() => {}}>
+            {!!menuParcel && (<>
+              <Text style={s.sheetTitle} numberOfLines={2}>{menuParcel.item}</Text>
+              <Text style={s.sheetSub}>{menuParcel.courier} · {menuParcel.trackingId} · {STATUS_LABEL[menuParcel.status]}</Text>
+              {([
+                ["Open parcel", "cube-outline", () => openParcel(menuParcel)],
+                ...(menuParcel.manualDelivered
+                  ? [["Undo delivered", "arrow-undo-outline",
+                      () => persistParcel(undoManualDelivered(menuParcel))] as const]
+                  : menuParcel.status !== "delivered"
+                    ? [["Mark as delivered", "checkmark-done-outline",
+                        () => persistParcel(markDelivered(menuParcel))] as const]
+                    : []),
+                ["Share tracking link", "share-social-outline", async () => {
+                  await Share.share({ title: "Dacovo parcel",
+                    message: `${menuParcel.item} (${menuParcel.courier}) — ${STATUS_LABEL[menuParcel.status]}\n${shareLink(menuParcel)}` }).catch(() => {});
+                }],
+                ["Delete order", "trash-outline",
+                  () => confirmDelete(menuParcel)],
+              ] as const).map(([label, icon, fn]) => (
+                <Pressable key={label} accessibilityRole="button"
+                  accessibilityLabel={label}
+                  onPress={() => { setMenuParcel(null); fn(); }}
+                  style={({ pressed }) => [s.sheetRow, pressed && s.pressed]}>
+                  <Ionicons name={icon} size={20}
+                    color={label === "Delete order" ? colors.danger : colors.accentIcon} />
+                  <Text style={[s.sheetRowT,
+                    label === "Delete order" && { color: colors.danger }]}>{label}</Text>
+                </Pressable>))}
+              <Pressable accessibilityRole="button" accessibilityLabel="Cancel"
+                onPress={() => setMenuParcel(null)}
+                style={({ pressed }) => [s.sheetRow, pressed && s.pressed]}>
+                <Ionicons name="close-outline" size={20} color={colors.textMuted} />
+                <Text style={s.sheetRowT}>Cancel</Text>
+              </Pressable>
+            </>)}
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -363,10 +466,31 @@ function makeStyles(c: ThemeColors) { return StyleSheet.create({
     backgroundColor: c.surface, borderWidth: 1, borderColor: c.border,
     borderRadius: 999, paddingHorizontal: 13, minHeight: 44, justifyContent: "center" },
   selectBtnT: { color: c.text, fontSize: 13, fontWeight: "700" },
-  bulkBar: { flexDirection: "row", gap: 8, marginBottom: 12 },
+  searchBox: { flexDirection: "row", alignItems: "center", gap: 8,
+    backgroundColor: c.surface, borderWidth: 1, borderColor: c.border,
+    borderRadius: 14, paddingLeft: 14, marginBottom: 12, minHeight: 50 },
+  searchInput: { flex: 1, color: c.text, fontSize: 15, paddingVertical: 12 },
+  bulkBar: { position: "absolute", left: 16, right: 16, bottom: 104,
+    flexDirection: "row", gap: 8, zIndex: 55, maxWidth: 560,
+    alignSelf: "center", width: "100%" as never,
+    backgroundColor: c.surface, borderWidth: 1, borderColor: c.borderStrong,
+    borderRadius: 18, padding: 8,
+    shadowColor: "#000", shadowOpacity: 0.25, shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 }, elevation: 12 },
+  backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)",
+    justifyContent: "flex-end" },
+  sheet: { backgroundColor: c.surface, borderTopLeftRadius: 24,
+    borderTopRightRadius: 24, padding: 20, paddingBottom: 36,
+    width: "100%", maxWidth: 640, alignSelf: "center" },
+  sheetTitle: { color: c.text, fontWeight: "800", fontSize: 17 },
+  sheetSub: { color: c.textMuted, fontSize: 13, marginTop: 3, marginBottom: 10 },
+  sheetRow: { flexDirection: "row", alignItems: "center", gap: 14,
+    minHeight: 54, borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: c.border },
+  sheetRowT: { color: c.text, fontSize: 16, fontWeight: "700" },
   bulkBtn: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center",
-    gap: 6, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border,
-    borderRadius: 14, minHeight: 46 },
+    gap: 6, backgroundColor: c.surfaceAlt, borderWidth: 1, borderColor: c.border,
+    borderRadius: 14, minHeight: 48 },
   codBanner: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: c.accent,
     borderRadius: 16, paddingHorizontal: 16, paddingVertical: 13, marginBottom: 12 },
   codT: { flex: 1, color: c.onAccent, fontWeight: "800", fontSize: 14 },

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert } from "@/lib/alert";
-import { Animated, Image, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
+import { Animated, Image, Platform, Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { applyShip24, blockTrackingIds, etaFor, loadParcels, markDelivered, Parcel,
@@ -54,6 +54,7 @@ export default function Detail() {
   const [p, setP] = useState<Parcel | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [autoChecking, setAutoChecking] = useState(false);
   const [liveMsg, setLiveMsg] = useState("");
   const [aiAgg, setAiAgg] = useState<AiAggregates>({});
   const router = useRouter();
@@ -73,7 +74,9 @@ export default function Detail() {
       if (found && autoRefreshed.current !== found.id
           && (citiesMissing || found.status !== "delivered")) {
         autoRefreshed.current = found.id;
+        setAutoChecking(true);
         const live = await trackingRefresh(found.trackingId, found.courier);
+        setAutoChecking(false);
         if (live.ok) {
           const updated = applyShip24(found, live.result);
           const latest = await loadParcels();
@@ -95,7 +98,9 @@ export default function Detail() {
       <Text style={s.sub} accessibilityLiveRegion="polite">
         {loaded ? "This parcel is no longer on this device." : "Loading parcel…"}</Text>
       {loaded && (
-        <Pressable onPress={() => router.back()} accessibilityRole="button"
+        <Pressable onPress={() => router.canGoBack()
+            ? router.back() : router.navigate("/")}
+          accessibilityRole="button"
           accessibilityLabel="Back to parcels"
           style={({ pressed }) => [s.refresh, pressed && { opacity: 0.7 }]}>
           <Text style={s.refreshT}>Back to parcels</Text>
@@ -135,7 +140,8 @@ export default function Detail() {
           // Block the tracking ID so Gmail sync does not re-import it.
           await blockTrackingIds([p.trackingId]);
           await saveParcels(all.filter((x) => x.id !== id));
-          router.back();
+          if (router.canGoBack()) router.back();
+          else router.navigate("/");
         } }]);
   }
 
@@ -195,7 +201,11 @@ export default function Detail() {
           : null].filter(Boolean).join(" · "),
       }));
   return (
-    <ScrollView style={s.wrap} contentContainerStyle={{ padding: 20, paddingBottom: 128, width: "100%", maxWidth: 820, alignSelf: "center" }}>
+    <ScrollView style={s.wrap}
+      refreshControl={<RefreshControl refreshing={refreshing}
+        onRefresh={refresh} tintColor={colors.accentIcon}
+        colors={[colors.accent]} />}
+      contentContainerStyle={{ padding: 20, paddingBottom: 128, width: "100%", maxWidth: 820, alignSelf: "center" }}>
       <View style={s.headerRow}>
         {!!p.productImageUrl && (
           <Image source={{ uri: p.productImageUrl }} style={s.headerThumb}
@@ -214,6 +224,9 @@ export default function Detail() {
       </View>
 
       <Text style={s.headline}>{headline(p, current?.name)}</Text>
+      {autoChecking && (
+        <Text style={s.sub} accessibilityLiveRegion="polite">
+          Checking courier for updates…</Text>)}
       {!!p.liveEvents?.[0]?.status && p.status !== "delivered" && (
         <Text style={s.sub}>{p.liveEvents[0].status}</Text>
       )}
@@ -227,6 +240,10 @@ export default function Detail() {
           return (
             <Text key={stage} numberOfLines={2}
               style={[s.stage, reached && s.stageOn,
+              STATUS_PROGRESS[p.status] >= [0.15, 0.5, 0.85, 1][i]
+                && (i === 3 || STATUS_PROGRESS[p.status]
+                  < [0.15, 0.5, 0.85, 1][i + 1])
+                && { color: colors.accentIcon, fontWeight: "900" },
               { textAlign: i === 0 ? "left"
                 : i === STAGES.length - 1 ? "right" : "center" }]}>
               {stage}
@@ -245,6 +262,9 @@ export default function Detail() {
         {" "}{etaFor(display)}{km ? ` · ${km} km route` : ""}
       </Text>
 
+      {!mapPoints.length && (
+        <Text style={s.mapCaption}>Map appears after the courier first
+          scan city is known.</Text>)}
       {!!mapPoints.length && (
         <>
           <ParcelMap points={mapPoints} destination={dest}
@@ -286,11 +306,35 @@ export default function Detail() {
             <View key={label} style={[s.detailRow,
               i < rows.length - 1 && s.detailRowBorder]}>
               <Text style={s.detailLabel}>{label}</Text>
-              <Text style={s.detailValue}>{value}</Text>
+              <Text style={s.detailValue} selectable>{value}</Text>
+              {label === "Tracking ID" && (
+                <Pressable hitSlop={8} accessibilityRole="button"
+                  accessibilityLabel="Copy tracking ID"
+                  onPress={async () => {
+                    if (Platform.OS === "web" && typeof navigator !== "undefined"
+                        && navigator.clipboard) {
+                      await navigator.clipboard.writeText(p.trackingId).catch(() => {});
+                      setLiveMsg("Tracking ID copied.");
+                    } else {
+                      await Share.share({ message: p.trackingId }).catch(() => {});
+                    }
+                  }}
+                  style={{ width: 44, height: 44, alignItems: "center",
+                    justifyContent: "center", marginVertical: -8 }}>
+                  <Ionicons name="copy-outline" size={18}
+                    color={colors.accentIcon} />
+                </Pressable>)}
             </View>
           ))}
       </View>
 
+      {!scanTimeline.length && (<>
+        <Text style={s.section}>Tracking updates</Text>
+        <View style={s.card}>
+          <Text style={s.sub}>No courier scans yet. Refresh below, or
+            check again after the courier picks it up.</Text>
+        </View>
+      </>)}
       {!!scanTimeline.length && (
         <>
           <Text style={s.section}>Tracking updates</Text>
@@ -348,8 +392,8 @@ export default function Detail() {
             onPress={toggleDelivered} accessibilityRole="button"
             accessibilityLabel={p.manualDelivered ? "Undo delivered" : "Mark as delivered"}>
             <Ionicons name={p.manualDelivered ? "arrow-undo" : "checkmark-done"}
-              size={18} color={colors.onAccent} />
-            <Text style={s.deliveredT}>
+              size={18} color={colors.text} />
+            <Text style={[s.deliveredT, { color: colors.text }]}>
               {p.manualDelivered ? "Undo delivered" : "Mark as delivered"}</Text>
           </Pressable>
         ) : null}
@@ -454,7 +498,8 @@ function makeStyles(c: ThemeColors) { return StyleSheet.create({
     padding: 16, minHeight: 52, alignItems: "center", justifyContent: "center", marginTop: 20 },
   refreshT: { color: c.onAccent, fontWeight: "800" },
   actions: { gap: 12, marginTop: 24 },
-  deliveredBtn: { flexDirection: "row", gap: 8, backgroundColor: c.accent, borderRadius: 16,
+  deliveredBtn: { flexDirection: "row", gap: 8, backgroundColor: c.surface,
+    borderWidth: 1, borderColor: c.borderStrong, borderRadius: 16,
     padding: 16, minHeight: 52, alignItems: "center", justifyContent: "center" },
   deliveredT: { color: c.onAccent, fontWeight: "800", fontSize: 16 },
   remove: { flexDirection: "row", gap: 8, borderWidth: 1, borderColor: c.dangerBorder,

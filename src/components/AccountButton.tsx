@@ -17,7 +17,7 @@ export function AccountButton() {
   }, []));
   const initial = (user?.name || user?.email || "").trim().charAt(0).toUpperCase();
   return (
-    <Pressable onPress={() => router.push("/account")} hitSlop={6}
+    <Pressable onPress={() => router.navigate("/account")} hitSlop={8}
       accessibilityRole="button"
       accessibilityLabel={user ? `Account, ${user.name || user.email}` : "Sign in or sign up"}
       style={({ pressed }) => [s.btn,

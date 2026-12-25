@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { ScrollView, Text } from "react-native";
+import { Platform, ScrollView, Share, Text } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import { DacovoUser, isGuest, loadUser,
   regenerateRecoveryCodes, resetPassword, setGuest,
@@ -60,8 +60,7 @@ export default function Account() {
       // Shown once — user must save before continuing.
       setShownCodes(r.recoveryCodes);
     } else {
-      Alert.alert("Welcome", `Signed in as ${r.user.email}.`,
-        [{ text: "OK", onPress: () => router.navigate("/") }]);
+      router.navigate("/");
     }
   }
 
@@ -70,8 +69,7 @@ export default function Account() {
       keyboardShouldPersistTaps="handled">
       <FadeIn>
         <DacovoLogo size={64} accent={colors.accent} />
-        <Text style={[pg.h1, { marginTop: 12 }]}>Account</Text>
-        <Text style={pg.muted}>Guest mode works fully — parcels stay on this device. An account keeps your identity ready for cloud sync and Premium.</Text>
+        <Text style={[pg.muted, { marginTop: 12 }]}>Guest mode works fully — parcels stay on this device. An account keeps your identity ready for cloud sync and Premium.</Text>
       </FadeIn>
 
       {!loaded ? (
@@ -84,23 +82,35 @@ export default function Account() {
               {shownCodes.map((c) => (
                 <Text key={c} selectable accessibilityLabel={`Recovery code ${c}`}
                   style={[pg.strong, { letterSpacing: 1 }]}>{c}</Text>))}
+              <Btn label="Copy recovery codes" ghost icon="copy-outline"
+                onPress={async () => {
+                  const text = shownCodes.join("\n");
+                  if (Platform.OS === "web" && typeof navigator !== "undefined"
+                      && navigator.clipboard) {
+                    await navigator.clipboard.writeText(text).catch(() => {});
+                    Alert.alert("Copied", "Recovery codes copied. Store them somewhere safe.");
+                  } else {
+                    await Share.share({ message: text }).catch(() => {});
+                  }
+                }} />
               <Btn label="I saved my recovery codes" icon="checkmark-circle-outline"
                 onPress={() => { setShownCodes([]); router.navigate("/"); }} />
             </>)}
             <Btn label="Generate new recovery codes" ghost icon="key-outline"
-              onPress={async () => {
-                const codes = await regenerateRecoveryCodes();
-                if (codes?.length) setShownCodes(codes);
-                else setErr("Could not generate codes. Sign in again and retry.");
-              }} />
+              onPress={() => Alert.alert("Generate new codes?",
+                "Your old recovery codes will stop working.",
+                [{ text: "Cancel", style: "cancel" },
+                 { text: "Generate", onPress: async () => {
+                    const codes = await regenerateRecoveryCodes();
+                    if (codes?.length) setShownCodes(codes);
+                    else setErr("Could not generate codes. Sign in again and retry.");
+                  } }])} />
             <Btn label="Sign out" ghost icon="log-out-outline" onPress={async () => {
-              await signout(); setUser(null);
+              await signout(); setUser(null); setShownCodes([]);
+              setErr("Signed out. You can continue as guest.");
             }} />
             <Notice text={err} error />
           </Section>
-          <DeleteAccountSection onDeleted={() => {
-            setUser(null); setGuestState(true); setShownCodes([]);
-          }} />
         </FadeIn>
       ) : (
         <FadeIn delay={60}>
@@ -111,16 +121,19 @@ export default function Account() {
               ? "Use a recovery code saved at signup. No email reset link — codes are the recovery path."
               : "Password is hashed on the server — never stored in plain text. Signup shows one-time recovery codes; save them."}>
             <Row>
-              <Chip label="Sign in" on={tab === "signin"} onPress={() => setTab("signin")} />
-              <Chip label="Sign up" on={tab === "signup"} onPress={() => setTab("signup")} />
-              <Chip label="Forgot password" on={tab === "reset"} onPress={() => setTab("reset")} />
+              {([["signin", "Sign in"], ["signup", "Sign up"],
+                 ["reset", "Forgot password"]] as const).map(([id, label]) => (
+                <Chip key={id} label={label} on={tab === id}
+                  onPress={() => { setTab(id); setErr(""); setPassword(""); }} />))}
             </Row>
             {tab === "signup" && (
               <Field label="Name" value={name} onChangeText={setName}
-                placeholder="Your name" autoCapitalize="words" />)}
+                placeholder="Your name" autoCapitalize="words"
+                autoComplete="name" returnKeyType="next" />)}
             <Field label="Email" value={email} onChangeText={setEmail}
               placeholder="you@example.com" autoCapitalize="none"
-              keyboardType="email-address" autoComplete="email" />
+              keyboardType="email-address" autoComplete="email"
+              returnKeyType="next" />
             {tab === "reset" && (
               <Field label="Recovery code" value={recoveryCode}
                 onChangeText={setRecoveryCode} placeholder="DACO-XXXX-XXXX-XXXX"
@@ -128,7 +141,8 @@ export default function Account() {
             <Field label={tab === "reset" ? "New password" : "Password"}
               value={password} onChangeText={setPassword}
               placeholder={tab === "signin" ? "Your password" : "8+ chars, letter + number"}
-              secureTextEntry autoCapitalize="none"
+              secureTextEntry autoCapitalize="none" returnKeyType="done"
+              onSubmitEditing={submit}
               autoComplete={tab === "signin" ? "current-password" : "new-password"} />
             <Notice text={err} error />
             <Btn label={busy ? "Please wait…" : tab === "signup" ? "Create account"
@@ -146,13 +160,19 @@ export default function Account() {
         <Section title="Your Dacovo" icon="grid-outline"
           sub="Family, addresses, Premium and settings live here.">
           <Btn label="Family & sharing" ghost icon="people-outline"
-            onPress={() => router.push("/family")} />
+            onPress={() => router.navigate("/family")} />
           <Btn label="Utilities · OTP · Premium" ghost icon="construct-outline"
-            onPress={() => router.push("/tools")} />
+            onPress={() => router.navigate("/tools")} />
           <Btn label="Settings" ghost icon="settings-outline"
-            onPress={() => router.push("/settings")} />
+            onPress={() => router.navigate("/settings")} />
         </Section>
       </FadeIn>
+      {!!user && (
+        <FadeIn delay={180}>
+          <DeleteAccountSection onDeleted={() => {
+            setUser(null); setGuestState(true); setShownCodes([]);
+          }} />
+        </FadeIn>)}
     </ScrollView>
   );
 }

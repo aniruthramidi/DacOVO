@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { KeyboardAvoidingView, Platform } from "react-native";
 import { Stack, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { ThemeProvider, useTheme } from "@/lib/theme";
@@ -22,6 +23,8 @@ function ThemedStack() {
   return (
     <>
       <StatusBar style={scheme === "dark" ? "light" : "dark"} />
+      <KeyboardAvoidingView style={{ flex: 1 }}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <Stack screenOptions={{
         headerStyle: { backgroundColor: colors.bg },
         headerTintColor: colors.text,
@@ -31,6 +34,7 @@ function ThemedStack() {
         animationDuration: 220,
         gestureEnabled: true,
         headerTitleStyle: { fontWeight: "800", fontSize: 17 },
+        headerBackTitle: "Back",
         headerRight: () => <AccountButton />,
       }}>
         <Stack.Screen name="index" options={{
@@ -52,6 +56,7 @@ function ThemedStack() {
         <Stack.Screen name="share" options={{ title: "Shared parcel", headerRight: () => null }} />
         <Stack.Screen name="legal" options={{ title: "Privacy & terms" }} />
       </Stack>
+      </KeyboardAvoidingView>
     </>
   );
 }

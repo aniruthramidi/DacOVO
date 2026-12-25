@@ -54,11 +54,27 @@ export function Field({ label, ...props }: { label: string } &
     React.ComponentProps<typeof TextInput>) {
   const { colors } = useTheme();
   const s = useMemo(() => makeStyles(colors), [colors]);
+  const [shown, setShown] = useState(false);
+  const secure = !!props.secureTextEntry;
   return (
     <View style={{ gap: SPACING.xs }}>
       <Text style={s.label}>{label}</Text>
-      <TextInput {...props} style={[s.input, props.multiline && { minHeight: 96, textAlignVertical: "top" }]}
-        placeholderTextColor={colors.placeholder} accessibilityLabel={label} />
+      <View>
+        <TextInput {...props}
+          secureTextEntry={secure && !shown}
+          style={[s.input, secure && { paddingRight: 52 },
+            props.multiline && { minHeight: 96, textAlignVertical: "top" }]}
+          placeholderTextColor={colors.placeholder} accessibilityLabel={label} />
+        {secure && (
+          <Pressable onPress={() => setShown(!shown)} hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel={shown ? `Hide ${label}` : `Show ${label}`}
+            style={{ position: "absolute", right: 4, top: 0, bottom: 0,
+              width: 44, alignItems: "center", justifyContent: "center" }}>
+            <Ionicons name={shown ? "eye-off-outline" : "eye-outline"}
+              size={21} color={colors.textMuted} />
+          </Pressable>)}
+      </View>
     </View>
   );
 }
@@ -92,8 +108,9 @@ export function Btn({ label, onPress, ghost, disabled, icon, busy, accessibility
   );
 }
 
-export function Chip({ label, on, onPress, accessibilityLabel }: {
+export function Chip({ label, on, onPress, accessibilityLabel, icon }: {
   label: string; on?: boolean; onPress: () => void; accessibilityLabel?: string;
+  icon?: React.ComponentProps<typeof Ionicons>["name"];
 }) {
   const { colors } = useTheme();
   const s = useMemo(() => makeStyles(colors), [colors]);
@@ -102,6 +119,8 @@ export function Chip({ label, on, onPress, accessibilityLabel }: {
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ selected: !!on }}
       style={({ pressed }) => [s.chip, on && s.chipOn, pressed && { opacity: 0.7 }]}>
+      {!!icon && <Ionicons name={icon} size={16}
+        color={on ? colors.onAccent : colors.accentIcon} />}
       <Text style={[s.chipT, on && s.chipTOn]}>{label}</Text>
     </Pressable>
   );
@@ -162,12 +181,12 @@ function makeStyles(c: ThemeColors) {
     btn: { backgroundColor: c.accent, borderRadius: 15, minHeight: 52,
       paddingHorizontal: SPACING.xl, flexDirection: "row", gap: SPACING.sm,
       alignItems: "center", justifyContent: "center" },
-    btnT: { color: c.onAccent, fontSize: 15, fontWeight: "800" },
+    btnT: { color: c.onAccent, fontSize: 15, fontWeight: "800", textAlign: "center", flexShrink: 1 },
     btnGhost: { borderWidth: 1, borderColor: c.borderStrong, borderRadius: 15, minHeight: 52,
       paddingHorizontal: SPACING.xl, flexDirection: "row", gap: SPACING.sm,
       alignItems: "center", justifyContent: "center", backgroundColor: c.surface },
-    btnGhostT: { color: c.text, fontSize: 15, fontWeight: "700" },
-    chip: { borderWidth: 1, borderColor: c.border, borderRadius: 999,
+    btnGhostT: { color: c.text, fontSize: 15, fontWeight: "700", textAlign: "center", flexShrink: 1 },
+    chip: { flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, borderColor: c.border, borderRadius: 999,
       paddingHorizontal: 14, minHeight: 44, justifyContent: "center",
       backgroundColor: c.surface },
     chipOn: { backgroundColor: c.accent, borderColor: c.accent },
@@ -184,3 +203,50 @@ export const pageStyle = (c: ThemeColors) => StyleSheet.create({
   body: { color: c.textSecondary, fontSize: 14.5, lineHeight: 20 },
   strong: { color: c.text, fontWeight: "800" },
 });
+
+/** Floating feedback above the fixed dock — visible wherever the user
+ * acted, instead of a message stranded at the top of a long page.
+ * Auto-dismisses; optional action (e.g. Undo / View). */
+export function FloatingNotice({ text, error, onClose, actionLabel, onAction }: {
+  text: string; error?: boolean; onClose: () => void;
+  actionLabel?: string; onAction?: () => void;
+}) {
+  const { colors } = useTheme();
+  useEffect(() => {
+    if (!text) return;
+    const t = setTimeout(onClose, error ? 7000 : 5000);
+    return () => clearTimeout(t);
+  }, [text, error, onClose]);
+  if (!text) return null;
+  return (
+    <View accessibilityLiveRegion="polite" style={{
+      position: Platform.OS === "web" ? "fixed" as never : "absolute",
+      left: 16, right: 16, bottom: 104, zIndex: 60, elevation: 12,
+      maxWidth: 560, marginHorizontal: "auto" as never,
+      flexDirection: "row", alignItems: "center", gap: SPACING.sm,
+      backgroundColor: colors.surface, borderWidth: 1,
+      borderColor: error ? colors.dangerBorder : colors.borderStrong,
+      borderRadius: 16, paddingHorizontal: SPACING.lg,
+      paddingVertical: SPACING.md,
+      shadowColor: "#000", shadowOpacity: 0.25, shadowRadius: 14,
+      shadowOffset: { width: 0, height: 6 } }}>
+      <Ionicons name={error ? "alert-circle-outline" : "checkmark-circle-outline"}
+        size={20} color={error ? colors.error : colors.accentIcon} />
+      <Text style={{ flex: 1, color: colors.text, fontSize: 13.5,
+        lineHeight: 18, fontWeight: "600" }}>{text}</Text>
+      {!!actionLabel && !!onAction && (
+        <Pressable onPress={onAction} accessibilityRole="button"
+          accessibilityLabel={actionLabel} hitSlop={8}
+          style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 6 }}>
+          <Text style={{ color: colors.accentIcon, fontWeight: "800",
+            fontSize: 14 }}>{actionLabel}</Text>
+        </Pressable>)}
+      <Pressable onPress={onClose} accessibilityRole="button"
+        accessibilityLabel="Dismiss message" hitSlop={8}
+        style={{ width: 36, height: 44, alignItems: "center",
+          justifyContent: "center" }}>
+        <Ionicons name="close" size={18} color={colors.textMuted} />
+      </Pressable>
+    </View>
+  );
+}

@@ -7,7 +7,7 @@ import { candidateToParcel, ImportCandidate, loadOtps, parseImportText,
   saveOtps, scamCheck, ScamResult, uid } from "@/lib/features";
 import { loadParcels, normalizeTrackingId, saveParcels } from "@/lib/parcels";
 import { SPACING, ThemeColors, useTheme } from "@/lib/theme";
-import { Btn, Chip, FadeIn, Field, Notice, pageStyle, Row, Section } from "@/components/ui";
+import { Btn, Chip, FadeIn, Field, FloatingNotice, pageStyle, Row, Section } from "@/components/ui";
 import { Alert } from "@/lib/alert";
 
 type Mode = "whatsapp" | "sms" | "screenshot" | "voice" | "scam";
@@ -67,6 +67,7 @@ export default function ImportScreen() {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [candidates, setCandidates] = useState<ImportCandidate[]>([]);
+  const [tracked, setTracked] = useState<Set<string>>(new Set());
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [scam, setScam] = useState<ScamResult | null>(null);
   const [imageUri, setImageUri] = useState("");
@@ -83,10 +84,14 @@ export default function ImportScreen() {
     setBusy(true); setDone(false); setMsg("");
     // Short glide so the import animation is visible, then results.
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => {
+    timer.current = setTimeout(async () => {
       const found = parseImportText(raw);
+      const existing = new Set((await loadParcels()).map((p) =>
+        normalizeTrackingId(p.trackingId)));
+      setTracked(existing);
       setCandidates(found);
-      setPicked(new Set(found.filter((c) => c.scam.level !== "danger")
+      setPicked(new Set(found.filter((c) => c.scam.level !== "danger"
+        && !existing.has(normalizeTrackingId(c.trackingId)))
         .map((c) => c.trackingId)));
       setScam(scamCheck(raw));
       setBusy(false); setDone(true);
@@ -163,24 +168,26 @@ export default function ImportScreen() {
         otpSaved = true;
       } catch { /* encrypted vault unavailable — never plaintext */ }
     }
-    Alert.alert("Added", `${fresh.length} parcel(s) added${otpSaved ? ", OTP saved to encrypted vault" : otps.length ? ". OTP was not saved (encrypted vault unavailable in this browser)" : ""}.`,
-      [{ text: "View parcels", onPress: () => router.navigate("/") }]);
-    setCandidates([]); setText(""); setDone(false);
+    Alert.alert("Added",
+      `${fresh.length ? `${fresh.length} parcel(s) added` : "No new parcels — already tracked"}${otpSaved ? ", OTP saved to encrypted vault" : otps.length ? ". OTP was not saved (encrypted vault unavailable in this browser)" : ""}.`,
+      [{ text: "Import more", style: "cancel" },
+       { text: "View parcels", onPress: () => router.navigate("/") }]);
+    setCandidates([]); setText(""); setDone(false); setScam(null);
   }
 
   const scamColor = scam?.level === "danger" ? colors.error
     : scam?.level === "caution" ? colors.text : colors.accentIcon;
 
-  return (
+  return (<>
     <ScrollView style={pg.wrap} contentContainerStyle={pg.content}
       keyboardShouldPersistTaps="handled">
       <FadeIn>
-        <Text style={pg.h1}>Import parcels</Text>
         <Text style={pg.muted}>Paste a WhatsApp/SMS message, a screenshot, or speak — Dacovo finds the tracking ID and asks before adding. Nothing is read automatically from WhatsApp/SMS.</Text>
       </FadeIn>
       <Row>{MODES.map((m) => (
-        <Chip key={m.id} label={m.label} on={mode === m.id}
-          onPress={() => { setMode(m.id); setMsg(""); }} />))}</Row>
+        <Chip key={m.id} label={m.label} icon={m.icon} on={mode === m.id}
+          onPress={() => { setMode(m.id); setMsg("");
+            setCandidates([]); setScam(null); setDone(false); }} />))}</Row>
       <ImportAnimation active={busy} done={done && !busy} />
       <FadeIn delay={60}>
         <Section title={MODES.find((m) => m.id === mode)!.label}
@@ -200,16 +207,19 @@ export default function ImportScreen() {
           <Field label={mode === "scam" ? "Paste the suspicious message"
               : mode === "voice" ? "Or type it"
               : `Paste ${mode === "whatsapp" ? "WhatsApp" : mode === "sms" ? "SMS" : "screenshot"} text`}
-            value={text} onChangeText={setText} multiline
+            value={text} multiline
+            onChangeText={(v) => { setText(v);
+              if (candidates.length || scam) {
+                setCandidates([]); setScam(null); setDone(false);
+              } }}
             placeholder="e.g. Your Delhivery parcel AWB 2821234567890 is out for delivery. COD ₹499. OTP 4821" />
           <Btn label={busy ? "Scanning…" : mode === "scam" ? "Check message" : "Find parcels"}
             icon="search-outline" disabled={busy || !text.trim()}
             onPress={() => analyse(text)} />
-          <Notice text={msg} />
         </Section>
       </FadeIn>
 
-      {!!scam && (
+      {!!scam && (mode === "scam" || scam.level === "danger") && (
         <FadeIn>
           <Section title={`Scam check: ${scam.level === "danger" ? "Danger" : scam.level === "caution" ? "Be careful" : "Looks OK"} (${scam.score}/100)`}
             icon="shield-checkmark-outline">
@@ -220,22 +230,41 @@ export default function ImportScreen() {
           </Section>
         </FadeIn>)}
 
+      {!!candidates.length && (
+        <Row>
+          <Chip label="Select all" accessibilityLabel="Select all found parcels"
+            onPress={() => setPicked(new Set(candidates
+              .filter((c) => !tracked.has(normalizeTrackingId(c.trackingId)))
+              .map((c) => c.trackingId)))} />
+          <Chip label="Clear" accessibilityLabel="Clear selection"
+            onPress={() => setPicked(new Set())} />
+          <Text style={[pg.muted, { alignSelf: "center" }]}>
+            {picked.size} of {candidates.length} selected</Text>
+        </Row>)}
       {candidates.map((c, i) => (
         <FadeIn key={c.trackingId} delay={i * 70}>
-          <Pressable onPress={() => setPicked((prev) => {
+          <Pressable disabled={tracked.has(normalizeTrackingId(c.trackingId))}
+            onPress={() => setPicked((prev) => {
               const next = new Set(prev);
               if (next.has(c.trackingId)) next.delete(c.trackingId); else next.add(c.trackingId);
               return next;
             })} accessibilityRole="checkbox"
-            accessibilityState={{ checked: picked.has(c.trackingId) }}
-            accessibilityLabel={`${c.courier} ${c.trackingId}`}
-            style={({ pressed }) => [s.candidate, pressed && { opacity: 0.75 }]}>
-            <Ionicons name={picked.has(c.trackingId) ? "checkbox" : "square-outline"}
+            accessibilityState={{ checked: picked.has(c.trackingId),
+              disabled: tracked.has(normalizeTrackingId(c.trackingId)) }}
+            accessibilityLabel={`${c.courier} ${c.trackingId}${tracked.has(normalizeTrackingId(c.trackingId)) ? ", already tracked" : ""}`}
+            style={({ pressed }) => [s.candidate,
+              tracked.has(normalizeTrackingId(c.trackingId)) && { opacity: 0.55 },
+              pressed && { opacity: 0.75 }]}>
+            <Ionicons name={tracked.has(normalizeTrackingId(c.trackingId))
+                ? "checkmark-done-circle-outline"
+                : picked.has(c.trackingId) ? "checkbox" : "square-outline"}
               size={24} color={colors.accentIcon} />
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={pg.strong}>{c.courier} · {c.trackingId}</Text>
               <Text style={pg.muted}>
-                {[c.store, c.codAmount ? `COD ${c.codAmount}` : "",
+                {[tracked.has(normalizeTrackingId(c.trackingId))
+                    ? "Already tracked" : "",
+                  c.store, c.codAmount ? `COD ${c.codAmount}` : "",
                   c.otp ? "OTP found → vault" : "", `${c.confidence}% match`]
                   .filter(Boolean).join(" · ")}
               </Text>
@@ -246,6 +275,8 @@ export default function ImportScreen() {
         <Btn label={`Add selected (${picked.size})`} icon="add-circle-outline"
           disabled={!picked.size} onPress={addPicked} />)}
     </ScrollView>
+    <FloatingNotice text={msg} onClose={() => setMsg("")} />
+    </>
   );
 }
 

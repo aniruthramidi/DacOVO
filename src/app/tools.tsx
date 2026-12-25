@@ -13,7 +13,7 @@ import {
 } from "@/lib/features";
 import { etaFor, loadParcels, Parcel, saveParcels, STATUS_LABEL } from "@/lib/parcels";
 import { SPACING, ThemeColors, useTheme } from "@/lib/theme";
-import { Btn, Chip, FadeIn, Field, pageStyle, Row, Section } from "@/components/ui";
+import { Btn, Chip, EmptyState, FadeIn, Field, Notice, pageStyle, Row, Section } from "@/components/ui";
 import { Alert } from "@/lib/alert";
 import { shippingEstimate } from "@/lib/backend";
 
@@ -53,6 +53,8 @@ export default function Tools({ area = "utilities" }: { area?: FeatureArea }) {
   const [otpForm, setOtpForm] = useState({ label: "", code: "" });
   const [watchForm, setWatchForm] = useState({ item: "", current: "", target: "" });
   const [msg, setMsg] = useState("");
+  const [loaded, setLoaded] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     const [p, f, a, r, o, pr, l, pk, w] = await Promise.all([
@@ -60,6 +62,7 @@ export default function Tools({ area = "utilities" }: { area?: FeatureArea }) {
       loadPremium(), loadLang(), loadPickups(), loadPriceWatch()]);
     setParcels(p); setFamily(f); setAddresses(a); setRatings(r); setOtps(o);
     setPremium(pr); setLang(l); setPickups(pk); setWatch(w);
+    setLoaded(true);
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
@@ -89,6 +92,13 @@ export default function Tools({ area = "utilities" }: { area?: FeatureArea }) {
     setMsg(`Return tracking added for ${p.item}.`);
   }
   async function runCompare(bookPickup: boolean) {
+    if (!pick.from.trim() || !pick.to.trim()) {
+      setMsg("Enter from and to — pincode or city."); return;
+    }
+    if (!(Number(pick.weight) > 0) || Number(pick.weight) > 100) {
+      setMsg("Weight must be 0.1–100 kg."); return;
+    }
+    setBusy(true);
     try {
       const input = { origin: pick.from, destination: pick.to,
         weightKg: Number(pick.weight) || 1, parcelType: "standard" as const, cod: false };
@@ -103,11 +113,12 @@ export default function Tools({ area = "utilities" }: { area?: FeatureArea }) {
         setMsg("Pickup request saved as draft with " + (est.source === "live" ? "live Shiprocket rate" : "estimate") + ". Booking itself is not placed yet — no fake booking was made.");
       }
     } catch (e) { setMsg(e instanceof Error ? e.message : "Check places."); }
+    finally { setBusy(false); }
   }
 
   const wrap = (node: React.ReactNode, i = 0) =>
     AREA_SECTIONS[area].includes(i)
-      ? <FadeIn key={i} delay={i * 40}>{node}</FadeIn> : null;
+      ? <FadeIn key={i} delay={AREA_SECTIONS[area].indexOf(i) * 50}>{node}</FadeIn> : null;
 
   return (
     <ScrollView style={pg.wrap} contentContainerStyle={pg.content}
@@ -116,7 +127,8 @@ export default function Tools({ area = "utilities" }: { area?: FeatureArea }) {
         <Text style={pg.h1}>{AREA_COPY[area][0]}</Text>
         <Text style={pg.muted}>{AREA_COPY[area][1]}</Text>
         {area === "shipping" && (<View style={{ marginTop: 12 }}><Btn ghost icon="calculator-outline" label="Shipping estimator" onPress={() => router.push("/estimate")} /></View>)}
-        {!!msg && <Text style={[pg.body, { marginTop: 8 }]} accessibilityLiveRegion="polite">{msg}</Text>}
+        {!!msg && <View style={{ marginTop: 12 }}><Notice text={msg} /></View>}
+        {!loaded && <Text style={[pg.muted, { marginTop: 12 }]} accessibilityLiveRegion="polite">Loading…</Text>}
       </FadeIn>
 
       {wrap(<Section title="COD reminder" icon="cash-outline"
@@ -129,7 +141,7 @@ export default function Tools({ area = "utilities" }: { area?: FeatureArea }) {
 
       {wrap(<Section title="Share tracking link" icon="share-social-outline"
         sub="Anyone with the link sees status — no app or account needed.">
-        {active.length === 0 && <Text style={pg.muted}>Add a parcel first.</Text>}
+        {loaded && active.length === 0 && <EmptyState icon="cube-outline" title="No active parcels" sub="Add a parcel first, then share its tracking link." />}
         {active.slice(0, 5).map((p) => (
           <Row key={p.id}>
             <Text style={[pg.body, { flex: 1 }]}>{p.item} · {STATUS_LABEL[p.status]}</Text>
@@ -139,6 +151,7 @@ export default function Tools({ area = "utilities" }: { area?: FeatureArea }) {
 
       {wrap(<Section title="Family sharing" icon="people-outline"
         sub="Household members you track parcels for. Assign from a parcel's tools here.">
+        {loaded && family.length === 0 && <EmptyState icon="people-outline" title="No family members yet" sub="Add someone you track parcels for." />}
         {family.map((f) => (
           <Row key={f.id}>
             <Text style={[pg.body, { flex: 1 }]}>{f.name}{f.relation ? ` · ${f.relation}` : ""} — {parcels.filter((p) => p.familyMember === f.name).length} parcel(s)</Text>
@@ -174,7 +187,7 @@ export default function Tools({ area = "utilities" }: { area?: FeatureArea }) {
         {watch.map((w) => (
           <Row key={w.id}>
             <Text style={[pg.body, { flex: 1 }]}>{w.item}: ₹{w.current} → target ₹{w.target}
-              {w.current <= w.target ? " · price dropped 🎉" : ""}</Text>
+              {w.current <= w.target ? " · price dropped" : ""}</Text>
             <Chip label="Remove" onPress={async () => {
               const next = watch.filter((x) => x.id !== w.id);
               setWatch(next); await savePriceWatch(next); }} />
@@ -203,7 +216,7 @@ export default function Tools({ area = "utilities" }: { area?: FeatureArea }) {
         sub="Track a return pickup against a delivered order.">
         <Field label="Return AWB / tracking ID" value={returnId} onChangeText={setReturnId}
           placeholder="Return tracking ID" autoCapitalize="characters" />
-        {delivered.length === 0 && <Text style={pg.muted}>No delivered parcels yet — returns appear here after delivery.</Text>}
+        {loaded && delivered.length === 0 && <EmptyState icon="return-down-back-outline" title="No delivered parcels yet" sub="Returns appear here after a delivery." />}
         {delivered.slice(0, 5).map((p) => (
           <Row key={p.id}>
             <Text style={[pg.body, { flex: 1 }]}>{p.item}</Text>
@@ -215,21 +228,29 @@ export default function Tools({ area = "utilities" }: { area?: FeatureArea }) {
 
       {wrap(<Section title="Courier rating + delay report" icon="star-outline"
         sub="Rate delivered parcels; summary is from your real history.">
-        {delivered.slice(0, 5).map((p) => (
+        {loaded && delivered.length === 0 && <EmptyState icon="star-outline" title="Nothing to rate yet" sub="Delivered parcels can be rated here." />}
+        {delivered.slice(0, 5).map((p) => {
+          const mine = ratings.find((r) => r.trackingId === p.trackingId)?.stars ?? 0;
+          return (
           <View key={p.id} style={{ gap: SPACING.xs }}>
-            <Text style={pg.body}>{p.item} · {p.courier}</Text>
+            <Text style={pg.body}>{p.item} · {p.courier}{mine ? ` · you rated ${mine}★` : ""}</Text>
             <Row>{[1, 2, 3, 4, 5].map((n) => (
               <Pressable key={n} onPress={() => rate(p, n)}
-                accessibilityLabel={`Rate ${p.courier} ${n} stars`} hitSlop={8}>
-                <Ionicons name="star" size={26} color={colors.accentIcon} />
+                accessibilityRole="button"
+                accessibilityState={{ selected: mine === n }}
+                accessibilityLabel={`Rate ${p.courier} ${n} stars`}
+                style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
+                <Ionicons name={n <= mine ? "star" : "star-outline"} size={26}
+                  color={n <= mine ? colors.accentIcon : colors.placeholder} />
               </Pressable>))}</Row>
-          </View>))}
+          </View>); })}
         {ratingSummary.map((r) => (
           <Text key={r.courier} style={pg.body}>{r.courier}: {r.avg ? `${r.avg}★ (${r.count})` : "not rated"} · {r.delivered} delivered · {r.active} active</Text>))}
       </Section>, 6)}
 
       {wrap(<Section title="Address book" icon="book-outline"
         sub="Saved on this device for pickup/sharing.">
+        {loaded && addresses.length === 0 && <EmptyState icon="book-outline" title="No saved addresses" sub="Save one for pickup and sharing." />}
         {addresses.map((a) => (
           <Row key={a.id}>
             <Text style={[pg.body, { flex: 1 }]}>{a.label} — {a.name}, {a.line}, {a.city} {a.pincode}</Text>
@@ -255,6 +276,12 @@ export default function Tools({ area = "utilities" }: { area?: FeatureArea }) {
         <Btn label="Save address" icon="bookmark-outline"
           disabled={!addr.name.trim() || !addr.line.trim()}
           onPress={async () => {
+            if (addr.pincode && !/^[1-9]\d{5}$/.test(addr.pincode.trim())) {
+              setMsg("Pincode must be 6 digits."); return;
+            }
+            if (addr.phone && addr.phone.replace(/\D/g, "").length < 10) {
+              setMsg("Phone number looks short — check it."); return;
+            }
             const next = [...addresses, { id: uid(), ...addr }];
             setAddresses(next); await saveAddresses(next);
             setAddr({ label: "Home", name: "", phone: "", line: "", city: "", pincode: "" }); }} />
@@ -262,6 +289,7 @@ export default function Tools({ area = "utilities" }: { area?: FeatureArea }) {
 
       {wrap(<Section title="OTP vault" icon="key-outline"
         sub="Delivery OTPs, masked. Stored in secure storage on native; never share an OTP with a caller.">
+        {loaded && otps.length === 0 && <EmptyState icon="key-outline" title="No OTPs saved" sub="Delivery OTPs from imports land here, masked." />}
         {otps.map((o) => (
           <Row key={o.id}>
             <Text style={[pg.body, { flex: 1 }]}>{o.label}: <Text style={pg.strong}>{maskOtp(o.code, !!showOtp[o.id])}</Text></Text>
@@ -274,7 +302,7 @@ export default function Tools({ area = "utilities" }: { area?: FeatureArea }) {
         <Field label="Label" value={otpForm.label}
           onChangeText={(v) => setOtpForm({ ...otpForm, label: v })} placeholder="Amazon delivery" />
         <Field label="OTP" value={otpForm.code} keyboardType="numeric" maxLength={8}
-          onChangeText={(v) => setOtpForm({ ...otpForm, code: v })} placeholder="4821" />
+          onChangeText={(v) => setOtpForm({ ...otpForm, code: v.replace(/\D/g, "") })} placeholder="4821" />
         <Btn label="Save OTP" ghost icon="lock-closed-outline"
           disabled={!otpForm.code.trim()}
           onPress={async () => {
@@ -288,9 +316,10 @@ export default function Tools({ area = "utilities" }: { area?: FeatureArea }) {
           keyboardType="numeric" maxLength={6} placeholder="500001" />
         <Field label="To pincode" value={pin} onChangeText={setPin}
           keyboardType="numeric" maxLength={6} placeholder="560001" />
-        <Btn label="Check serviceability" icon="search-outline"
-          disabled={pin.trim().length !== 6}
+        <Btn label={busy ? "Checking…" : "Check serviceability"} icon="search-outline"
+          busy={busy} disabled={pin.trim().length !== 6}
           onPress={async () => {
+            setBusy(true);
             setPinResult(pincodeServiceability(pin)); setPinLive("");
             if (/^[1-9]\d{5}$/.test(pinFrom.trim())) {
               const live = await shippingEstimate({ origin: pinFrom.trim(),
@@ -301,6 +330,7 @@ export default function Tools({ area = "utilities" }: { area?: FeatureArea }) {
                   `${r.courier} ₹${r.priceLow} · ${r.daysLow}–${r.daysHigh}d${r.cod ? " · COD" : ""}`).join("\n"));
               else setPinLive("Live check unavailable — showing indicative zone serviceability below.");
             }
+            setBusy(false);
           }} />
         {!!pinLive && <Text style={pg.body}>{pinLive}</Text>}
         {!!pinResult && (<>
@@ -320,13 +350,13 @@ export default function Tools({ area = "utilities" }: { area?: FeatureArea }) {
           onChangeText={(v) => setPick({ ...pick, to: v })} placeholder="560001" />
         <Field label="Weight (kg)" value={pick.weight} keyboardType="numeric"
           onChangeText={(v) => setPick({ ...pick, weight: v })} placeholder="1" />
-        <Row>
-          <Chip label="Compare" onPress={() => runCompare(false)} />
-          <Chip label="Book pickup (draft)" onPress={() => runCompare(true)} />
-        </Row>
+        <Btn label={busy ? "Checking…" : "Compare couriers"} icon="git-compare-outline"
+          busy={busy} onPress={() => runCompare(false)} />
+        <Btn label="Book pickup (draft)" ghost icon="cube-outline"
+          disabled={busy} onPress={() => runCompare(true)} />
         {!!compare && compare.results.map((r) => (
           <Text key={r.courier} style={pg.body}>
-            {r.cheapest ? "💰 " : r.fastest ? "⚡ " : ""}{r.courier}: {r.priceLow === r.priceHigh ? `₹${r.priceLow}` : `₹${r.priceLow}–₹${r.priceHigh}`} · {r.daysLow}–{r.daysHigh} days{r.live ? " · live" : ""}</Text>))}
+            {r.courier}{r.cheapest ? " · Cheapest" : r.fastest ? " · Fastest" : ""}: {r.priceLow === r.priceHigh ? `₹${r.priceLow}` : `₹${r.priceLow}–₹${r.priceHigh}`} · {r.daysLow}–{r.daysHigh} days{r.live ? " · live" : ""}</Text>))}
         {!!compare && <Text style={pg.muted}>{compare.note}</Text>}
         {pickups.map((p) => (
           <Text key={p.id} style={pg.body}>Pickup draft: {p.from} → {p.to} · {p.courier} · {p.estimate}</Text>))}

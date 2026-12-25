@@ -7,7 +7,7 @@ import { candidateToParcel, ImportCandidate, loadOtps, parseImportText,
   saveOtps, scamCheck, ScamResult, uid } from "@/lib/features";
 import { loadParcels, normalizeTrackingId, saveParcels } from "@/lib/parcels";
 import { SPACING, ThemeColors, useTheme } from "@/lib/theme";
-import { Btn, Chip, FadeIn, Field, pageStyle, Row, Section } from "@/components/ui";
+import { Btn, Chip, FadeIn, Field, Notice, pageStyle, Row, Section } from "@/components/ui";
 import { Alert } from "@/lib/alert";
 
 type Mode = "whatsapp" | "sms" | "screenshot" | "voice" | "scam";
@@ -23,6 +23,7 @@ const MODES: { id: Mode; label: string; icon: React.ComponentProps<typeof Ionico
  * message is scanned, then candidates appear for review (ask-first). */
 function ImportAnimation({ active, done }: { active: boolean; done: boolean }) {
   const { colors } = useTheme();
+  const [trackW, setTrackW] = useState(280);
   const [anim] = useState(() => new Animated.Value(0));
   useEffect(() => {
     if (!active) { anim.setValue(done ? 1 : 0); return; }
@@ -32,11 +33,11 @@ function ImportAnimation({ active, done }: { active: boolean; done: boolean }) {
     loop.start();
     return () => loop.stop();
   }, [active, done, anim]);
-  const x = anim.interpolate({ inputRange: [0, 1], outputRange: [0, 220] });
+  const x = anim.interpolate({ inputRange: [0, 1], outputRange: [0, Math.max(0, trackW - 88)] });
   const bob = anim.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1],
     outputRange: [0, -7, 0, -7, 0] });
   return (
-    <View style={{ height: 64, justifyContent: "center" }} accessibilityLabel="Import animation">
+    <View style={{ height: 64, justifyContent: "center" }} accessibilityLabel="Import animation" onLayout={(e) => setTrackW(e.nativeEvent.layout.width)}>
       <View style={{ height: 2, marginHorizontal: 8, borderTopWidth: 2,
         borderStyle: "dashed", borderColor: colors.borderStrong }} />
       <View style={{ position: "absolute", left: 0, top: 18 }}>
@@ -73,10 +74,16 @@ export default function ImportScreen() {
   const [listening, setListening] = useState(false);
   const recog = useRef<any>(null);
 
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current);
+    recog.current?.stop?.();
+  }, []);
   const analyse = (raw: string) => {
     setBusy(true); setDone(false); setMsg("");
     // Short glide so the import animation is visible, then results.
-    setTimeout(() => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
       const found = parseImportText(raw);
       setCandidates(found);
       setPicked(new Set(found.filter((c) => c.scam.level !== "danger")
@@ -157,7 +164,7 @@ export default function ImportScreen() {
     setCandidates([]); setText(""); setDone(false);
   }
 
-  const scamColor = scam?.level === "danger" ? "#FF2E2E"
+  const scamColor = scam?.level === "danger" ? colors.error
     : scam?.level === "caution" ? colors.text : colors.accentIcon;
 
   return (
@@ -194,7 +201,7 @@ export default function ImportScreen() {
           <Btn label={busy ? "Scanning…" : mode === "scam" ? "Check message" : "Find parcels"}
             icon="search-outline" disabled={busy || !text.trim()}
             onPress={() => analyse(text)} />
-          {!!msg && <Text style={pg.muted} accessibilityLiveRegion="polite">{msg}</Text>}
+          <Notice text={msg} />
         </Section>
       </FadeIn>
 
@@ -240,7 +247,7 @@ export default function ImportScreen() {
 
 function makeStyles(c: ThemeColors) {
   return StyleSheet.create({
-    candidate: { flexDirection: "row", alignItems: "center", gap: SPACING.md,
+    candidate: { flexDirection: "row", alignItems: "center", gap: SPACING.md, minHeight: 64,
       backgroundColor: c.surface, borderWidth: 1, borderColor: c.border,
       borderRadius: SPACING.radius, padding: SPACING.card },
   });

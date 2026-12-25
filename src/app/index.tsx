@@ -25,7 +25,8 @@ function ProgressBar({ value, color }: { value: number; color: string }) {
     Animated.timing(anim, { toValue: value, duration: 500, useNativeDriver: true }).start();
   }, [anim, value]);
   return (
-    <View style={s.track}>
+    <View style={s.track} accessibilityRole="progressbar"
+      accessibilityValue={{ min: 0, max: 100, now: Math.round(value * 100) }}>
       <Animated.View style={[s.fill, { backgroundColor: color,
         transform: [{ scaleX: anim }] }]} />
     </View>
@@ -34,6 +35,7 @@ function ProgressBar({ value, color }: { value: number; color: string }) {
 
 export default function Home() {
   const [parcels, setParcels] = useState<Parcel[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("All");
   const [refreshing, setRefreshing] = useState(false);
   const [refreshMsg, setRefreshMsg] = useState("");
@@ -72,7 +74,7 @@ export default function Home() {
   }, []);
   const load = useCallback(async () => {
     const list = await loadParcels();
-    setParcels(list);
+    setParcels(list); setLoaded(true);
     saveWidgetSnapshot(list).catch(() => {});
     learnAndLoadAggregates(list).then(setAiAgg).catch(() => {});
     refreshLive();
@@ -162,7 +164,7 @@ export default function Home() {
         initialNumToRender={8} maxToRenderPerBatch={8} windowSize={7}
         updateCellsBatchingPeriod={50} removeClippedSubviews
         contentContainerStyle={{ padding: layout.pagePadding,
-          paddingBottom: 130 + insets.bottom, gap: 12, width: "100%",
+          paddingBottom: 128 + insets.bottom, gap: 12, width: "100%",
           maxWidth: layout.contentMaxWidth, alignSelf: "center" }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh}
           tintColor={colors.accentIcon} colors={[colors.accent]} />}
@@ -172,7 +174,7 @@ export default function Home() {
               {([["In transit", inTransit, "airplane-outline"],
                  ["Out today", outToday, "bicycle-outline"],
                  ["Delivered", delivered, "checkmark-done-outline"]] as const).map(([label, n, icon]) => (
-                <View key={label} style={s.stat}>
+                <View key={label} style={s.stat} accessibilityLabel={`${label}: ${n}`}>
                   <View style={s.statTop}>
                     <Ionicons name={icon} size={16} color={colors.accentIcon} />
                     <Text style={s.statN}>{n}</Text>
@@ -248,7 +250,7 @@ export default function Home() {
               style={s.filterScroll}
               contentContainerStyle={s.row}>
               {FILTERS.map((f) => (
-                <Pressable key={f} onPress={() => pickFilter(f)}
+                <Pressable key={f} onPress={() => pickFilter(f)} hitSlop={{ top: 4, bottom: 4 }}
                   onLayout={(e) => { chipX.current[f] = e.nativeEvent.layout.x; }}
                   accessibilityRole="button" accessibilityState={{ selected: filter === f }}
                   style={({ pressed }) => [s.chip, filter === f && s.chipOn, pressed && s.pressed]}>
@@ -258,13 +260,24 @@ export default function Home() {
             </ScrollView>
           </View>
         )}
-        ListEmptyComponent={(
+        ListEmptyComponent={!loaded ? (
+          <View style={s.empty} accessibilityLiveRegion="polite">
+            <Text style={s.meta}>Loading parcels…</Text>
+          </View>
+        ) : (
           <View style={s.empty}>
             <Ionicons name="cube-outline" size={40} color={colors.borderStrong} />
             <Text style={s.emptyT}>{parcels.length === 0 ? "No parcels yet" : "Nothing in this filter"}</Text>
             <Text style={[s.meta, s.emptyMeta]}>{parcels.length === 0
-              ? "Add one below, or open the menu (top-left) to connect Gmail and review orders from email."
+              ? "Tap Add below, import a WhatsApp/SMS message, or connect Gmail and review orders from email."
               : "Try another filter above."}</Text>
+            {parcels.length === 0 && (
+              <Pressable onPress={() => router.push("/add")}
+                accessibilityRole="button" accessibilityLabel="Add your first parcel"
+                style={({ pressed }) => [s.emptyBtn, pressed && s.pressed]}>
+                <Ionicons name="add" size={18} color={colors.onAccent} />
+                <Text style={s.emptyBtnT}>Add parcel</Text>
+              </Pressable>)}
           </View>
         )}
         renderItem={({ item: p }) => (
@@ -320,7 +333,8 @@ const ParcelCard = memo(function ParcelCard({ p, s, colors, scheme, aiAgg, onPre
           )}
         </View>
         <View style={{ alignItems: "flex-end" }}>
-          <Pressable onPress={() => onMenu(p)} hitSlop={8}
+          <Pressable onPress={(e) => { e.stopPropagation?.(); onMenu(p); }} hitSlop={8}
+            accessibilityRole="button"
             accessibilityLabel="Parcel options" style={s.menuBtn}>
             <Ionicons name="ellipsis-horizontal" size={18} color={colors.textMuted} />
           </Pressable>
@@ -347,7 +361,7 @@ function makeStyles(c: ThemeColors) { return StyleSheet.create({
   selectT: { flex: 1, color: c.text, fontSize: 16, fontWeight: "800" },
   selectBtn: { flexDirection: "row", alignItems: "center", gap: 5,
     backgroundColor: c.surface, borderWidth: 1, borderColor: c.border,
-    borderRadius: 999, paddingHorizontal: 13, minHeight: 40, justifyContent: "center" },
+    borderRadius: 999, paddingHorizontal: 13, minHeight: 44, justifyContent: "center" },
   selectBtnT: { color: c.text, fontSize: 13, fontWeight: "700" },
   bulkBar: { flexDirection: "row", gap: 8, marginBottom: 12 },
   bulkBtn: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center",
@@ -381,8 +395,8 @@ function makeStyles(c: ThemeColors) { return StyleSheet.create({
   empty: { alignItems: "center", gap: 8, paddingVertical: 48, paddingHorizontal: 24 },
   emptyT: { color: c.text, fontWeight: "700", fontSize: 17 },
   emptyMeta: { textAlign: "center", lineHeight: 19 },
-  actions: { position: "absolute", flexDirection: "row", gap: 12, maxWidth: 1080, alignSelf: "center", width: "100%" },
-  btn: { flex: 1, flexDirection: "row", gap: 6, backgroundColor: c.accent, borderRadius: 16,
-    padding: 16, alignItems: "center", justifyContent: "center" },
-  btnT: { color: c.onAccent, fontWeight: "800", fontSize: 16 },
+  emptyBtn: { flexDirection: "row", gap: 6, backgroundColor: c.accent,
+    borderRadius: 14, paddingHorizontal: 18, minHeight: 48,
+    alignItems: "center", justifyContent: "center", marginTop: 8 },
+  emptyBtnT: { color: c.onAccent, fontWeight: "800", fontSize: 15 },
 }); }

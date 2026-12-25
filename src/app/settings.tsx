@@ -151,7 +151,7 @@ export default function Settings() {
   }
 
   return (
-    <ScrollView style={s.wrap} contentContainerStyle={{ padding: 20, paddingBottom: 64 + insets.bottom, width: "100%", maxWidth: 820, alignSelf: "center" }}>
+    <ScrollView style={s.wrap} contentContainerStyle={{ padding: 20, paddingBottom: 128 + insets.bottom, width: "100%", maxWidth: 820, alignSelf: "center" }}>
       <Text style={s.section}>Appearance</Text>
       <View style={s.card}>
         {THEME_OPTIONS.map((opt, i) => {
@@ -277,7 +277,7 @@ export default function Settings() {
             color={colors.placeholder} />
         </Pressable>
       </View>
-      {!!updatesMsg && <Text style={s.clearMsg}>{updatesMsg}</Text>}
+      {!!updatesMsg && <Text style={s.clearMsg} accessibilityLiveRegion="polite">{updatesMsg}</Text>}
       <Text style={s.note}>Only real changes update a parcel or notify
         you — if the courier has nothing new, nothing changes. Background
         checks run about hourly; your phone decides exact timing, and
@@ -287,6 +287,7 @@ export default function Settings() {
       <Text style={s.section}>Account linking</Text>
       <View style={s.card}>
         <Pressable onPress={() => router.push("/gmail")}
+          accessibilityRole="button" accessibilityLabel="Connect Gmail"
           style={({ pressed }) => [s.row, pressed && s.rowPressed]}>
           <View style={s.iconBox}>
             <Ionicons name="mail-outline" size={20} color={colors.textSecondary} />
@@ -303,6 +304,7 @@ export default function Settings() {
       <Text style={s.section}>Parcels</Text>
       <View style={s.card}>
         <Pressable onPress={confirmClearAll}
+          accessibilityRole="button" accessibilityLabel="Clear all parcels"
           style={({ pressed }) => [s.row, pressed && s.rowPressed]}>
           <View style={s.iconBox}>
             <Ionicons name="trash-outline" size={20} color={colors.danger} />
@@ -319,7 +321,7 @@ export default function Settings() {
           <Ionicons name="chevron-forward" size={18} color={colors.placeholder} />
         </Pressable>
       </View>
-      {!!clearMsg && <Text style={s.clearMsg}>{clearMsg}</Text>}
+      {!!clearMsg && <Text style={s.clearMsg} accessibilityLiveRegion="polite">{clearMsg}</Text>}
 
       <Text style={s.section}>Privacy &amp; data</Text>
       <View style={s.card}>
@@ -365,7 +367,7 @@ export default function Settings() {
             color={colors.placeholder} />
         </Pressable>
       </View>
-      {!!privacyMsg && <Text style={s.clearMsg}>{privacyMsg}</Text>}
+      {!!privacyMsg && <Text style={s.clearMsg} accessibilityLiveRegion="polite">{privacyMsg}</Text>}
       <Text style={s.note}>Gmail is read-only, you approve every order
         added, and tokens stay encrypted on the server — never in the app.</Text>
 
@@ -432,10 +434,10 @@ export default function Settings() {
 function makeStyles(c: ThemeColors) {
   return StyleSheet.create({
     wrap: { flex: 1, backgroundColor: c.bg },
-    section: { color: c.text, fontWeight: "800", fontSize: 17, marginTop: 8, marginBottom: 12 },
+    section: { color: c.text, fontWeight: "800", fontSize: 17, marginTop: 20, marginBottom: 12 },
     card: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.border,
       borderRadius: 18, paddingHorizontal: 16, marginBottom: 8 },
-    row: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 16 },
+    row: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 14, minHeight: 64 },
     rowText: { flex: 1, minWidth: 0, flexShrink: 1 },
     switch: { flexShrink: 0, marginLeft: 4 },
     rowBorder: { borderTopWidth: 1, borderTopColor: c.border },

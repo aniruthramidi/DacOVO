@@ -53,7 +53,12 @@ export default function EstimateScreen() {
             placeholder="Pincode or city" placeholderTextColor={colors.placeholder}
             autoCorrect={false} accessibilityLabel="From pincode or city" />
         </View>
-        <Ionicons name="arrow-forward" size={20} color={colors.textMuted} style={{ marginTop: 52 }} />
+        <Pressable onPress={() => { setOrigin(destination); setDestination(origin); }}
+          accessibilityRole="button" accessibilityLabel="Swap from and to"
+          hitSlop={6} style={{ marginTop: 44, width: 44, height: 44,
+            alignItems: "center", justifyContent: "center" }}>
+          <Ionicons name="swap-horizontal" size={20} color={colors.accentIcon} />
+        </Pressable>
         <View style={{ flex: 1 }}>
           <Text style={s.label}>To</Text>
           <TextInput style={s.input} value={destination} onChangeText={setDestination}
@@ -90,10 +95,15 @@ export default function EstimateScreen() {
           trackColor={{ true: colors.accent }} />
       </View>
       {!!err && <Text style={s.err} accessibilityLiveRegion="polite">{err}</Text>}
-      <Pressable style={s.btn} onPress={run} accessibilityRole="button"
-        accessibilityLabel="Estimate shipping cost">
+      <Pressable style={[s.btn, busy && { opacity: 0.6 }]} onPress={run}
+        disabled={busy} accessibilityRole="button"
+        accessibilityLabel="Estimate shipping cost"
+        accessibilityState={{ disabled: busy, busy }}>
         <Text style={s.btnT}>{busy ? "Checking…" : "Check prices"}</Text>
       </Pressable>
+      {!result && !err && (
+        <Text style={s.note}>Enter a route and weight — live rates for
+          pincode to pincode, labelled estimates for city routes.</Text>)}
 
       {!!result && (
         <View style={{ marginTop: 24 }}>
@@ -126,21 +136,21 @@ export default function EstimateScreen() {
 
 function makeStyles(c: ThemeColors) { return StyleSheet.create({
   wrap: { flex: 1, backgroundColor: c.bg },
-  content: { padding: 20, paddingBottom: 48, width: "100%", maxWidth: 820, alignSelf: "center" },
+  content: { padding: 20, paddingBottom: 128, width: "100%", maxWidth: 820, alignSelf: "center" },
   sub: { color: c.textMuted, fontSize: 14 },
   row: { flexDirection: "row", gap: 12, alignItems: "flex-start" },
   label: { color: c.textSecondary, fontWeight: "700", marginTop: 18, marginBottom: 8 },
   input: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.border,
-    borderRadius: 14, color: c.text, padding: 16, fontSize: 16 },
+    borderRadius: 14, color: c.text, padding: 16, fontSize: 16, minHeight: 56 },
   chip: { flex: 1, borderWidth: 1, borderColor: c.border, borderRadius: 999,
-    paddingVertical: 12, alignItems: "center", backgroundColor: c.surface },
+    minHeight: 44, justifyContent: "center", alignItems: "center", backgroundColor: c.surface },
   chipOn: { backgroundColor: c.accent, borderColor: c.accent },
   chipT: { color: c.textSecondary, fontWeight: "700" },
   chipTOn: { color: c.onAccent },
-  codRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 22 },
+  codRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 22, minHeight: 48 },
   codT: { color: c.text, fontSize: 16, fontWeight: "600" },
-  err: { color: c.danger, marginTop: 16 },
-  btn: { backgroundColor: c.accent, borderRadius: 16, padding: 18,
+  err: { color: c.error, marginTop: 16, lineHeight: 20 },
+  btn: { backgroundColor: c.accent, borderRadius: 16, padding: 18, minHeight: 56, justifyContent: "center",
     alignItems: "center", marginTop: 28 },
   btnT: { color: c.onAccent, fontWeight: "800", fontSize: 16 },
   resultH: { color: c.text, fontWeight: "800", fontSize: 16 },

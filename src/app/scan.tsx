@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { extractTrackingId } from "@/lib/scanId";
@@ -96,7 +96,8 @@ export default function Scan() {
   }
 
   return (
-    <View style={s.wrap}>
+    <ScrollView style={s.scroll} contentContainerStyle={s.wrap}
+      keyboardShouldPersistTaps="handled">
       <Text style={s.sub}>Point the camera at the parcel label barcode or QR code.
         Scanning happens on this device — no image is uploaded.</Text>
 
@@ -136,16 +137,19 @@ export default function Scan() {
         placeholder="e.g. 2821234567890" placeholderTextColor={colors.placeholder}
         autoCapitalize="characters" autoCorrect={false}
         accessibilityLabel="Paste tracking ID" />
-      <Pressable style={s.btn} onPress={() => accept(manual)}
-        accessibilityRole="button" accessibilityLabel="Use this tracking ID">
+      <Pressable style={[s.btn, !manual.trim() && { opacity: 0.45 }]}
+        onPress={() => accept(manual)} disabled={!manual.trim()}
+        accessibilityRole="button" accessibilityLabel="Use this tracking ID"
+        accessibilityState={{ disabled: !manual.trim() }}>
         <Text style={s.btnT}>Use this ID</Text>
       </Pressable>
-    </View>
+    </ScrollView>
   );
 }
 
 function makeStyles(c: ThemeColors) { return StyleSheet.create({
-  wrap: { flex: 1, backgroundColor: c.bg, padding: 20, width: "100%",
+  scroll: { flex: 1, backgroundColor: c.bg },
+  wrap: { padding: 20, paddingBottom: 128, width: "100%",
     maxWidth: 820, alignSelf: "center" },
   sub: { color: c.textMuted, lineHeight: 20, marginBottom: 16 },
   camera: { height: 320, borderRadius: 20, overflow: "hidden",
@@ -154,11 +158,11 @@ function makeStyles(c: ThemeColors) { return StyleSheet.create({
   msg: { color: c.textSecondary, lineHeight: 20, marginTop: 14, textAlign: "center" },
   label: { color: c.textSecondary, fontWeight: "700", marginTop: 22, marginBottom: 8 },
   input: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.border,
-    borderRadius: 14, color: c.text, padding: 16, fontSize: 16 },
-  btn: { backgroundColor: c.accent, borderRadius: 16, padding: 18,
+    borderRadius: 14, color: c.text, padding: 16, fontSize: 16, minHeight: 56 },
+  btn: { backgroundColor: c.accent, borderRadius: 16, padding: 18, minHeight: 56,
     alignItems: "center", marginTop: 20 },
   btnT: { color: c.onAccent, fontWeight: "800", fontSize: 16 },
   secondary: { borderWidth: 1, borderColor: c.border, borderRadius: 16,
-    padding: 16, alignItems: "center", marginTop: 14, backgroundColor: c.surface },
+    padding: 16, minHeight: 52, justifyContent: "center", alignItems: "center", marginTop: 14, backgroundColor: c.surface },
   secondaryT: { color: c.text, fontWeight: "700", fontSize: 15 },
 }); }

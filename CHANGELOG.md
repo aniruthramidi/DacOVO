@@ -12,6 +12,18 @@ v1.2.0; the remaining 18 below), plus accounts and a UI pass.
   into Home (tracking/import/shipping/delivery) and Account
   (profile/family/addresses/Premium/settings/utilities); parcel multi-select (Select → Select all → bulk
   delivered/share/delete). Tools is now small Utilities only.
+- **Polish pass + fixed dock** — dock is now stationary on every route
+  (fixed to the viewport on web, absolute on native, outside the
+  navigation stack; scrolling, bounce, keyboard and page transitions
+  cannot move it; only the public share page hides it), with dock
+  clearance padding on every screen so nothing hides underneath and
+  the drawer layered above it. Every feature audited: loading states
+  (no empty-state flash on Home/parcel/account), shared Notice/Empty
+  states, 44pt touch targets, accessibility labels/roles/live
+  regions, reduce-motion support, error-red semantics and placeholder
+  contrast in all themes, validation on account/address/OTP/compare,
+  busy states on async buttons, filled-star ratings, emoji clutter
+  removed, Add/Scan scrollable for small screens and keyboards.
 - **Home declutter** — cramped quick-actions row removed (dock covers
   Import/Shipping/Account, Add long-press is Scan, estimator lives in
   Shipping, Delivery/Family in drawer/Account); slimmer filter chips,

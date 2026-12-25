@@ -52,6 +52,7 @@ const STAGES = ["Ordered", "Shipped", "Out for delivery", "Delivered"];
 export default function Detail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [p, setP] = useState<Parcel | null>(null);
+  const [loaded, setLoaded] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [liveMsg, setLiveMsg] = useState("");
   const [aiAgg, setAiAgg] = useState<AiAggregates>({});
@@ -64,7 +65,7 @@ export default function Detail() {
     loadParcels().then(async (all) => {
       learnAndLoadAggregates(all).then(setAiAgg).catch(() => {});
       const found = all.find((x) => x.id === id) ?? null;
-      setP(found);
+      setP(found); setLoaded(true);
       // Auto-fetch origin/current/destination from the shipping partner.
       // Missing cities always refetch on open, even if recently updated.
       const citiesMissing = !!found && (!found.originCity || !found.currentCity
@@ -87,12 +88,18 @@ export default function Detail() {
       duration: 500, useNativeDriver: true }).start();
   }, [anim, p]);
   if (!p) return (
-    <View style={[s.wrap, { padding: 20, gap: 16 }]}>
-      <Text style={s.sub}>This parcel is no longer on this device.</Text>
-      <Pressable onPress={() => router.back()} accessibilityRole="button"
-        accessibilityLabel="Back to parcels">
-        <Text style={s.note}>← Back to parcels</Text>
-      </Pressable>
+    <View style={[s.wrap, { padding: 20, paddingBottom: 128, gap: 16,
+      alignItems: "center", justifyContent: "center" }]}>
+      <Ionicons name={loaded ? "cube-outline" : "hourglass-outline"}
+        size={40} color={colors.borderStrong} />
+      <Text style={s.sub} accessibilityLiveRegion="polite">
+        {loaded ? "This parcel is no longer on this device." : "Loading parcel…"}</Text>
+      {loaded && (
+        <Pressable onPress={() => router.back()} accessibilityRole="button"
+          accessibilityLabel="Back to parcels"
+          style={({ pressed }) => [s.refresh, pressed && { opacity: 0.7 }]}>
+          <Text style={s.refreshT}>Back to parcels</Text>
+        </Pressable>)}
     </View>);
   async function refresh() {
     if (!p) return;
@@ -182,7 +189,7 @@ export default function Detail() {
           : null].filter(Boolean).join(" · "),
       }));
   return (
-    <ScrollView style={s.wrap} contentContainerStyle={{ padding: 20, paddingBottom: 64, width: "100%", maxWidth: 820, alignSelf: "center" }}>
+    <ScrollView style={s.wrap} contentContainerStyle={{ padding: 20, paddingBottom: 128, width: "100%", maxWidth: 820, alignSelf: "center" }}>
       <View style={s.headerRow}>
         {!!p.productImageUrl && (
           <Image source={{ uri: p.productImageUrl }} style={s.headerThumb}
@@ -212,7 +219,7 @@ export default function Detail() {
         {STAGES.map((stage, i) => {
           const reached = STATUS_PROGRESS[p.status] >= [0.15, 0.5, 0.85, 1][i];
           return (
-            <Text key={stage} numberOfLines={1}
+            <Text key={stage} numberOfLines={2}
               style={[s.stage, reached && s.stageOn,
               { textAlign: i === 0 ? "left"
                 : i === STAGES.length - 1 ? "right" : "center" }]}>
@@ -320,8 +327,11 @@ export default function Detail() {
 
       <OrderDetails parcel={p} styles={s} colors={colors} />
 
-      <Pressable style={({ pressed }) => [s.refresh, pressed && { opacity: 0.7 }]}
-        onPress={refresh} disabled={refreshing}>
+      <Pressable style={({ pressed }) => [s.refresh, pressed && { opacity: 0.7 },
+          refreshing && { opacity: 0.6 }]}
+        onPress={refresh} disabled={refreshing} accessibilityRole="button"
+        accessibilityLabel="Refresh live status"
+        accessibilityState={{ disabled: refreshing, busy: refreshing }}>
         <Ionicons name="refresh" size={18} color={colors.onAccent} />
         <Text style={s.refreshT}>{refreshing ? "Refreshing…" : "Refresh live status"}</Text>
       </Pressable>
@@ -329,7 +339,8 @@ export default function Detail() {
       <View style={s.actions}>
         {p.status !== "delivered" || p.manualDelivered ? (
           <Pressable style={({ pressed }) => [s.deliveredBtn, pressed && { opacity: 0.7 }]}
-            onPress={toggleDelivered}>
+            onPress={toggleDelivered} accessibilityRole="button"
+            accessibilityLabel={p.manualDelivered ? "Undo delivered" : "Mark as delivered"}>
             <Ionicons name={p.manualDelivered ? "arrow-undo" : "checkmark-done"}
               size={18} color={colors.onAccent} />
             <Text style={s.deliveredT}>
@@ -337,7 +348,8 @@ export default function Detail() {
           </Pressable>
         ) : null}
         <Pressable style={({ pressed }) => [s.remove, pressed && { opacity: 0.7 }]}
-          onPress={confirmDelete}>
+          onPress={confirmDelete} accessibilityRole="button"
+          accessibilityLabel="Delete order">
           <Ionicons name="trash-outline" size={18} color={colors.danger} />
           <Text style={s.removeT}>Delete order</Text>
         </Pressable>
@@ -402,10 +414,10 @@ function makeStyles(c: ThemeColors) { return StyleSheet.create({
     backgroundColor: c.statBg },
   detailRow: { flexDirection: "row", gap: 16, paddingVertical: 10 },
   detailRowBorder: { borderBottomWidth: 1, borderBottomColor: c.border },
-  detailLabel: { color: c.textMuted, fontWeight: "600", width: 128 },
+  detailLabel: { color: c.textMuted, fontWeight: "600", width: 118, flexShrink: 0 },
   detailValue: { color: c.text, fontWeight: "700", flex: 1 },
   sub: { color: c.textMuted, marginTop: 4 },
-  shareBtn: { width: 42, height: 42, borderRadius: 14, borderWidth: 1,
+  shareBtn: { width: 44, height: 44, borderRadius: 14, borderWidth: 1,
     borderColor: c.border, backgroundColor: c.surface, alignItems: "center",
     justifyContent: "center" },
   headline: { color: c.text, fontSize: 27, fontWeight: "800", marginTop: 22,
@@ -433,14 +445,14 @@ function makeStyles(c: ThemeColors) { return StyleSheet.create({
   lineOn: { backgroundColor: c.accent }, stepT: { color: c.text, fontWeight: "700", fontSize: 16 },
   dim: { color: c.placeholder }, note: { color: c.textMuted, marginTop: 16, lineHeight: 20 },
   refresh: { flexDirection: "row", gap: 8, backgroundColor: c.accent, borderRadius: 16,
-    padding: 16, alignItems: "center", justifyContent: "center", marginTop: 20 },
+    padding: 16, minHeight: 52, alignItems: "center", justifyContent: "center", marginTop: 20 },
   refreshT: { color: c.onAccent, fontWeight: "800" },
   actions: { gap: 12, marginTop: 24 },
   deliveredBtn: { flexDirection: "row", gap: 8, backgroundColor: c.accent, borderRadius: 16,
-    padding: 16, alignItems: "center", justifyContent: "center" },
+    padding: 16, minHeight: 52, alignItems: "center", justifyContent: "center" },
   deliveredT: { color: c.onAccent, fontWeight: "800", fontSize: 16 },
   remove: { flexDirection: "row", gap: 8, borderWidth: 1, borderColor: c.dangerBorder,
-    backgroundColor: c.surface, borderRadius: 16, padding: 16, alignItems: "center",
+    backgroundColor: c.surface, borderRadius: 16, padding: 16, minHeight: 52, alignItems: "center",
     justifyContent: "center" },
   removeT: { color: c.danger, fontWeight: "700" },
 }); }

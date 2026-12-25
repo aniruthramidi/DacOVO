@@ -1,5 +1,5 @@
 import { ReactNode, useEffect, useMemo, useState } from "react";
-import { Animated, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { AccessibilityInfo, ActivityIndicator, Animated, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { SPACING, ThemeColors, useTheme } from "@/lib/theme";
 
@@ -9,9 +9,22 @@ import { SPACING, ThemeColors, useTheme } from "@/lib/theme";
 export function FadeIn({ children, delay = 0 }: { children: ReactNode; delay?: number }) {
   const [anim] = useState(() => new Animated.Value(0));
   useEffect(() => {
-    const a = Animated.timing(anim, { toValue: 1, duration: 320, delay, useNativeDriver: true });
-    a.start();
-    return () => a.stop();
+    let a: Animated.CompositeAnimation | undefined;
+    let live = true;
+    const start = (reduce: boolean) => {
+      if (!live) return;
+      if (reduce) { anim.setValue(1); return; }
+      a = Animated.timing(anim, { toValue: 1, duration: 320, delay, useNativeDriver: true });
+      a.start();
+    };
+    if (Platform.OS === "web") {
+      start(typeof window !== "undefined" && !!window.matchMedia
+        && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    } else {
+      AccessibilityInfo.isReduceMotionEnabled?.()
+        .then(start).catch(() => start(false));
+    }
+    return () => { live = false; a?.stop(); };
   }, [anim, delay]);
   return <Animated.View style={{ opacity: anim,
     transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] }}>
@@ -28,7 +41,7 @@ export function Section({ title, sub, icon, children }: {
       <View style={s.head}>
         <View style={s.iconWrap}><Ionicons name={icon} size={20} color={colors.accentIcon} /></View>
         <View style={{ flex: 1 }}>
-          <Text style={s.title}>{title}</Text>
+          <Text style={s.title} accessibilityRole="header">{title}</Text>
           {!!sub && <Text style={s.sub}>{sub}</Text>}
         </View>
       </View>
@@ -50,9 +63,9 @@ export function Field({ label, ...props }: { label: string } &
   );
 }
 
-export function Btn({ label, onPress, ghost, disabled, icon }: {
+export function Btn({ label, onPress, ghost, disabled, icon, busy }: {
   label: string; onPress: () => void; ghost?: boolean; disabled?: boolean;
-  icon?: React.ComponentProps<typeof Ionicons>["name"];
+  icon?: React.ComponentProps<typeof Ionicons>["name"]; busy?: boolean;
 }) {
   const { colors } = useTheme();
   const s = useMemo(() => makeStyles(colors), [colors]);
@@ -61,13 +74,16 @@ export function Btn({ label, onPress, ghost, disabled, icon }: {
     { toValue: v, useNativeDriver: true, speed: 40, bounciness: 6 }).start();
   return (
     <Animated.View style={{ transform: [{ scale }] }}>
-      <Pressable onPress={onPress} disabled={disabled}
+      <Pressable onPress={onPress} disabled={disabled || busy}
         onPressIn={() => press(0.97)} onPressOut={() => press(1)}
         accessibilityRole="button" accessibilityLabel={label}
-        accessibilityState={{ disabled: !!disabled }}
+        accessibilityState={{ disabled: !!(disabled || busy), busy: !!busy }}
         style={({ pressed }) => [ghost ? s.btnGhost : s.btn,
           (pressed || disabled) && { opacity: disabled ? 0.45 : 0.85 }]}>
-        {!!icon && <Ionicons name={icon} size={18}
+        {busy
+          ? <ActivityIndicator size="small"
+              color={ghost ? colors.accentIcon : colors.onAccent} />
+          : !!icon && <Ionicons name={icon} size={18}
           color={ghost ? colors.accentIcon : colors.onAccent} />}
         <Text style={ghost ? s.btnGhostT : s.btnT}>{label}</Text>
       </Pressable>
@@ -91,6 +107,41 @@ export function Row({ children }: { children: ReactNode }) {
   return <View style={{ flexDirection: "row", flexWrap: "wrap", gap: SPACING.sm }}>{children}</View>;
 }
 
+/** Inline status/error message — one look everywhere. */
+export function Notice({ text, error }: { text: string; error?: boolean }) {
+  const { colors } = useTheme();
+  if (!text) return null;
+  return (
+    <View style={{ flexDirection: "row", gap: SPACING.sm, alignItems: "flex-start",
+      backgroundColor: colors.surfaceAlt, borderWidth: 1,
+      borderColor: error ? colors.dangerBorder : colors.border,
+      borderRadius: 14, padding: SPACING.md }}>
+      <Ionicons name={error ? "alert-circle-outline" : "information-circle-outline"}
+        size={18} color={error ? colors.error : colors.accentIcon} />
+      <Text accessibilityLiveRegion="polite"
+        style={{ flex: 1, color: error ? colors.error : colors.textSecondary,
+          fontSize: 13.5, lineHeight: 19 }}>{text}</Text>
+    </View>
+  );
+}
+
+/** Calm empty state: icon, one line, optional hint. No clutter. */
+export function EmptyState({ icon, title, sub }: {
+  icon: React.ComponentProps<typeof Ionicons>["name"]; title: string; sub?: string;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ alignItems: "center", gap: SPACING.sm,
+      paddingVertical: SPACING.xl, paddingHorizontal: SPACING.lg }}>
+      <Ionicons name={icon} size={34} color={colors.borderStrong} />
+      <Text style={{ color: colors.text, fontWeight: "700", fontSize: 15,
+        textAlign: "center" }}>{title}</Text>
+      {!!sub && <Text style={{ color: colors.textMuted, fontSize: 13,
+        lineHeight: 18, textAlign: "center" }}>{sub}</Text>}
+    </View>
+  );
+}
+
 function makeStyles(c: ThemeColors) {
   return StyleSheet.create({
     card: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.border,
@@ -104,16 +155,17 @@ function makeStyles(c: ThemeColors) {
     input: { backgroundColor: c.surfaceAlt, borderWidth: 1, borderColor: c.border,
       borderRadius: 14, paddingHorizontal: SPACING.lg, paddingVertical: 13,
       color: c.text, fontSize: 15, minHeight: 50 },
-    btn: { backgroundColor: c.accent, borderRadius: 15, minHeight: 50,
+    btn: { backgroundColor: c.accent, borderRadius: 15, minHeight: 52,
       paddingHorizontal: SPACING.xl, flexDirection: "row", gap: SPACING.sm,
       alignItems: "center", justifyContent: "center" },
     btnT: { color: c.onAccent, fontSize: 15, fontWeight: "800" },
-    btnGhost: { borderWidth: 1, borderColor: c.borderStrong, borderRadius: 15, minHeight: 50,
+    btnGhost: { borderWidth: 1, borderColor: c.borderStrong, borderRadius: 15, minHeight: 52,
       paddingHorizontal: SPACING.xl, flexDirection: "row", gap: SPACING.sm,
       alignItems: "center", justifyContent: "center", backgroundColor: c.surface },
     btnGhostT: { color: c.text, fontSize: 15, fontWeight: "700" },
     chip: { borderWidth: 1, borderColor: c.border, borderRadius: 999,
-      paddingHorizontal: 14, paddingVertical: 9, backgroundColor: c.surface },
+      paddingHorizontal: 14, minHeight: 44, justifyContent: "center",
+      backgroundColor: c.surface },
     chipOn: { backgroundColor: c.accent, borderColor: c.accent },
     chipT: { color: c.textSecondary, fontSize: 13.5, fontWeight: "700" },
     chipTOn: { color: c.onAccent },
@@ -121,7 +173,7 @@ function makeStyles(c: ThemeColors) {
 }
 export const pageStyle = (c: ThemeColors) => StyleSheet.create({
   wrap: { flex: 1, backgroundColor: c.bg },
-  content: { padding: SPACING.page, paddingBottom: 120, gap: SPACING.lg,
+  content: { padding: SPACING.page, paddingBottom: 128, gap: SPACING.lg,
     width: "100%", maxWidth: 760, alignSelf: "center" },
   h1: { color: c.text, fontSize: 26, fontWeight: "900", letterSpacing: -0.4 },
   muted: { color: c.textMuted, fontSize: 13.5, lineHeight: 19 },

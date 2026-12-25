@@ -87,7 +87,8 @@ export default function Add() {
   }
 
   return (
-    <View style={s.wrap}>
+    <ScrollView style={s.scroll} contentContainerStyle={s.wrap}
+      keyboardShouldPersistTaps="handled">
       <Text style={s.label}>Tracking ID</Text>
       <TextInput style={s.input} value={trackingId} onChangeText={setTrackingId}
         placeholder="e.g. 2821234567890" placeholderTextColor={colors.placeholder}
@@ -133,8 +134,8 @@ export default function Add() {
                 placeholderTextColor={colors.placeholder}
                 autoCorrect={false} autoCapitalize="none" />
               {!!partnerSearch && (
-                <Pressable onPress={() => setPartnerSearch("")}
-                  accessibilityLabel="Clear search">
+                <Pressable onPress={() => setPartnerSearch("")} hitSlop={12}
+                  accessibilityRole="button" accessibilityLabel="Clear search">
                   <Ionicons name="close-circle" size={18} color={colors.textMuted} />
                 </Pressable>
               )}
@@ -145,6 +146,9 @@ export default function Add() {
                   <Text style={s.sectionH}>Recommended for this ID</Text>
                   {visibleSuggestions.map((sug) => (
                     <Pressable key={sug.courier} style={s.option}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: sug.courier === courier }}
+                      accessibilityLabel={sug.courier}
                       onPress={() => pickCourier(sug.courier)}>
                       <View style={{ flex: 1 }}>
                         <Text style={[s.optionT, sug.courier === courier && s.optionTOn]}>
@@ -160,7 +164,9 @@ export default function Add() {
               )}
               <Text style={s.sectionH}>All shipping partners</Text>
               {visibleCouriers.map((c) => (
-                <Pressable key={c} style={s.option} onPress={() => pickCourier(c)}>
+                <Pressable key={c} style={s.option} onPress={() => pickCourier(c)}
+                  accessibilityRole="radio" accessibilityLabel={c}
+                  accessibilityState={{ selected: c === courier }}>
                   <Text style={[s.optionT, c === courier && s.optionTOn]}>{c}</Text>
                   {c === courier && (
                     <Ionicons name="checkmark" size={20} color={colors.accentIcon} />)}
@@ -173,33 +179,34 @@ export default function Add() {
           </Pressable>
         </Pressable>
       </Modal>
-    </View>
+    </ScrollView>
   );
 }
 
 function makeStyles(c: ThemeColors) { return StyleSheet.create({
-  wrap: { flex: 1, backgroundColor: c.bg, padding: 20, width: "100%", maxWidth: 820, alignSelf: "center" },
+  scroll: { flex: 1, backgroundColor: c.bg },
+  wrap: { padding: 20, paddingBottom: 128, width: "100%", maxWidth: 820, alignSelf: "center" },
   label: { color: c.textSecondary, fontWeight: "700", marginTop: 18, marginBottom: 8 },
   input: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.border,
-    borderRadius: 14, color: c.text, padding: 16, fontSize: 16 },
+    borderRadius: 14, color: c.text, padding: 16, fontSize: 16, minHeight: 56 },
   dropdown: { flexDirection: "row", alignItems: "center", justifyContent: "space-between",
     backgroundColor: c.surface, borderWidth: 1, borderColor: c.border,
     borderRadius: 14, padding: 16 },
   dropdownT: { color: c.text, fontSize: 16, fontWeight: "600" },
-  err: { color: c.danger, marginTop: 16 },
-  btn: { flexDirection: "row", gap: 10, backgroundColor: c.accent, borderRadius: 16, padding: 18,
+  err: { color: c.error, marginTop: 16, lineHeight: 20 },
+  btn: { flexDirection: "row", gap: 10, backgroundColor: c.accent, borderRadius: 16, padding: 18, minHeight: 56,
     alignItems: "center", justifyContent: "center", marginTop: 28 },
   btnT: { color: c.onAccent, fontWeight: "800", fontSize: 16 },
   backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "flex-end" },
   sheet: { backgroundColor: c.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24,
-    padding: 20, paddingBottom: 32, maxHeight: "85%", width: "100%", maxWidth: 640, alignSelf: "center" },
+    padding: 20, paddingBottom: 40, maxHeight: "85%", width: "100%", maxWidth: 640, alignSelf: "center" },
   sheetTitle: { color: c.text, fontWeight: "800", fontSize: 17, marginBottom: 8 },
   option: { flexDirection: "row", alignItems: "center", justifyContent: "space-between",
     minHeight: 52, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: c.border },
   optionT: { color: c.textSecondary, fontSize: 16 },
   optionTOn: { color: c.text, fontWeight: "800" },
-  scanBtn: { flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: c.border, borderRadius: 14, padding: 14, marginTop: 12, backgroundColor: c.surface },
+  scanBtn: { flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: c.border, borderRadius: 14, padding: 14, minHeight: 52, marginTop: 12, backgroundColor: c.surface },
   scanT: { color: c.text, fontWeight: "700" },
   hint: { color: c.accentIcon, marginTop: 8, lineHeight: 19, fontSize: 13 },
   searchBox: { flexDirection: "row", alignItems: "center", gap: 8,

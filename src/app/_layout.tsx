@@ -29,6 +29,8 @@ function ThemedStack() {
         contentStyle: { backgroundColor: colors.bg },
         animation: "slide_from_right",
         animationDuration: 220,
+        gestureEnabled: true,
+        headerTitleStyle: { fontWeight: "800", fontSize: 17 },
         headerRight: () => <AccountButton />,
       }}>
         <Stack.Screen name="index" options={{

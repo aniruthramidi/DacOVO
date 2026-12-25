@@ -90,7 +90,7 @@ export function DrawerProvider({ children }: { children: ReactNode }) {
       <View style={{ flex: 1, backgroundColor: colors.bg }}>
         {children}
         {mounted && (
-          <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+          <View style={[StyleSheet.absoluteFill, { zIndex: 100, elevation: 20 }]} pointerEvents="box-none">
             <Animated.View style={[s.overlay, { opacity: anim }]}>
               <Pressable style={StyleSheet.absoluteFill} onPress={closeDrawer}
                 accessibilityLabel="Close menu" />
@@ -108,7 +108,7 @@ export function DrawerProvider({ children }: { children: ReactNode }) {
                   <Text style={s.appName}>Dacovo</Text>
                   <Text style={s.appSub}>Every parcel, tracked.</Text>
                 </View>
-                <Pressable onPress={closeDrawer} hitSlop={12} accessibilityLabel="Close menu">
+                <Pressable onPress={closeDrawer} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close menu" style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
                   <Ionicons name="close" size={24} color={colors.textMuted} />
                 </Pressable>
               </View>
@@ -121,6 +121,8 @@ export function DrawerProvider({ children }: { children: ReactNode }) {
                   const active = pathname === item.href;
                   return (
                     <Pressable key={item.href} onPress={() => go(item.href)}
+                      accessibilityRole="button" accessibilityLabel={item.label}
+                      accessibilityState={{ selected: active }}
                       style={({ pressed }) => [s.item, active && s.itemActive, pressed && s.itemPressed]}>
                       <Ionicons name={item.icon} size={22}
                         color={active ? colors.accentIcon : colors.textSecondary} />

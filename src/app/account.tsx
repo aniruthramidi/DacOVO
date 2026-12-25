@@ -4,7 +4,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { DacovoUser, deleteAccount, isGuest, loadUser, setGuest,
   signin, signout, signup } from "@/lib/auth";
 import { useTheme } from "@/lib/theme";
-import { Btn, Chip, FadeIn, Field, pageStyle, Row, Section } from "@/components/ui";
+import { Btn, Chip, FadeIn, Field, Notice, pageStyle, Row, Section } from "@/components/ui";
 import { DacovoLogo } from "@/components/Logo";
 import { Alert } from "@/lib/alert";
 
@@ -20,15 +20,22 @@ export default function Account() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [loaded, setLoaded] = useState(false);
 
   const load = useCallback(async () => {
     setUser(await loadUser());
     setGuestState(await isGuest());
+    setLoaded(true);
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   async function submit() {
     if (busy) return;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setErr("Enter a valid email address."); return;
+    }
+    if (tab === "signup" && !name.trim()) { setErr("Enter your name."); return; }
+    if (password.length < 8) { setErr("Password must be at least 8 characters."); return; }
     setErr(""); setBusy(true);
     const r = tab === "signup"
       ? await signup(name, email, password)
@@ -49,7 +56,9 @@ export default function Account() {
         <Text style={pg.muted}>Guest mode works fully — parcels stay on this device. An account keeps your identity ready for cloud sync and Premium.</Text>
       </FadeIn>
 
-      {user ? (
+      {!loaded ? (
+        <Text style={pg.muted} accessibilityLiveRegion="polite">Loading account…</Text>
+      ) : user ? (
         <FadeIn>
           <Section title={user.name} icon="person-circle-outline" sub={user.email}>
             <Btn label="Sign out" ghost icon="log-out-outline" onPress={async () => {
@@ -62,7 +71,7 @@ export default function Account() {
                     if (await deleteAccount()) setUser(null);
                     else setErr("Could not delete. Sign in again and retry.");
                   } }])} />
-            {!!err && <Text style={pg.body}>{err}</Text>}
+            <Notice text={err} error />
           </Section>
         </FadeIn>
       ) : (
@@ -84,10 +93,9 @@ export default function Account() {
               placeholder={tab === "signup" ? "8+ chars, letter + number" : "Your password"}
               secureTextEntry autoCapitalize="none"
               autoComplete={tab === "signup" ? "new-password" : "current-password"} />
-            {!!err && <Text style={[pg.body, { color: "#FF2E2E" }]}
-              accessibilityLiveRegion="polite">{err}</Text>}
+            <Notice text={err} error />
             <Btn label={busy ? "Please wait…" : tab === "signup" ? "Create account" : "Sign in"}
-              icon="arrow-forward-circle-outline" disabled={busy} onPress={submit} />
+              icon="arrow-forward-circle-outline" busy={busy} onPress={submit} />
             <Btn label={guest ? "Continuing as guest ✓" : "Continue as guest"}
               ghost icon="person-outline" onPress={async () => {
                 await setGuest(true); setGuestState(true); router.navigate("/");

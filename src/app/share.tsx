@@ -18,7 +18,7 @@ export default function ShareScreen() {
   const status = data && data.s in STATUS_LABEL
     ? STATUS_LABEL[data.s as Status] : data?.s;
   return (
-    <ScrollView style={pg.wrap} contentContainerStyle={pg.content}>
+    <ScrollView style={pg.wrap} contentContainerStyle={[pg.content, { paddingBottom: 48 }]}>
       <FadeIn>
         <DacovoLogo size={64} accent={colors.accent} />
         <Text style={[pg.h1, { marginTop: 12 }]}>Shared parcel</Text>
@@ -46,7 +46,9 @@ export default function ShareScreen() {
             sub="Ask the sender to share again from Dacovo." />
         </FadeIn>
       )}
-      <Link href="/" style={{ color: colors.accentIcon, fontWeight: "800", fontSize: 15 }}>
+      <Link href="/" accessibilityLabel="Track your parcels in Dacovo"
+        style={{ color: colors.accentIcon, fontWeight: "800", fontSize: 15,
+          paddingVertical: 12 }}>
         Track your parcels in Dacovo →
       </Link>
     </ScrollView>

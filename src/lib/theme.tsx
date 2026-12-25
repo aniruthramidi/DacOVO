@@ -54,7 +54,7 @@ export interface ThemeColors {
   border: string; borderStrong: string;
   text: string; textSecondary: string; textMuted: string; placeholder: string;
   accent: string; accentIcon: string; onAccent: string;
-  danger: string; dangerBorder: string; track: string;
+  danger: string; dangerBorder: string; error: string; track: string;
   statBg: string; pressedCard: string; overlay: string;
   heroGradient: [string, string, string];
 }
@@ -80,29 +80,29 @@ function buildColors(preference: ThemePreference, scheme: ColorScheme,
   if (preference === "amoled") return {
     bg: "#000000", surface: "#000000", surfaceAlt: "#0A0A0A",
     border: "#1F1F1F", borderStrong: a.accent,
-    text: "#FFFFFF", textSecondary: "#E0E0E0", textMuted: "#9E9E9E", placeholder: "#616161",
+    text: "#FFFFFF", textSecondary: "#E0E0E0", textMuted: "#9E9E9E", placeholder: "#8A8A8A",
     accent: a.accent, accentIcon: a.accent, onAccent: a.onAccent,
-    danger: "#FFFFFF", dangerBorder: "#616161", track: "#1F1F1F",
+    danger: "#FF5252", dangerBorder: "#7A2E2E", error: "#FF6B6B", track: "#1F1F1F",
     statBg: `${a.accent}14`, pressedCard: "#0A0A0A",
     overlay: "rgba(0,0,0,0.7)", heroGradient: [a.heroDark, "#000000", "#000000"],
   };
   if (scheme === "dark") return {
     bg: "#050505", surface: "#0D0D0D", surfaceAlt: "#111111",
     border: "#262626", borderStrong: "#404040",
-    text: "#FFFFFF", textSecondary: "#E0E0E0", textMuted: "#9E9E9E", placeholder: "#616161",
+    text: "#FFFFFF", textSecondary: "#E0E0E0", textMuted: "#9E9E9E", placeholder: "#8A8A8A",
     accent: a.accent, accentIcon: a.accent, onAccent: a.onAccent,
-    danger: "#FFFFFF", dangerBorder: "#616161", track: "#262626",
+    danger: "#FF5252", dangerBorder: "#7A2E2E", error: "#FF6B6B", track: "#262626",
     statBg: "rgba(255,255,255,0.06)", pressedCard: "#161616",
     overlay: "rgba(0,0,0,0.6)", heroGradient: [a.heroDark, "#0D0D0D", "#050505"],
   };
   return {
     bg: "#FFFFFF", surface: "#FFFFFF", surfaceAlt: "#F5F5F5",
     border: "#E0E0E0", borderStrong: "#BDBDBD",
-    text: "#000000", textSecondary: "#212121", textMuted: "#616161", placeholder: "#9E9E9E",
+    text: "#000000", textSecondary: "#212121", textMuted: "#616161", placeholder: "#757575",
     // White/monochrome flips to a black accent (white text) on light.
     accent: a.value === "white" ? "#000000" : a.accent, accentIcon: a.deep,
     onAccent: a.value === "white" ? "#FFFFFF" : a.onAccent,
-    danger: "#000000", dangerBorder: "#9E9E9E", track: "#E0E0E0",
+    danger: "#C62828", dangerBorder: "#EF9A9A", error: "#C62828", track: "#E0E0E0",
     statBg: "rgba(0,0,0,0.05)", pressedCard: "#F5F5F5",
     overlay: "rgba(0,0,0,0.45)", heroGradient: [a.heroLight, a.heroLightMid, "#FFFFFF"],
   };

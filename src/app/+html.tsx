@@ -25,7 +25,7 @@ export default function Root({ children }: PropsWithChildren) {
           content="black-translucent" />
         <ScrollViewStyleReset />
         <style dangerouslySetInnerHTML={{ __html:
-          "html,body{background:#000;margin:0}" }} />
+          "html,body{background:#000;margin:0;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%} :focus-visible{outline:2px solid #00E5FF;outline-offset:2px}" }} />
         {process.env.NODE_ENV === "production" ? (
           <script dangerouslySetInnerHTML={{ __html:
             "if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){})})}" }} />

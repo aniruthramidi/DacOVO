@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { usePathname, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -14,30 +14,47 @@ const ITEMS: { label: string; icon: IconName; href: string; match: string[] }[] 
   { label: "Account", icon: "person-outline", href: "/account",
     match: ["/account", "/family", "/tools", "/settings"] },
 ];
-const SHOW_ON = new Set(["/", "/import", "/gmail", "/add", "/scan",
-  "/shipping", "/estimate", "/delivery", "/account", "/family",
-  "/tools", "/settings"]);
+
+/** Fixed dock height (excluding safe-area offset). Screens reserve
+ * DOCK_CLEARANCE of bottom padding so nothing hides underneath. */
+export const DOCK_HEIGHT = 68;
+export const DOCK_CLEARANCE = 128;
 
 /** Bottom dock: Home · Import · Add/Scan (center) · Shipping · Account.
- * Center long-press = Scan. Hidden on parcel/share/legal detail pages. */
+ * Center long-press = Scan.
+ *
+ * Stationary by construction:
+ * - rendered once, outside the navigation stack, so page transitions
+ *   slide underneath it and it never re-mounts between routes;
+ * - position fixed on web / absolute on native, anchored to the
+ *   viewport bottom + safe area — content scrolling, bounce and the
+ *   keyboard (which overlays it) cannot move it;
+ * - no entry/press transform animations on the bar itself;
+ * - shown on every route except the public share page, so it does
+ *   not pop in/out (and shift layout) when opening a parcel. */
 export function Dock() {
   const pathname = usePathname();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
-  if (!SHOW_ON.has(pathname)) return null;
+  if (pathname === "/share") return null;
   return (
-    <View style={[s.wrap, { bottom: Math.max(insets.bottom, 10),
-      backgroundColor: colors.surface, borderColor: colors.border }]}>
+    <View
+      accessibilityRole="tablist"
+      style={[s.wrap, { bottom: Math.max(insets.bottom, 10),
+        backgroundColor: colors.surface, borderColor: colors.border }]}>
       {ITEMS.map((item) => {
-        const active = item.match.includes(pathname);
+        const active = item.match.includes(pathname)
+          || (item.label === "Home" && pathname.startsWith("/parcel"));
         const center = item.label === "Add";
         return (
-          <Pressable key={item.label} accessibilityRole="button"
+          <Pressable key={item.label} accessibilityRole="tab"
             accessibilityState={{ selected: active }}
-            accessibilityLabel={center ? "Add parcel, long press to scan" : item.label}
+            accessibilityLabel={center ? "Add parcel" : item.label}
+            accessibilityHint={center ? "Long press to scan a barcode" : undefined}
             onPress={() => { if (pathname !== item.href) router.navigate(item.href as never); }}
             onLongPress={center ? () => router.push("/scan") : undefined}
+            delayLongPress={350}
             style={({ pressed }) => [s.item, pressed && { opacity: 0.65 }]}>
             <View style={[center ? s.center : s.iconWrap,
               center && { backgroundColor: colors.accent },
@@ -46,8 +63,9 @@ export function Dock() {
                 color={center ? colors.onAccent
                   : active ? colors.accentIcon : colors.textMuted} />
             </View>
-            <Text style={[s.label, { color: active ? colors.text : colors.textMuted },
-              active && { fontWeight: "800" }]}>{item.label}</Text>
+            <Text numberOfLines={1}
+              style={[s.label, { color: active ? colors.text : colors.textMuted },
+                active && { fontWeight: "800" }]}>{item.label}</Text>
           </Pressable>
         );
       })}
@@ -55,11 +73,20 @@ export function Dock() {
   );
 }
 const s = StyleSheet.create({
-  wrap: { position: "absolute", left: 16, right: 16, maxWidth: 560,
-    alignSelf: "center", flexDirection: "row", borderWidth: 1,
+  wrap: {
+    // Web: truly fixed to the viewport (keyboard/scroll cannot move it).
+    // Native: absolute in the root view, same anchoring.
+    ...(Platform.OS === "web"
+      ? { position: "fixed" as never, left: 0, right: 0,
+          marginHorizontal: "auto" as never,
+          width: "min(560px, calc(100% - 32px))" as never }
+      : { position: "absolute" as const, left: 16, right: 16,
+          maxWidth: 560, alignSelf: "center" as const }),
+    height: DOCK_HEIGHT, flexDirection: "row", borderWidth: 1,
     borderRadius: 24, paddingHorizontal: 8, paddingVertical: 8,
     shadowColor: "#000", shadowOpacity: 0.18, shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 }, elevation: 10, zIndex: 50 },
+    shadowOffset: { width: 0, height: 6 }, elevation: 10, zIndex: 50,
+  },
   item: { flex: 1, alignItems: "center", gap: 3, minHeight: 52,
     justifyContent: "center" },
   iconWrap: { width: 44, height: 30, borderRadius: 999,

@@ -292,7 +292,7 @@ const styles = StyleSheet.create({
     paddingVertical: 3, marginBottom: 4, overflow: "hidden", maxWidth: 118 },
   labelText: { fontSize: 11, fontWeight: "800" },
   zoomBox: { position: "absolute", right: 10, top: 10, gap: 8 },
-  zoomBtn: { width: 36, height: 36, borderRadius: 12, borderWidth: 1,
+  zoomBtn: { width: 44, height: 44, borderRadius: 12, borderWidth: 1,
     alignItems: "center", justifyContent: "center", overflow: "hidden" },
   attribution: { position: "absolute", right: 8, bottom: 8,
     borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },

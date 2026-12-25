@@ -236,7 +236,8 @@ export default function Gmail() {
     return (
       <Pressable key={c.key} onPress={() => toggle(c)} disabled={disabled || busy !== null}
         style={[s.cand, disabled && s.candDisabled]}
-        accessibilityRole="checkbox" accessibilityState={{ checked, disabled }}>
+        accessibilityRole="checkbox" accessibilityState={{ checked, disabled }}
+        accessibilityLabel={`${displayItem(g.item, g.store, g.courier)}, ${g.courier}, ${STATUS_LABEL[g.status]}`}>
         <Ionicons name={disabled ? "checkmark-done-circle-outline"
             : checked ? "checkbox" : "square-outline"}
           size={26} color={checked && !disabled ? colors.accentIcon : colors.placeholder} />
@@ -264,7 +265,7 @@ export default function Gmail() {
   }
 
   return (
-    <ScrollView style={s.wrap} contentContainerStyle={{ padding: 20, paddingBottom: 64, width: "100%", maxWidth: 820, alignSelf: "center" }}>
+    <ScrollView style={s.wrap} contentContainerStyle={{ padding: 20, paddingBottom: 128, width: "100%", maxWidth: 820, alignSelf: "center" }}>
       <Text style={s.h}>Orders from Gmail</Text>
       <Text style={s.body}>Connect Gmail (read-only) and Dacovo finds shipping emails from
         Amazon, Flipkart, Myntra, Meesho, Delhivery, Blue Dart, DTDC and Ekart.
@@ -295,7 +296,10 @@ export default function Gmail() {
               ? <ActivityIndicator color={colors.onAccent} />
               : <Text style={s.btnT}>{candidates.length ? "Sync again" : "Sync now"}</Text>}
           </Pressable>
-          <Pressable style={s.btnGhost} onPress={disconnect} disabled={busy !== null}>
+          <Pressable style={[s.btnGhost, busy !== null && { opacity: 0.5 }]}
+            onPress={disconnect} disabled={busy !== null}
+            accessibilityRole="button" accessibilityLabel="Disconnect Gmail"
+            accessibilityState={{ disabled: busy !== null, busy: busy === "logout" }}>
             <Text style={s.btnGhostT}>{busy === "logout" ? "Disconnecting…" : "Disconnect Gmail"}</Text>
           </Pressable>
         </>
@@ -317,13 +321,16 @@ export default function Gmail() {
             {candidates.filter((c) => c.kind === "update").length} updates ·{" "}
             {selectedCount} selected</Text>
           <View style={s.reviewActions}>
-            <Pressable style={s.chip} onPress={selectActive} disabled={busy !== null}>
+            <Pressable style={s.chip} onPress={selectActive} disabled={busy !== null}
+              accessibilityRole="button" accessibilityLabel="Select active orders">
               <Text style={s.chipT}>Select active</Text>
             </Pressable>
-            <Pressable style={s.chip} onPress={clearSelection} disabled={busy !== null}>
+            <Pressable style={s.chip} onPress={clearSelection} disabled={busy !== null}
+              accessibilityRole="button" accessibilityLabel="Clear selection">
               <Text style={s.chipT}>Clear</Text>
             </Pressable>
-            <Pressable style={s.chip} onPress={cancelReview} disabled={busy !== null}>
+            <Pressable style={s.chip} onPress={cancelReview} disabled={busy !== null}
+              accessibilityRole="button" accessibilityLabel="Cancel review">
               <Text style={s.chipT}>Cancel</Text>
             </Pressable>
           </View>
@@ -337,14 +344,19 @@ export default function Gmail() {
               </View>
             );
           })}
-          <Pressable style={[s.btn, !selectedCount && s.btnDisabled]}
-            onPress={addSelected} disabled={!selectedCount || busy !== null}>
+          <Pressable style={[s.btn, (!selectedCount || busy !== null) && s.btnDisabled]}
+            onPress={addSelected} disabled={!selectedCount || busy !== null}
+            accessibilityRole="button"
+            accessibilityLabel={`Add selected ${selectedCount} orders`}
+            accessibilityState={{ disabled: !selectedCount || busy !== null, busy: busy === "add" }}>
             {busy === "add"
               ? <ActivityIndicator color={colors.onAccent} />
               : <Text style={s.btnT}>Add selected ({selectedCount})</Text>}
           </Pressable>
           {!!uncheckedNew.length && (
-            <Pressable style={s.btnGhost} onPress={skipUnchecked} disabled={busy !== null}>
+            <Pressable style={[s.btnGhost, busy !== null && { opacity: 0.5 }]}
+              onPress={skipUnchecked} disabled={busy !== null}
+              accessibilityRole="button" accessibilityLabel="Skip unticked orders and do not ask again">
               <Text style={s.btnGhostT}>
                 {busy === "skip" ? "Skipping…"
                   : `Skip these (${uncheckedNew.length}) — don't ask again`}</Text>
@@ -364,10 +376,10 @@ function makeStyles(c: ThemeColors) { return StyleSheet.create({
   card: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderRadius: 18, padding: 20, marginTop: 20, gap: 8 },
   statusLabel: { color: c.accentIcon, fontSize: 16, fontWeight: "800" },
   statusSub: { color: c.text, fontSize: 15, lineHeight: 22 },
-  btn: { backgroundColor: c.accent, borderRadius: 16, padding: 18, alignItems: "center", marginTop: 24 },
+  btn: { backgroundColor: c.accent, borderRadius: 16, padding: 18, minHeight: 56, justifyContent: "center", alignItems: "center", marginTop: 24 },
   btnDisabled: { opacity: 0.4 },
   btnT: { color: c.onAccent, fontWeight: "800", fontSize: 16 },
-  btnGhost: { borderWidth: 1, borderColor: c.borderStrong, borderRadius: 16, padding: 16, alignItems: "center", marginTop: 12 },
+  btnGhost: { borderWidth: 1, borderColor: c.borderStrong, borderRadius: 16, padding: 16, minHeight: 52, justifyContent: "center", alignItems: "center", marginTop: 12 },
   btnGhostT: { color: c.text, fontWeight: "700", fontSize: 15 },
   msg: { color: c.accentIcon, marginTop: 16, lineHeight: 21 },
   note: { color: c.textMuted, marginTop: 20, lineHeight: 20 },
@@ -376,10 +388,10 @@ function makeStyles(c: ThemeColors) { return StyleSheet.create({
   reviewSub: { color: c.textMuted, marginTop: 4 },
   reviewActions: { flexDirection: "row", gap: 8, marginTop: 14, flexWrap: "wrap" },
   chip: { borderWidth: 1, borderColor: c.borderStrong, borderRadius: 999,
-    paddingHorizontal: 14, paddingVertical: 8 },
+    paddingHorizontal: 14, minHeight: 44, justifyContent: "center" },
   chipT: { color: c.text, fontWeight: "700", fontSize: 13 },
   sectionH: { color: c.text, fontWeight: "800", fontSize: 15, marginTop: 20, marginBottom: 8 },
-  cand: { flexDirection: "row", alignItems: "center", gap: 12,
+  cand: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 76,
     backgroundColor: c.surface, borderWidth: 1, borderColor: c.border,
     borderRadius: 16, padding: 14, marginBottom: 10 },
   candDisabled: { opacity: 0.55 },

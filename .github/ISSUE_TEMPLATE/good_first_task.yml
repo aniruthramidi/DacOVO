@@ -1,0 +1,45 @@
+name: Good first task
+description: A small, beginner-friendly task for a new contributor
+title: "[Good first task] "
+labels: ["good first issue", "help wanted"]
+body:
+  - type: textarea
+    id: task
+    attributes:
+      label: Task
+      description: One small, clear task. Link docs/GOOD_FIRST_ISSUES.md if it comes from there.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope and files
+      description: Which files to touch, and what is out of scope.
+      placeholder: "Files: src/lib/… · Out of scope: …"
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: How a reviewer knows it is done (checks to run, behaviour to see).
+      placeholder: |
+        - [ ] …
+        - [ ] npx tsc --noEmit && npx expo lint pass
+    validations:
+      required: true
+  - type: dropdown
+    id: category
+    attributes:
+      label: Roadmap category
+      options:
+        - Core Tracking
+        - Import
+        - Delivery Help
+        - Shipping / Sending
+        - Sharing / Family
+        - AI / Smart
+        - Business
+        - Platform / Scale
+    validations:
+      required: true

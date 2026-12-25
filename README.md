@@ -40,9 +40,9 @@ see [CHANGELOG.md](CHANGELOG.md) and
 | Platform | Link |
 |---|---|
 | 🌐 Web / PWA (any phone) | [**Open Xkargo**](https://trackly-pwa.vercel.app) |
-| 🤖 Android | [**Xkargo.apk**](https://github.com/aniruthramidi/XkargO/releases/download/v1.0.0/Xkargo.apk) |
-| 🍎 iPhone / iPad | [**Xkargo.ipa**](https://github.com/aniruthramidi/XkargO/releases/download/v1.0.0/Xkargo.ipa) |
-| 🎬 iOS install tutorial | [**Watch the video**](https://github.com/aniruthramidi/XkargO/releases/download/v1.0.0/xkargo-ipa-install-tutorial-screenrec.mp4) |
+| 🤖 Android | [**Xkargo.apk**](https://github.com/aniruthramidi/XkargO/releases/download/v1.1.0/Xkargo.apk) |
+| 🍎 iPhone / iPad | [**Xkargo.ipa**](https://github.com/aniruthramidi/XkargO/releases/download/v1.1.0/Xkargo.ipa) |
+| 🎬 iOS install tutorial | [**Watch the video**](https://github.com/aniruthramidi/XkargO/releases/download/v1.1.0/xkargo-ipa-install-tutorial-screenrec.mp4) |
 
 ## Install
 
@@ -54,7 +54,7 @@ see [CHANGELOG.md](CHANGELOG.md) and
 - **iOS IPA:** the IPA is unsigned, so install it with AltStore/SideStore
   using your own Apple ID (refreshes every 7 days). Full step-by-step:
   [detailed IPA guide](docs/DOWNLOAD.md#-ios--install-the-ipa-detailed-guide)
-  or watch the [tutorial video](https://github.com/aniruthramidi/XkargO/releases/download/v1.0.0/xkargo-ipa-install-tutorial-screenrec.mp4).
+  or watch the [tutorial video](https://github.com/aniruthramidi/XkargO/releases/download/v1.1.0/xkargo-ipa-install-tutorial-screenrec.mp4).
 
 More detail: [docs/DOWNLOAD.md](docs/DOWNLOAD.md) ·
 Support: [Discord](https://discord.gg/AHTXnRV5Xb) ·
@@ -66,13 +66,17 @@ Support: [Discord](https://discord.gg/AHTXnRV5Xb) ·
 - **Backend:** FastAPI (Python), hosted on Vercel
 - **Database:** Supabase Postgres
 
-## Adding new features
+## Contribute
 
-Ideas and bug reports are welcome — open an
-[issue](https://github.com/aniruthramidi/XkargO/issues) or ask on
-[Discord](https://discord.gg/AHTXnRV5Xb).
+Contributors welcome — start here:
 
-Want to build a feature yourself?
+- 🟢 [Good first issues](docs/GOOD_FIRST_ISSUES.md) — 10 beginner tasks
+- 📖 [Contributing guide](CONTRIBUTING.md) — setup, branches, checks, credit
+- 🗺️ [Roadmap](docs/ROADMAP.md) — project structure and what's next
+- 💬 [Discord](https://discord.gg/AHTXnRV5Xb) — questions and ideas
+- 🐛 [Issues](https://github.com/aniruthramidi/XkargO/issues) — bugs and features
+
+Quick start:
 
 ```bash
 git clone https://github.com/aniruthramidi/XkargO.git
@@ -81,24 +85,7 @@ npm install --legacy-peer-deps
 npx expo start -c        # scan the QR code with Expo Go
 ```
 
-Backend (optional, the app uses the live one by default):
-
-```bash
-cd backend
-pip install -r requirements.txt
-uvicorn app.main:app --reload
-```
-
-Keep changes small and focused, match the existing style, and check your work
-before opening a pull request:
-
-```bash
-npx tsc --noEmit && npx expo lint
-cd backend && python -m pytest
-```
-
-See the [roadmap](docs/ROADMAP.md) for the project structure, what's built,
-and what's next.
+Ask before building a big feature. Keep changes small, no clutter.
 
 ## Licence
 

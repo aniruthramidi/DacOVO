@@ -1,0 +1,42 @@
+name: Feature request
+description: Suggest a new feature or improvement
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+      description: The user pain first, then your idea.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: How should it work? Keep it simple — no clutter.
+    validations:
+      required: true
+  - type: dropdown
+    id: category
+    attributes:
+      label: Roadmap category
+      description: See docs/ROADMAP.md
+      options:
+        - Core Tracking
+        - Import
+        - Delivery Help
+        - Shipping / Sending
+        - Sharing / Family
+        - AI / Smart
+        - Business
+        - Platform / Scale
+        - Not sure
+    validations:
+      required: true
+  - type: checkboxes
+    id: build
+    attributes:
+      label: Building it
+      options:
+        - label: I want to build this myself (please approve scope first)

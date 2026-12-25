@@ -1,0 +1,35 @@
+name: Bug report
+description: Something in Xkargo is broken
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, what actually happened.
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Platform and version
+      description: "PWA / Android APK / iOS IPA, app version (Settings → About), phone model"
+      placeholder: "PWA, v1.2.0, iPhone 13"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open …
+        2. Tap …
+        3. See …
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots or extra detail
+      description: Attach screenshots if helpful. Never include real tracking IDs, emails, addresses, or secrets.

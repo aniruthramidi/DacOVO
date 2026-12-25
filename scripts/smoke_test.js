@@ -115,14 +115,32 @@ check("dock is stationary with five items", () => {
     assert.ok(dock.includes(`label: "${label}"`), `dock missing ${label}`);
   }
   assert.ok(dock.includes("DOCK_CLEARANCE = 128"));
-  // Dock is always liquid glass: forced blur + translucent fill.
-  assert.ok(dock.includes("<GlassBackdrop force />"), "dock glass forced");
+  // Dock is always liquid glass: blur + translucent fill.
+  assert.ok(dock.includes("<GlassBackdrop />"), "dock glass backdrop");
   assert.ok(dock.includes("rgba(22,26,30,0.55)"), "translucent dark fill");
   assert.ok(dock.includes("rgba(255,255,255,0.55)"), "translucent light fill");
   const glass = fs.readFileSync(
     path.join(root, "src/components/Glass.tsx"), "utf8");
-  assert.ok(glass.includes("BlurView") && glass.includes("force"),
-    "real blur backdrop");
+  assert.ok(glass.includes("BlurView"), "real blur backdrop");
+  assert.ok(!glass.includes("force"), "no glass on/off switch left");
+  // Liquid Glass toggle removed entirely; glass always on surfaces.
+  const settings = fs.readFileSync(
+    path.join(root, "src/app/settings.tsx"), "utf8");
+  const theme = fs.readFileSync(
+    path.join(root, "src/lib/theme.tsx"), "utf8");
+  assert.ok(!settings.includes('accessibilityLabel="Liquid Glass"'),
+    "no Liquid Glass toggle in Settings");
+  assert.ok(settings.includes("Liquid Glass is always on"));
+  for (const dead of ["liquidGlass", "setLiquidGlass", "GLASS_KEY",
+      "trackly.liquidGlass"]) {
+    assert.ok(!theme.includes(dead) && !settings.includes(dead),
+      `dead glass setting code: ${dead}`);
+  }
+  assert.ok(theme.includes("Liquid Glass is always on"));
+  assert.ok(theme.includes('surface: "rgba(24,28,32,0.55)"'),
+    "translucent glass surfaces");
+  assert.ok(theme.includes('surface: "rgba(255,255,255,0.55)"'),
+    "translucent light glass surfaces");
 });
 
 // Select invariants: select-all selects exactly the shown parcels,

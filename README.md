@@ -51,7 +51,7 @@
   iPhone Shortcut guide); replay any time from Settings.
 - 🤖 **Dacovo AI** — on-device delivery estimate and delay risk.
 - 🎨 **Your look** — Light / Dark / AMOLED black, 10 accent colours,
-  Liquid Glass toggle.
+  always-on Liquid Glass.
 - 🧰 **More tools (v1.4.0)** — searchable Account hub + contextual
   parcel actions: Gmail periodic review queue, push registration,
   cloud sync, agent call/WhatsApp, drop points/lockers, proof of

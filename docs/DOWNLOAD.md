@@ -241,7 +241,7 @@ the full Dacovo experience on Android too.
 | ⏱️ **Standard ETA** | "Arriving today / tomorrow / in 3–5 days", same format everywhere |
 | 🤖 **Dacovo AI** | On-device delivery window + delay risk, learns from your delivered parcels |
 | 🔔 **Hourly refresh** | Checks couriers every hour, notifies only when something actually changes |
-| 🎨 **Your look** | Light / Dark / AMOLED Black, 10 accent colours, optional Liquid Glass |
+| 🎨 **Your look** | Light / Dark / AMOLED Black, 10 accent colours, always-on Liquid Glass |
 | 🔒 **Private by design** | Your parcels are yours — other users can't see them, even by guessing IDs |
 
 ---

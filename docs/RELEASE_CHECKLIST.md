@@ -27,7 +27,7 @@
 - [x] User isolation + IDOR tests, session rotation on login
 - [x] Dacovo AI on-device delivery/delay prediction (no external AI)
 - [x] Support: Discord linked; WhatsApp link still to add
-- [x] Liquid Glass toggle, 10 accent colours, AMOLED
+- [x] always-on Liquid Glass, 10 accent colours, AMOLED
 
 - [x] Free distribution prep: PWA (manifest/icons/service worker,
       `public/`, `src/app/+html.tsx`, root `vercel.json`), web

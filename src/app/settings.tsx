@@ -26,8 +26,7 @@ const THEME_OPTIONS:
 ];
 
 export default function Settings() {
-  const { colors, preference, setPreference, accent, setAccent,
-    liquidGlass, setLiquidGlass } = useTheme();
+  const { colors, preference, setPreference, accent, setAccent } = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const s = useMemo(() => makeStyles(colors), [colors]);
@@ -175,32 +174,10 @@ export default function Settings() {
           );
         })}
       </View>
-      <View style={s.card}>
-        <Pressable style={({ pressed }) => [s.row, pressed && s.rowPressed]}
-          onPress={() => setLiquidGlass(!liquidGlass)}
-          accessibilityRole="switch"
-          accessibilityState={{ checked: liquidGlass }}
-          accessibilityLabel="Liquid Glass">
-          <View style={s.iconBox}>
-            <Ionicons name="sparkles-outline" size={20}
-              color={colors.textSecondary} />
-          </View>
-          <View style={s.rowText}>
-            <Text style={s.rowLabel}>Liquid Glass</Text>
-            <Text style={s.rowSub}>
-              Translucent blur cards, drawer and capsules
-            </Text>
-          </View>
-          <Switch value={liquidGlass} onValueChange={setLiquidGlass}
-            accessibilityLabel="Liquid Glass" style={s.switch}
-            trackColor={{ true: colors.accent }}
-            thumbColor={liquidGlass ? colors.onAccent : undefined} />
-        </Pressable>
-      </View>
       <Text style={s.note}>Your choice is saved on this device and applied
-        everywhere in Dacovo. Liquid Glass stays off in AMOLED Black
-        (battery) and when Reduce Transparency is on; Android uses
-        translucency without live blur to keep scrolling smooth.</Text>
+        everywhere in Dacovo. Liquid Glass is always on — translucent
+        blur cards, drawer, capsules and dock in every theme (AMOLED
+        keeps its pure-black background).</Text>
 
       <Text style={s.section}>Accent colour</Text>
       <View style={s.card}>

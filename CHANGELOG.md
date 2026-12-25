@@ -4,6 +4,10 @@ All notable changes to Dacovo are listed here, newest first.
 
 ## v1.4.0 — Unreleased (PWA testing)
 
+- **Liquid Glass always on** — Settings toggle removed; translucent
+  blur surfaces and dock in every theme (AMOLED keeps pure-black
+  background). No setting to turn it off.
+
 - **Onboarding fills the screen** — every slide's blocks distribute
   top-to-bottom (no huge empty bottom); back is a plain red "<"
   chevron top-left on slides 2–4, Next/Finish full-width. Back

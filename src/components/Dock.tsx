@@ -45,7 +45,7 @@ export function Dock() {
       accessibilityRole="tablist"
       style={[s.wrap, { bottom: Math.max(insets.bottom, 10),
         // Always liquid glass: translucent fill + real blur behind,
-        // whatever the Liquid Glass setting / theme.
+        // in every theme.
         backgroundColor: scheme === "dark"
           ? "rgba(22,26,30,0.55)" : "rgba(255,255,255,0.55)",
         borderColor: scheme === "dark"
@@ -53,7 +53,7 @@ export function Dock() {
       {/* Clipped glass layer (separate so the raised Add button can
           still protrude above the bar). */}
       <View pointerEvents="none" style={s.glassLayer}>
-        <GlassBackdrop force />
+        <GlassBackdrop />
       </View>
       {ITEMS.map((item) => {
         const active = item.match.includes(pathname)

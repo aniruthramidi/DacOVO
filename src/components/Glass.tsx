@@ -6,12 +6,10 @@ import { useTheme } from "@/lib/theme";
  * Liquid Glass backdrop: real blur (iOS/web; Android SDK 31+ native
  * blur, translucent fallback below). Render inside a container with
  * overflow:"hidden" and a border radius; content goes after it.
- * Normally follows the user's Liquid Glass setting; `force` keeps it
- * always on (the dock is always liquid glass).
+ * Liquid Glass is always on — no setting.
  */
-export function GlassBackdrop({ force = false }: { force?: boolean }) {
-  const { glass, scheme } = useTheme();
-  if (!glass && !force) return null;
+export function GlassBackdrop() {
+  const { scheme } = useTheme();
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <BlurView intensity={60}

@@ -94,7 +94,10 @@ function CubeRoute() {
 /** Animated first-launch onboarding (also replayable from Settings).
  * Steps: welcome cube route → Gmail auto-import → theme/accent live
  * preview → message auto-import (Android permission / iPhone
- * Shortcut guide). Skip/Back (red accent)/Next/Finish; persisted. */
+ * Shortcut guide). Back is a plain red "<" chevron top-left on
+ * slides 2-4 (no circle); Skip top-right; Next/Finish full-width at
+ * the bottom. Each slide fills the full height, blocks distributed
+ * top-to-bottom — no empty bottom half. Persisted. */
 export function Onboarding({ onDone }: { onDone: () => void }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -111,9 +114,10 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
     card: { backgroundColor: colors.surface, borderWidth: 1,
       borderColor: colors.border, borderRadius: 18, padding: 16,
       gap: 10 },
-    // One even rhythm on every slide: 20 between blocks, 8 inside a
-    // heading group, 12 inside a labelled picker group.
-    slide: { gap: 20 },
+    // Fill the whole height on every slide: blocks distributed
+    // top-to-bottom (space-between, min 20 gap) so there is never a
+    // huge empty bottom; 8 inside a heading group, 12 in a picker.
+    slide: { flex: 1, gap: 20, justifyContent: "space-between" },
     head: { gap: 8 },
     group: { gap: 12 },
     label: { color: colors.text, fontWeight: "800", fontSize: 14 },
@@ -136,7 +140,16 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
       <View style={{ flexDirection: "row", alignItems: "center",
         justifyContent: "space-between", maxWidth: 720, width: "100%",
         alignSelf: "center" }}>
-        <DacovoLogo size={40} accent={colors.accent} />
+        {step > 0 ? (
+          <Pressable onPress={() => setStep(step - 1)} hitSlop={8}
+            accessibilityRole="button" accessibilityLabel="Back"
+            style={({ pressed }) => ({ width: 44, height: 44,
+              alignItems: "flex-start", justifyContent: "center",
+              opacity: pressed ? 0.55 : 1 })}>
+            <Ionicons name="chevron-back" size={32}
+              color={colors.danger} />
+          </Pressable>
+        ) : <DacovoLogo size={40} accent={colors.accent} />}
         <Pressable onPress={() => finish(true)} hitSlop={10}
           accessibilityRole="button" accessibilityLabel="Skip onboarding"
           style={({ pressed }) => ({ padding: 8,
@@ -151,7 +164,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         contentContainerStyle={{ maxWidth: 720, width: "100%",
           alignSelf: "center", flexGrow: 1,
           paddingTop: 20, paddingBottom: 24 }}>
-        <FadeIn key={step}>
+        <FadeIn key={step} style={{ flex: 1 }}>
           {step === 0 && (
           <View style={s.slide}>
             <CubeRoute />
@@ -355,31 +368,10 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
                 : colors.border }} />
           ))}
         </View>
-        <View style={{ flexDirection: "row", gap: 12,
-          alignItems: "center" }}>
-          {step > 0 ? (
-            <Pressable onPress={() => setStep(step - 1)} hitSlop={6}
-              accessibilityRole="button" accessibilityLabel="Back"
-              style={({ pressed }) => ({
-                width: 52, height: 52, borderRadius: 26,
-                alignItems: "center", justifyContent: "center",
-                borderWidth: 1.5, borderColor: colors.danger,
-                backgroundColor: `${colors.danger}1F`,
-                opacity: pressed ? 0.65 : 1,
-              })}>
-              <Ionicons name="arrow-back" size={22} color={colors.danger} />
-              <View style={{ position: "absolute", top: 8, right: 10,
-                width: 7, height: 7, borderRadius: 4,
-                backgroundColor: colors.danger }} />
-            </Pressable>
-          ) : <View style={{ width: 52 }} />}
-          <View style={{ flex: 1 }}>
-            <Btn label={last ? "Finish" : "Next"}
-              icon={last ? "checkmark-circle-outline"
-                : "arrow-forward-circle-outline"}
-              onPress={() => last ? finish(false) : setStep(step + 1)} />
-          </View>
-        </View>
+        <Btn label={last ? "Finish" : "Next"}
+          icon={last ? "checkmark-circle-outline"
+            : "arrow-forward-circle-outline"}
+          onPress={() => last ? finish(false) : setStep(step + 1)} />
       </View>
     </View>
   );

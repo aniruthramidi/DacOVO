@@ -3,6 +3,7 @@ import { usePathname, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "@/lib/theme";
+import { GlassBackdrop } from "@/components/Glass";
 
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
 const ITEMS: { label: string; icon: IconName; href: string; match: string[] }[] = [
@@ -20,7 +21,7 @@ const ITEMS: { label: string; icon: IconName; href: string; match: string[] }[] 
 export const DOCK_HEIGHT = 68;
 export const DOCK_CLEARANCE = 128;
 
-/** Bottom dock: Home · Import · Add/Scan (center) · Shipping · Account.
+/** Bottom dock (always liquid glass): Home · Import · Add/Scan (center) · Shipping · Account.
  * Center long-press = Scan.
  *
  * Stationary by construction:
@@ -37,13 +38,23 @@ export function Dock() {
   const pathname = usePathname();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   if (pathname === "/share") return null;
   return (
     <View
       accessibilityRole="tablist"
       style={[s.wrap, { bottom: Math.max(insets.bottom, 10),
-        backgroundColor: colors.surface, borderColor: colors.border }]}>
+        // Always liquid glass: translucent fill + real blur behind,
+        // whatever the Liquid Glass setting / theme.
+        backgroundColor: scheme === "dark"
+          ? "rgba(22,26,30,0.55)" : "rgba(255,255,255,0.55)",
+        borderColor: scheme === "dark"
+          ? "rgba(255,255,255,0.20)" : "rgba(0,0,0,0.12)" }]}>
+      {/* Clipped glass layer (separate so the raised Add button can
+          still protrude above the bar). */}
+      <View pointerEvents="none" style={s.glassLayer}>
+        <GlassBackdrop force />
+      </View>
       {ITEMS.map((item) => {
         const active = item.match.includes(pathname)
           || (item.label === "Home" && pathname.startsWith("/parcel"));
@@ -59,7 +70,8 @@ export function Dock() {
             style={({ pressed }) => [s.item, pressed && { opacity: 0.65 }]}>
             <View style={[center ? s.center : s.iconWrap,
               center && { backgroundColor: colors.accent },
-              !center && active && { backgroundColor: colors.surfaceAlt }]}>
+              !center && active && { backgroundColor: scheme === "dark"
+                ? "rgba(255,255,255,0.14)" : "rgba(0,0,0,0.07)" }]}>
               <Ionicons name={item.icon} size={center ? 26 : 22}
                 color={center ? colors.onAccent
                   : active ? colors.accentIcon : colors.textMuted} />
@@ -88,6 +100,8 @@ const s = StyleSheet.create({
     shadowColor: "#000", shadowOpacity: 0.18, shadowRadius: 16,
     shadowOffset: { width: 0, height: 6 }, elevation: 10, zIndex: 50,
   },
+  glassLayer: { position: "absolute", top: 0, left: 0, right: 0,
+    bottom: 0, borderRadius: 24, overflow: "hidden" },
   item: { flex: 1, alignItems: "center", gap: 3, minHeight: 52,
     justifyContent: "center" },
   iconWrap: { width: 44, height: 30, borderRadius: 999,

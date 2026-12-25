@@ -115,6 +115,14 @@ check("dock is stationary with five items", () => {
     assert.ok(dock.includes(`label: "${label}"`), `dock missing ${label}`);
   }
   assert.ok(dock.includes("DOCK_CLEARANCE = 128"));
+  // Dock is always liquid glass: forced blur + translucent fill.
+  assert.ok(dock.includes("<GlassBackdrop force />"), "dock glass forced");
+  assert.ok(dock.includes("rgba(22,26,30,0.55)"), "translucent dark fill");
+  assert.ok(dock.includes("rgba(255,255,255,0.55)"), "translucent light fill");
+  const glass = fs.readFileSync(
+    path.join(root, "src/components/Glass.tsx"), "utf8");
+  assert.ok(glass.includes("BlurView") && glass.includes("force"),
+    "real blur backdrop");
 });
 
 // Select invariants: select-all selects exactly the shown parcels,
@@ -328,14 +336,16 @@ check("auto-import native + plugin + UI wired, off by default", () => {
   ]);
 });
 
-// Back buttons: red accent, every non-home route, home = hamburger.
-check("red back button on all non-home routes", () => {
+// Back buttons: plain red "<" chevron, no circle, every non-home route.
+check("plain chevron back on all non-home routes", () => {
   const read = (f) => fs.readFileSync(path.join(root, f), "utf8");
   const btn = read("src/components/BackButton.tsx");
   const layout = read("src/app/_layout.tsx");
   const parcel = read("src/app/parcel/[id].tsx");
   assert.ok(btn.includes("colors.danger"), "red accent");
-  assert.ok(btn.includes('name="arrow-back"'));
+  assert.ok(btn.includes('name="chevron-back"'), "just a < chevron");
+  assert.ok(!btn.includes("borderWidth") && !btn.includes("borderRadius"),
+    "no circle/ring around back");
   assert.ok(btn.includes('accessibilityLabel="Back"'));
   assert.ok(btn.includes("router.navigate(\"/\")"), "fallback home");
   assert.ok(layout.includes("headerLeft: () => <BackButton />"),
@@ -390,6 +400,14 @@ check("animated onboarding first launch + replay", () => {
   assert.ok(comp.includes("IPHONE_SHORTCUT_STEPS"), "iPhone guide");
   assert.ok(comp.includes("Skip onboarding"));
   assert.ok(comp.includes("colors.danger"), "red back accent");
+  assert.ok(comp.includes('name="chevron-back"'), "onboarding plain <");
+  assert.ok(comp.includes("step > 0 ? ("), "back top-left slides 2-4");
+  assert.ok(!comp.includes('name="arrow-back"'), "no circled back");
+  // Slides fill the full height, distributed — no empty bottom half.
+  assert.ok(comp.includes('justifyContent: "space-between"'),
+    "slide blocks distributed top-to-bottom");
+  assert.ok(comp.includes("<FadeIn key={step} style={{ flex: 1 }}>"),
+    "slide fills scroll height");
   assert.ok(comp.includes('"Finish"') && comp.includes('"Next"'));
   assert.ok(lib.includes("dacovo.onboarding.v1"), "persisted");
   assert.ok(lib.includes("saveOnboardingDone"));
@@ -411,7 +429,7 @@ check("animated onboarding first launch + replay", () => {
   // each step is a gapped column, headings grouped, pickers labelled.
   assert.ok((comp.match(/style=\{s\.slide\}/g) || []).length === 4,
     "all 4 slides use the even-gap column");
-  assert.ok(comp.includes("slide: { gap: 20 }"));
+  assert.ok(comp.includes("slide: { flex: 1, gap: 20,"));
   assert.ok(comp.includes('flexBasis: "47%"'),
     "theme picker is an even 2x2 grid");
   assert.ok(comp.includes('width: "18%"') && comp.includes("rowGap: 16"),

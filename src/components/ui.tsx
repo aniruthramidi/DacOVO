@@ -1,12 +1,12 @@
 import { ReactNode, useEffect, useMemo, useState } from "react";
-import { AccessibilityInfo, ActivityIndicator, Animated, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { AccessibilityInfo, ActivityIndicator, Animated, Platform, Pressable, StyleSheet, Text, TextInput, View, ViewStyle } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { SPACING, ThemeColors, useTheme } from "@/lib/theme";
 
 /** Shared UI kit — one spacing scale, one colour system (accent +
  * black/white/grey), native-driver animations for a 120fps feel. */
 
-export function FadeIn({ children, delay = 0 }: { children: ReactNode; delay?: number }) {
+export function FadeIn({ children, delay = 0, style }: { children: ReactNode; delay?: number; style?: ViewStyle }) {
   const [anim] = useState(() => new Animated.Value(0));
   useEffect(() => {
     let a: Animated.CompositeAnimation | undefined;
@@ -26,8 +26,8 @@ export function FadeIn({ children, delay = 0 }: { children: ReactNode; delay?: n
     }
     return () => { live = false; a?.stop(); };
   }, [anim, delay]);
-  return <Animated.View style={{ opacity: anim,
-    transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] }}>
+  return <Animated.View style={[style, { opacity: anim,
+    transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] }]}>
     {children}</Animated.View>;
 }
 

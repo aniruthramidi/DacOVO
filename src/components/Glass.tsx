@@ -1,24 +1,26 @@
-import { Platform, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { BlurView } from "expo-blur";
 import { useTheme } from "@/lib/theme";
 
 /**
- * Liquid Glass backdrop: real blur on iOS, translucent surface only on
- * Android (live blur there costs frames; the theme already makes
- * surfaces translucent). Render inside a container with
+ * Liquid Glass backdrop: real blur (iOS/web; Android SDK 31+ native
+ * blur, translucent fallback below). Render inside a container with
  * overflow:"hidden" and a border radius; content goes after it.
+ * Normally follows the user's Liquid Glass setting; `force` keeps it
+ * always on (the dock is always liquid glass).
  */
-export function GlassBackdrop() {
+export function GlassBackdrop({ force = false }: { force?: boolean }) {
   const { glass, scheme } = useTheme();
-  if (!glass) return null;
-  if (Platform.OS !== "ios") {
-    return <View pointerEvents="none" style={[StyleSheet.absoluteFill,
-      { backgroundColor: scheme === "dark"
-          ? "rgba(255,255,255,0.04)" : "rgba(255,255,255,0.25)" }]} />;
-  }
+  if (!glass && !force) return null;
   return (
-    <BlurView pointerEvents="none" intensity={55}
-      tint={scheme === "dark" ? "dark" : "light"}
-      style={StyleSheet.absoluteFill} />
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <BlurView intensity={60}
+        tint={scheme === "dark" ? "dark" : "light"}
+        blurMethod="dimezisBlurViewSdk31Plus"
+        style={StyleSheet.absoluteFill} />
+      <View style={[StyleSheet.absoluteFill, {
+        backgroundColor: scheme === "dark"
+          ? "rgba(255,255,255,0.05)" : "rgba(255,255,255,0.22)" }]} />
+    </View>
   );
 }

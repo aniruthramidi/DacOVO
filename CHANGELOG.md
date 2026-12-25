@@ -4,6 +4,12 @@ All notable changes to Dacovo are listed here, newest first.
 
 ## v1.4.0 — Unreleased (PWA testing)
 
+- **Onboarding fills the screen** — every slide's blocks distribute
+  top-to-bottom (no huge empty bottom); back is a plain red "<"
+  chevron top-left on slides 2–4, Next/Finish full-width. Back
+  everywhere is now just "<" with no circle/ring. The bottom dock is
+  always liquid glass (translucent + real blur).
+
 - **Terms + Privacy updated (25 Dec 2026)** — docs, in-app legal,
   hosted HTML and store copy synced for Gmail periodic review,
   Android notification auto-import, cloud sync, push, seller API/

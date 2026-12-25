@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert } from "@/lib/alert";
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { applyShip24, COURIERS, etaFor, loadParcels, makeTimeline,
   normalizeTrackingId, Parcel, saveParcels, unblockTrackingId } from "@/lib/parcels";
@@ -10,7 +10,8 @@ import { ThemeColors, useTheme } from "@/lib/theme";
 import { confidenceLabel, STRONG_CONFIDENCE, suggestCouriers } from "@/lib/courierSuggest";
 
 export default function Add() {
-  const [trackingId, setTrackingId] = useState("");
+  const params = useLocalSearchParams<{ trackingId?: string }>();
+  const [trackingId, setTrackingId] = useState(params.trackingId ?? "");
   const [courier, setCourier] = useState("Delhivery");
   const [pickerOpen, setPickerOpen] = useState(false);
   const [partnerSearch, setPartnerSearch] = useState("");
@@ -93,6 +94,11 @@ export default function Add() {
         autoCapitalize="characters" autoCorrect={false} editable={!busy}
         maxLength={50} accessibilityLabel="Tracking ID"
         returnKeyType="done" onSubmitEditing={save} />
+      <Pressable style={s.scanBtn} onPress={() => router.push("/scan")}
+        accessibilityRole="button" accessibilityLabel="Scan barcode or QR code">
+        <Ionicons name="barcode-outline" size={20} color={colors.accentIcon} />
+        <Text style={s.scanT}>Scan barcode / QR</Text>
+      </Pressable>
       <Text style={s.label}>Shipping partner</Text>
       <Pressable style={s.dropdown} disabled={busy} onPress={() => { setPartnerSearch(""); setPickerOpen(true); }}
         accessibilityRole="button" accessibilityLabel={`Shipping partner, ${courier}`}>
@@ -193,6 +199,8 @@ function makeStyles(c: ThemeColors) { return StyleSheet.create({
     borderBottomColor: c.border },
   optionT: { color: c.textSecondary, fontSize: 16 },
   optionTOn: { color: c.text, fontWeight: "800" },
+  scanBtn: { flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: c.border, borderRadius: 14, padding: 14, marginTop: 12, backgroundColor: c.surface },
+  scanT: { color: c.text, fontWeight: "700" },
   hint: { color: c.accentIcon, marginTop: 8, lineHeight: 19, fontSize: 13 },
   searchBox: { flexDirection: "row", alignItems: "center", gap: 8,
     backgroundColor: c.surfaceAlt, borderWidth: 1, borderColor: c.border,

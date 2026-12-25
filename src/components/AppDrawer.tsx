@@ -37,6 +37,8 @@ interface Item { label: string; sub?: string; icon: IconName; href: string }
 const ITEMS: Item[] = [
   { label: "Home", icon: "home-outline", href: "/" },
   { label: "Add parcel", icon: "add-circle-outline", href: "/add" },
+  { label: "Scan barcode", sub: "Barcode / QR tracking ID", icon: "barcode-outline", href: "/scan" },
+  { label: "Shipping estimator", sub: "Estimate courier cost", icon: "calculator-outline", href: "/estimate" },
   { label: "Connect Gmail", sub: "Account linking · review orders from email", icon: "mail-outline", href: "/gmail" },
   { label: "Settings", sub: "Appearance & parcels", icon: "settings-outline", href: "/settings" },
 ];
@@ -69,7 +71,7 @@ export function DrawerProvider({ children }: { children: ReactNode }) {
     else router.push(href as never);
   };
 
-  const version = Constants.expoConfig?.version ?? "1.1.0";
+  const version = Constants.expoConfig?.version ?? "1.2.0";
   const themeLabel = preference === "system" ? "System" : preference === "amoled" ? "AMOLED Black" : preference === "dark" ? "Dark" : "Light";
 
   return (

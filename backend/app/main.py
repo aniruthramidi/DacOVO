@@ -22,13 +22,13 @@ from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field, field_validator
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import db as _db, gmail, security, tracking
+from . import db as _db, gmail, security, shipping, tracking
 from .cities import CITIES, search_cities
 from .parser import parse_email
 
 COPYRIGHT = "© 2026 Aniruth Reddy. All rights reserved."
 # Integration/API docs are not public pages: no Swagger/ReDoc/OpenAPI.
-app = FastAPI(title="Xkargo", version="1.1.0", docs_url=None, redoc_url=None,
+app = FastAPI(title="Xkargo", version="1.2.0", docs_url=None, redoc_url=None,
               openapi_url=None)
 app.add_middleware(
     CORSMiddleware, allow_origins=security.cors_origins(),
@@ -59,6 +59,7 @@ _SAFE_PREFIXES = (
     "Gmail access expired", "Gmail connection is unavailable",
     "Live tracking is unavailable", "Select the courier",
     "Too many requests", "Please wait", "This sign-in link expired",
+    "Enter a valid pincode or city",
 )
 
 
@@ -261,6 +262,35 @@ def cities(q: str = "", limit: int = 20):
     return {"cities": search_cities(q[:60], max(1, min(limit, 50))),
             "total": len(CITIES)}
 
+
+
+class EstimateIn(BaseModel):
+    origin: str = Field(min_length=2, max_length=60)
+    destination: str = Field(min_length=2, max_length=60)
+    weight_kg: float = Field(gt=0, le=100)
+    length_cm: Optional[float] = Field(default=None, gt=0, le=300)
+    width_cm: Optional[float] = Field(default=None, gt=0, le=300)
+    height_cm: Optional[float] = Field(default=None, gt=0, le=300)
+    parcel_type: str = Field(default="standard", max_length=20)
+    cod: bool = False
+
+    @field_validator("parcel_type")
+    @classmethod
+    def _ptype(cls, v):
+        if v not in shipping.TYPE_MULT:
+            raise ValueError("parcel_type")
+        return v
+
+
+@app.post("/api/shipping/estimate")
+def shipping_estimate(payload: EstimateIn):
+    try:
+        return shipping.estimate(
+            payload.origin, payload.destination, payload.weight_kg,
+            payload.length_cm, payload.width_cm, payload.height_cm,
+            payload.parcel_type, payload.cod)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
 
 # --- session helpers ---------------------------------------------------------
 def _gmail_sid(request: Request):

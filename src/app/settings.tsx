@@ -29,7 +29,7 @@ export default function Settings() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const s = useMemo(() => makeStyles(colors), [colors]);
-  const version = Constants.expoConfig?.version ?? "1.1.0";
+  const version = Constants.expoConfig?.version ?? "1.2.0";
   const [parcelCount, setParcelCount] = useState<number | null>(null);
   const [clearMsg, setClearMsg] = useState("");
   const [privacyMsg, setPrivacyMsg] = useState("");

@@ -1,0 +1,154 @@
+import { useMemo, useState } from "react";
+import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { estimateShipping, Estimate } from "@/lib/shipping";
+import { ThemeColors, useTheme } from "@/lib/theme";
+
+const TYPES = [
+  { id: "document", label: "Document" },
+  { id: "standard", label: "Standard" },
+  { id: "fragile", label: "Fragile" },
+] as const;
+
+export default function EstimateScreen() {
+  const [origin, setOrigin] = useState("");
+  const [destination, setDestination] = useState("");
+  const [weight, setWeight] = useState("1");
+  const [dims, setDims] = useState(["", "", ""]);
+  const [type, setType] = useState<(typeof TYPES)[number]["id"]>("standard");
+  const [cod, setCod] = useState(false);
+  const [result, setResult] = useState<Estimate | null>(null);
+  const [err, setErr] = useState("");
+  const { colors } = useTheme();
+  const s = useMemo(() => makeStyles(colors), [colors]);
+
+  function run() {
+    const w = parseFloat(weight);
+    if (!origin.trim() || !destination.trim()) { setErr("Enter from and to — pincode or city."); return; }
+    if (!Number.isFinite(w) || w <= 0 || w > 100) { setErr("Weight must be 0.1–100 kg."); return; }
+    const [l, wd, h] = dims.map((d) => parseFloat(d) || undefined);
+    if (dims.some((d) => d.trim()) && (!l || !wd || !h)) {
+      setErr("Fill all three dimensions, or leave them empty."); return;
+    }
+    try {
+      setErr("");
+      setResult(estimateShipping({ origin, destination, weightKg: w,
+        lengthCm: l, widthCm: wd, heightCm: h, parcelType: type, cod }));
+    } catch (e) {
+      setResult(null);
+      setErr(e instanceof Error ? e.message : "Could not estimate. Check the places.");
+    }
+  }
+
+  return (
+    <ScrollView style={s.wrap} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+      <Text style={s.sub}>Compare estimated courier prices before you send.</Text>
+      <View style={s.row}>
+        <View style={{ flex: 1 }}>
+          <Text style={s.label}>From</Text>
+          <TextInput style={s.input} value={origin} onChangeText={setOrigin}
+            placeholder="Pincode or city" placeholderTextColor={colors.placeholder}
+            autoCorrect={false} accessibilityLabel="From pincode or city" />
+        </View>
+        <Ionicons name="arrow-forward" size={20} color={colors.textMuted} style={{ marginTop: 52 }} />
+        <View style={{ flex: 1 }}>
+          <Text style={s.label}>To</Text>
+          <TextInput style={s.input} value={destination} onChangeText={setDestination}
+            placeholder="Pincode or city" placeholderTextColor={colors.placeholder}
+            autoCorrect={false} accessibilityLabel="To pincode or city" />
+        </View>
+      </View>
+      <Text style={s.label}>Weight (kg)</Text>
+      <TextInput style={s.input} value={weight} onChangeText={setWeight}
+        keyboardType="decimal-pad" placeholder="1" placeholderTextColor={colors.placeholder}
+        accessibilityLabel="Weight in kilograms" />
+      <Text style={s.label}>Size in cm — optional (L × W × H)</Text>
+      <View style={s.row}>
+        {["Length", "Width", "Height"].map((ph, i) => (
+          <TextInput key={ph} style={[s.input, { flex: 1 }]} value={dims[i]}
+            onChangeText={(v) => setDims(dims.map((d, j) => (j === i ? v : d)))}
+            keyboardType="decimal-pad" placeholder={ph}
+            placeholderTextColor={colors.placeholder} accessibilityLabel={`${ph} in centimetres`} />
+        ))}
+      </View>
+      <Text style={s.label}>Parcel type</Text>
+      <View style={s.row}>
+        {TYPES.map((t) => (
+          <Pressable key={t.id} onPress={() => setType(t.id)}
+            style={[s.chip, type === t.id && s.chipOn]} accessibilityRole="button"
+            accessibilityState={{ selected: type === t.id }}>
+            <Text style={[s.chipT, type === t.id && s.chipTOn]}>{t.label}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <View style={s.codRow}>
+        <Text style={s.codT}>Cash on delivery (COD)</Text>
+        <Switch value={cod} onValueChange={setCod} accessibilityLabel="Cash on delivery"
+          trackColor={{ true: colors.accent }} />
+      </View>
+      {!!err && <Text style={s.err} accessibilityLiveRegion="polite">{err}</Text>}
+      <Pressable style={s.btn} onPress={run} accessibilityRole="button"
+        accessibilityLabel="Estimate shipping cost">
+        <Text style={s.btnT}>Estimate cost</Text>
+      </Pressable>
+
+      {!!result && (
+        <View style={{ marginTop: 24 }}>
+          <Text style={s.resultH}>
+            {result.origin} → {result.destination} · {result.zone} · ~{result.distanceKm} km
+          </Text>
+          <Text style={s.resultSub}>
+            Chargeable weight {result.chargeableWeightKg} kg
+            {result.volumetricWeightKg > 0 ? ` (volumetric ${result.volumetricWeightKg} kg)` : ""}
+          </Text>
+          {result.results.map((r) => (
+            <View key={r.courier} style={s.card}>
+              <View style={{ flex: 1 }}>
+                <Text style={s.courier}>{r.courier}</Text>
+                <Text style={s.days}>{r.daysLow}–{r.daysHigh} days</Text>
+                <View style={s.badges}>
+                  {r.cheapest && <Text style={s.badge}>Cheapest</Text>}
+                  {r.fastest && <Text style={s.badge}>Fastest</Text>}
+                </View>
+              </View>
+              <Text style={s.price}>₹{r.priceLow}–₹{r.priceHigh}</Text>
+            </View>
+          ))}
+          <Text style={s.note}>{result.note}</Text>
+        </View>
+      )}
+    </ScrollView>
+  );
+}
+
+function makeStyles(c: ThemeColors) { return StyleSheet.create({
+  wrap: { flex: 1, backgroundColor: c.bg },
+  content: { padding: 20, paddingBottom: 48, width: "100%", maxWidth: 820, alignSelf: "center" },
+  sub: { color: c.textMuted, fontSize: 14 },
+  row: { flexDirection: "row", gap: 12, alignItems: "flex-start" },
+  label: { color: c.textSecondary, fontWeight: "700", marginTop: 18, marginBottom: 8 },
+  input: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.border,
+    borderRadius: 14, color: c.text, padding: 16, fontSize: 16 },
+  chip: { flex: 1, borderWidth: 1, borderColor: c.border, borderRadius: 999,
+    paddingVertical: 12, alignItems: "center", backgroundColor: c.surface },
+  chipOn: { backgroundColor: c.accent, borderColor: c.accent },
+  chipT: { color: c.textSecondary, fontWeight: "700" },
+  chipTOn: { color: c.onAccent },
+  codRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 22 },
+  codT: { color: c.text, fontSize: 16, fontWeight: "600" },
+  err: { color: c.danger, marginTop: 16 },
+  btn: { backgroundColor: c.accent, borderRadius: 16, padding: 18,
+    alignItems: "center", marginTop: 28 },
+  btnT: { color: c.onAccent, fontWeight: "800", fontSize: 16 },
+  resultH: { color: c.text, fontWeight: "800", fontSize: 16 },
+  resultSub: { color: c.textMuted, marginTop: 4, marginBottom: 12 },
+  card: { flexDirection: "row", alignItems: "center", backgroundColor: c.surface,
+    borderWidth: 1, borderColor: c.border, borderRadius: 16, padding: 16, marginBottom: 10 },
+  courier: { color: c.text, fontWeight: "800", fontSize: 16 },
+  days: { color: c.textMuted, marginTop: 2 },
+  badges: { flexDirection: "row", gap: 6, marginTop: 6 },
+  badge: { color: c.onAccent, backgroundColor: c.accent, fontSize: 11, fontWeight: "800",
+    paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, overflow: "hidden" },
+  price: { color: c.text, fontWeight: "800", fontSize: 17 },
+  note: { color: c.textMuted, fontSize: 12, lineHeight: 17, marginTop: 8 },
+}); }

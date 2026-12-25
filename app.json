@@ -2,22 +2,26 @@
   "expo": {
     "android": {
       "package": "com.aniruthreddy.trackly",
-      "versionCode": 2,
+      "versionCode": 3,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#000000"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.CAMERA"
+      ]
     },
     "backgroundColor": "#000000",
     "ios": {
       "bundleIdentifier": "com.aniruthreddy.trackly",
-      "buildNumber": "2",
+      "buildNumber": "3",
       "supportsTablet": true,
       "requireFullScreen": false,
       "infoPlist": {
         "CADisableMinimumFrameDurationOnPhone": true,
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSCameraUsageDescription": "Xkargo uses the camera only to scan parcel barcode/QR tracking IDs. Images are not uploaded."
       },
       "deploymentTarget": "17.0"
     },
@@ -42,12 +46,20 @@
           "icon": "./assets/icon.png",
           "color": "#00E5FF"
         }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Xkargo uses the camera only to scan parcel barcode/QR tracking IDs. Images are not uploaded.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
       ]
     ],
     "scheme": "trackly",
     "slug": "trackly",
     "userInterfaceStyle": "automatic",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "owner": "aniruthreddy",
     "icon": "./assets/icon.png",
     "web": {

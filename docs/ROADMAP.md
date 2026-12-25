@@ -35,7 +35,7 @@ Getting parcels in without typing — always asking before adding.
 
 - ✅ Gmail auto-import: finds shipping emails, review list, user approves
   what gets added (no flooding, no random orders)
-- 🔜 Barcode / QR scan of the tracking ID
+- ✅ Barcode / QR scan of the tracking ID (v1.2.0, PWA testing; release planned 2026-12-26)
 - 🔜 Screenshot import (OCR the tracking ID from an image)
 - 🔜 WhatsApp / SMS parcel import
 - 🔜 Voice add ("Track Delhivery 123…")
@@ -56,8 +56,8 @@ The last mile: money, OTPs, returns, and scams.
 
 From tracking parcels to sending them.
 
-- 🔜 Shipping cost estimator (from/to pincode, weight, dimensions)
-- 🔜 Compare couriers by price + speed
+- ✅ Shipping cost estimator (from/to pincode or city, weight, dimensions, COD; v1.2.0, PWA testing)
+- ✅ Compare couriers by estimated price + speed (in the estimator; live quotes later)
 - 🔜 Pincode serviceability check
 - 🔜 Book pickup / send a parcel
 - 🔜 Nearest courier office / drop point

@@ -31,6 +31,8 @@ function ThemedStack() {
           headerLeft: () => <HamburgerButton />,
         }} />
         <Stack.Screen name="add" options={{ title: "Add parcel" }} />
+        <Stack.Screen name="scan" options={{ title: "Scan barcode" }} />
+        <Stack.Screen name="estimate" options={{ title: "Shipping estimator" }} />
         <Stack.Screen name="parcel/[id]" options={{ title: "Parcel" }} />
         <Stack.Screen name="gmail" options={{ title: "Connect Gmail" }} />
         <Stack.Screen name="settings" options={{ title: "Settings" }} />

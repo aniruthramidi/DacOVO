@@ -2,6 +2,34 @@
 
 All notable changes to Xkargo are listed here, newest first.
 
+## v1.2.0 — Unreleased (planned 2026-12-26)
+
+In testing on the PWA; release planned tomorrow, not today.
+
+### Shipping cost estimator
+
+- New **Shipping estimator** (menu): from/to pincode or city, weight,
+  optional size (volumetric weight), parcel type and COD toggle.
+- Estimated price ranges + delivery days for Delhivery, Blue Dart,
+  DTDC, Ekart, India Post, Xpressbees and Shadowfax, with
+  **Cheapest** / **Fastest** badges.
+- Transparent local rate model (distance zones + 500 g slabs) —
+  clearly an estimate, not a live courier quote. Also available as
+  `POST /api/shipping/estimate` (validated, rate-limited).
+
+### Barcode / QR scan
+
+- New **Scan barcode** (menu, and on Add parcel): scan the label
+  barcode/QR, tracking ID fills in and the courier is auto-suggested.
+- Native apps use the camera (expo-camera); the PWA uses the browser
+  camera where supported, with scan-from-photo and paste fallbacks.
+- Privacy: scanning happens on-device only; camera images are never
+  uploaded or stored. Permission is asked only when you open Scan.
+
+### Version
+
+- App version 1.2.0 (Android versionCode 3, iOS build 3).
+
 ## v1.1.0 — 2026-12-25
 
 ### New order tracking page

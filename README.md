@@ -20,6 +20,9 @@
   anything. No random orders, no flooding.
 - 🔔 **Hourly updates** — checks couriers every hour and notifies you only
   when something actually changes.
+- 🧮 **Shipping estimator** — estimated courier prices (Cheapest/Fastest)
+  before you send. Estimate only, not a live quote.
+- 📷 **Barcode / QR scan** — scan a label to add a parcel; on-device only.
 - 🤖 **Xkargo AI** — on-device delivery estimate and delay risk.
 - 🎨 **Your look** — Light / Dark / AMOLED black, 10 accent colours,
   Liquid Glass toggle.
@@ -30,8 +33,9 @@
 
 **[⬇️ Download Xkargo — latest release](https://github.com/aniruthramidi/XkargO/releases/latest)**
 
-Current version: **v1.1.0** — see [CHANGELOG.md](CHANGELOG.md) and
-[release notes](docs/RELEASE_NOTES_v1.1.0.md).
+Current version: **v1.2.0** (in PWA testing; release planned 2026-12-26) —
+see [CHANGELOG.md](CHANGELOG.md) and
+[release notes](docs/RELEASE_NOTES_v1.2.0.md).
 
 | Platform | Link |
 |---|---|

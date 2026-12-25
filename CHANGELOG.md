@@ -4,6 +4,22 @@ All notable changes to Dacovo are listed here, newest first.
 
 ## v1.3.0 — Unreleased (PWA testing)
 
+- **Android SMS/WhatsApp auto-import (opt-in)** — native
+  NotificationListenerService (SMS apps + WhatsApp only, off by
+  default) with toggle + Notification-access deep link/status in
+  Import and Settings; delivery-only gate (courier/AWB/COD/delivery
+  OTP), personal/non-delivery messages ignored on-device, candidates
+  queued ask-before-add with dedupe + scam guard, delivery OTPs to
+  the encrypted vault, privacy disclosure in-app and in the privacy
+  policy. Expo config plugin (`withAutoImport`) regenerates the
+  native code on prebuild. iOS/PWA keep paste/share import with an
+  explanation (Apple/WhatsApp block message access). Needs a fresh
+  Android build; not available in Expo Go or the PWA.
+- **Visible back buttons** — red-accent ring/arrow/dot back button in
+  the header of every non-home route (accessible red per theme),
+  falling back Home on direct entry/refresh; parcel "Back to parcels"
+  matches.
+
 - **UX pass (all screens)** — Home parcel search, tappable stat cards,
   filter counts (Shipped now includes ordered/exception), visible
   Refresh button, sticky bulk-action bar above the dock, undo after

@@ -23,11 +23,17 @@
 - 🧮 **Shipping estimator** — estimated courier prices (Cheapest/Fastest)
   before you send. Live Shiprocket rates when pincode→pincode and `SHIPROCKET_EMAIL`/`SHIPROCKET_PASSWORD` are set in backend env; otherwise a clearly labelled estimate.
 - 📷 **Barcode / QR scan** — scan a label to add a parcel; on-device only.
-- 💬 **Import anything** — paste WhatsApp/SMS text (Dacovo cannot read
-  your messages automatically), screenshot OCR or web voice where the
-  device/browser supports it; Dacovo extracts the tracking ID
-  (animated) and asks before adding. Built-in **scam detector** for
-  fake delivery messages.
+- 💬 **Import anything** — paste WhatsApp/SMS text, screenshot OCR or
+  web voice where the device/browser supports it; Dacovo extracts the
+  tracking ID (animated) and asks before adding. Built-in **scam
+  detector** for fake delivery messages.
+- ⚡ **Android auto-import (opt-in)** — in the Android app, turn on
+  Import → Auto-import and grant Notification access: Dacovo then
+  checks SMS/WhatsApp delivery notifications on-device (courier,
+  AWB/tracking ID, COD, delivery OTP), ignores personal/non-delivery
+  messages, queues parcels for your approval (never adds silently)
+  and saves delivery OTPs to the encrypted vault. Off by default;
+  iOS/PWA use paste/share import (Apple/WhatsApp block message access).
 - 🛠 **Tools** — share tracking link (anyone with the link sees status;
   OTP/COD/address are never included), family sharing, COD reminder,
   returns, delivery calendar + price watch, courier ratings, address

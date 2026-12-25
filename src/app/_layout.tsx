@@ -1,11 +1,13 @@
 import { useEffect } from "react";
-import { KeyboardAvoidingView, Platform } from "react-native";
+import { AppState, KeyboardAvoidingView, Platform } from "react-native";
 import { Stack, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { ThemeProvider, useTheme } from "@/lib/theme";
 import { DrawerProvider, HamburgerButton } from "@/components/AppDrawer";
 import { AccountButton } from "@/components/AccountButton";
+import { BackButton } from "@/components/BackButton";
 import { Dock } from "@/components/Dock";
+import { processAutoImportQueue } from "@/lib/autoImport";
 // Importing refresh registers the hourly background task at top level.
 import { initNotifications, startForegroundScheduler } from "@/lib/refresh";
 
@@ -16,7 +18,15 @@ function ThemedStack() {
     const stopNotifications = initNotifications((parcelId) =>
       router.push(`/parcel/${parcelId}`));
     const stopScheduler = startForegroundScheduler();
-    return () => { stopNotifications(); stopScheduler(); };
+    // Android auto-import: drain queued delivery notifications on
+    // launch and whenever the app returns to the foreground.
+    processAutoImportQueue().catch(() => {});
+    const appState = AppState.addEventListener("change", (state) => {
+      if (state === "active") processAutoImportQueue().catch(() => {});
+    });
+    return () => {
+      stopNotifications(); stopScheduler(); appState.remove();
+    };
     // Router identity is stable; run once on launch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -35,6 +45,10 @@ function ThemedStack() {
         gestureEnabled: true,
         headerTitleStyle: { fontWeight: "800", fontSize: 17 },
         headerBackTitle: "Back",
+        // Visible red-accent back button on every non-home route
+        // (Home overrides with the hamburger below).
+        headerBackVisible: false,
+        headerLeft: () => <BackButton />,
         headerRight: () => <AccountButton />,
       }}>
         <Stack.Screen name="index" options={{

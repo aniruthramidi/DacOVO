@@ -102,8 +102,9 @@ export default function Detail() {
             ? router.back() : router.navigate("/")}
           accessibilityRole="button"
           accessibilityLabel="Back to parcels"
-          style={({ pressed }) => [s.refresh, pressed && { opacity: 0.7 }]}>
-          <Text style={s.refreshT}>Back to parcels</Text>
+          style={({ pressed }) => [s.backBtn, pressed && { opacity: 0.7 }]}>
+          <Ionicons name="arrow-back" size={18} color={colors.danger} />
+          <Text style={s.backBtnT}>Back to parcels</Text>
         </Pressable>)}
     </View>);
   async function refresh() {
@@ -497,6 +498,11 @@ function makeStyles(c: ThemeColors) { return StyleSheet.create({
   refresh: { flexDirection: "row", gap: 8, backgroundColor: c.accent, borderRadius: 16,
     padding: 16, minHeight: 52, alignItems: "center", justifyContent: "center", marginTop: 20 },
   refreshT: { color: c.onAccent, fontWeight: "800" },
+  backBtn: { flexDirection: "row", gap: 8, borderWidth: 1.5,
+    borderColor: c.danger, backgroundColor: `${c.danger}1F`,
+    borderRadius: 16, padding: 16, minHeight: 52, alignItems: "center",
+    justifyContent: "center", marginTop: 20 },
+  backBtnT: { color: c.danger, fontWeight: "800" },
   actions: { gap: 12, marginTop: 24 },
   deliveredBtn: { flexDirection: "row", gap: 8, backgroundColor: c.surface,
     borderWidth: 1, borderColor: c.borderStrong, borderRadius: 16,

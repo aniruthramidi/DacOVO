@@ -11,6 +11,7 @@ import { buildLocalExport, clearAllLocalData, clearAllParcels, COPYRIGHT,
 import { hasGmailSession, privacyDelete, privacyExport } from "@/lib/backend";
 import { SUPPORT_EMAIL_PLACEHOLDER } from "@/lib/legal";
 import { DeleteAccountSection } from "@/components/DeleteAccount";
+import { AutoImportCard } from "@/components/AutoImportCard";
 import { lastCheckedAt, loadRefreshPrefs, RefreshPrefs,
   requestNotificationPermission, runHourlyRefresh,
   saveRefreshPrefs } from "@/lib/refresh";
@@ -312,6 +313,10 @@ export default function Settings() {
         </Pressable>
       </View>
 
+
+      <Text style={s.section}>Auto-import</Text>
+      <AutoImportCard showReview />
+      <View style={{ height: 8 }} />
 
       <Text style={s.section}>Parcels</Text>
       <View style={s.card}>

@@ -32,6 +32,7 @@
     "plugins": [
       "expo-router",
       "./plugins/withProMotion.js",
+      "./plugins/withAutoImport.js",
       [
         "expo-splash-screen",
         {

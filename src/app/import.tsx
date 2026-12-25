@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { candidateToParcel, ImportCandidate, loadOtps, parseImportText,
@@ -9,6 +9,9 @@ import { loadParcels, normalizeTrackingId, saveParcels } from "@/lib/parcels";
 import { SPACING, ThemeColors, useTheme } from "@/lib/theme";
 import { Btn, Chip, FadeIn, Field, FloatingNotice, pageStyle, Row, Section } from "@/components/ui";
 import { Alert } from "@/lib/alert";
+import { dismissPending, loadPending, PendingCandidate,
+  processAutoImportQueue, savePending } from "@/lib/autoImport";
+import { AutoImportCard } from "@/components/AutoImportCard";
 
 type Mode = "whatsapp" | "sms" | "screenshot" | "voice" | "scam";
 const MODES: { id: Mode; label: string; icon: React.ComponentProps<typeof Ionicons>["name"] }[] = [
@@ -73,7 +76,52 @@ export default function ImportScreen() {
   const [imageUri, setImageUri] = useState("");
   const [msg, setMsg] = useState("");
   const [listening, setListening] = useState(false);
+  const [pending, setPending] = useState<PendingCandidate[]>([]);
+  const [pendingPicked, setPendingPicked] = useState<Set<string>>(new Set());
   const recog = useRef<any>(null);
+
+  // Auto-import queue: drain on focus, then show ask-before-add review.
+  useFocusEffect(useCallback(() => {
+    let live = true;
+    (async () => {
+      await processAutoImportQueue().catch(() => {});
+      const list = await loadPending();
+      if (!live) return;
+      setPending(list);
+      setPendingPicked(new Set(list
+        .filter((c) => c.scam.level !== "danger")
+        .map((c) => c.pendingId)));
+    })();
+    return () => { live = false; };
+  }, []));
+
+  async function addPending() {
+    const chosen = pending.filter((c) => pendingPicked.has(c.pendingId));
+    if (!chosen.length) return;
+    const parcels = await loadParcels();
+    const existing = new Set(parcels.map((p) =>
+      normalizeTrackingId(p.trackingId)));
+    const fresh = chosen.filter((c) =>
+      !existing.has(normalizeTrackingId(c.trackingId)));
+    await saveParcels([...fresh.map((c) => candidateToParcel(c)), ...parcels]);
+    const rest = pending.filter((c) => !pendingPicked.has(c.pendingId));
+    await savePending(rest);
+    setPending(rest);
+    setPendingPicked(new Set(rest
+      .filter((c) => c.scam.level !== "danger").map((c) => c.pendingId)));
+    setMsg(fresh.length
+      ? `${fresh.length} auto-imported parcel(s) added.`
+      : "Already tracked — nothing new added.");
+  }
+  async function dismissOne(c: PendingCandidate) {
+    await dismissPending(c.pendingId);
+    const rest = pending.filter((p) => p.pendingId !== c.pendingId);
+    setPending(rest);
+    setPendingPicked((prev) => {
+      const next = new Set(prev); next.delete(c.pendingId); return next;
+    });
+    setMsg("Dismissed — Dacovo won't ask about this parcel again.");
+  }
 
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => {
@@ -182,8 +230,68 @@ export default function ImportScreen() {
     <ScrollView style={pg.wrap} contentContainerStyle={pg.content}
       keyboardShouldPersistTaps="handled">
       <FadeIn>
-        <Text style={pg.muted}>Paste a WhatsApp/SMS message, a screenshot, or speak — Dacovo finds the tracking ID and asks before adding. Nothing is read automatically from WhatsApp/SMS.</Text>
+        <Text style={pg.muted}>Paste a WhatsApp/SMS message, a screenshot, or speak — Dacovo finds the tracking ID and asks before adding. On Android you can also turn on auto-import below; it is off unless you enable it.</Text>
       </FadeIn>
+      <FadeIn delay={30}><AutoImportCard /></FadeIn>
+      {!!pending.length && (
+        <FadeIn delay={45}>
+          <Section title={`Waiting for review (${pending.length})`}
+            icon="flash-outline"
+            sub="Found by auto-import. Nothing is added until you tap Add.">
+            <Row>
+              <Chip label="Select all"
+                accessibilityLabel="Select all waiting parcels"
+                onPress={() => setPendingPicked(new Set(
+                  pending.map((c) => c.pendingId)))} />
+              <Chip label="Clear" accessibilityLabel="Clear waiting selection"
+                onPress={() => setPendingPicked(new Set())} />
+              <Text style={[pg.muted, { alignSelf: "center" }]}>
+                {pendingPicked.size} of {pending.length} selected</Text>
+            </Row>
+            {pending.map((c) => (
+              <View key={c.pendingId} style={s.candidate}>
+                <Pressable
+                  onPress={() => setPendingPicked((prev) => {
+                    const next = new Set(prev);
+                    if (next.has(c.pendingId)) next.delete(c.pendingId);
+                    else next.add(c.pendingId);
+                    return next;
+                  })} accessibilityRole="checkbox"
+                  accessibilityState={{ checked: pendingPicked.has(c.pendingId) }}
+                  accessibilityLabel={`${c.courier} ${c.trackingId} from ${c.source === "whatsapp" ? "WhatsApp" : "SMS"}${c.scam.level === "danger" ? ", scam warning" : ""}`}
+                  hitSlop={6} style={{ padding: 4 }}>
+                  <Ionicons name={pendingPicked.has(c.pendingId)
+                      ? "checkbox" : "square-outline"}
+                    size={24} color={c.scam.level === "danger"
+                      ? colors.error : colors.accentIcon} />
+                </Pressable>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={pg.strong}>{c.courier} · {c.trackingId}</Text>
+                  <Text style={pg.muted}>
+                    {[c.source === "whatsapp" ? "WhatsApp" : "SMS", c.store,
+                      c.codAmount ? `COD ${c.codAmount}` : "",
+                      c.otpSaved ? "OTP saved to vault" : "",
+                      c.scam.level === "danger"
+                        ? "⚠ Scam warning — verify before adding" : "",
+                      `${c.confidence}% match`]
+                      .filter(Boolean).join(" · ")}
+                  </Text>
+                </View>
+                <Pressable onPress={() => dismissOne(c)} hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Dismiss ${c.trackingId}`}
+                  style={{ padding: 6 }}>
+                  <Ionicons name="close-circle-outline" size={22}
+                    color={colors.textMuted} />
+                </Pressable>
+              </View>
+            ))}
+            <Btn label={`Add selected (${pendingPicked.size})`}
+              icon="add-circle-outline" disabled={!pendingPicked.size}
+              onPress={addPending} />
+          </Section>
+        </FadeIn>
+      )}
       <Row>{MODES.map((m) => (
         <Chip key={m.id} label={m.label} icon={m.icon} on={mode === m.id}
           onPress={() => { setMode(m.id); setMsg("");

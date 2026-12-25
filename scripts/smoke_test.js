@@ -227,4 +227,95 @@ check("ux pass invariants", () => {
   assert.ok(add.includes("Open tracked parcel"));
 });
 
+// Android auto-import: delivery gate, personal ignored, OTP-only,
+// scam guard, native/plugin/UI wiring, privacy disclosure.
+const autoImport = load(path.join(root, "src/lib/autoImport.ts"));
+check("auto-import classifies delivery vs personal", () => {
+  const delivery = autoImport.classifyAutoImportText(
+    "Delhivery: AWB 1234567890123 out for delivery. COD Rs 499. Delivery OTP 4821");
+  assert.strictEqual(delivery.relevant, true);
+  assert.strictEqual(delivery.candidates[0].trackingId, "1234567890123");
+  assert.strictEqual(delivery.candidates[0].otp, "4821");
+  const personal = autoImport.classifyAutoImportText(
+    "Hi! Dinner at 8? My new number is 9876543210, code 1234 for the gate");
+  assert.strictEqual(personal.relevant, false, "personal chat ignored");
+  assert.strictEqual(personal.candidates.length, 0);
+  const bank = autoImport.classifyAutoImportText(
+    "Your bank OTP is 778899. Do not share it with anyone.");
+  assert.strictEqual(bank.relevant, false, "bank OTP is not delivery");
+  const otpOnly = autoImport.classifyAutoImportText(
+    "Ekart delivery partner is nearby. Share delivery OTP 1357 at door.");
+  assert.strictEqual(otpOnly.relevant, true);
+  assert.strictEqual(otpOnly.otpOnly, "1357");
+  const scam = autoImport.classifyAutoImportText(
+    "Urgent: parcel blocked, share your OTP now and pay fee at http://x.xyz AWB 1234567890123");
+  assert.strictEqual(scam.scamLevel, "danger");
+});
+check("auto-import native + plugin + UI wired, off by default", () => {
+  const read = (f) => fs.readFileSync(path.join(root, f), "utf8");
+  const listener = read("plugins/autoimport/DeliveryNotificationListener.kt");
+  const store = read("plugins/autoimport/AutoImportStore.kt");
+  const plugin = read("plugins/withAutoImport.js");
+  const manifest = read("android/app/src/main/AndroidManifest.xml");
+  const mainApp = read(
+    "android/app/src/main/java/com/aniruthreddy/trackly/MainApplication.kt");
+  const appJson = read("app.json");
+  const card = read("src/components/AutoImportCard.tsx");
+  const imp = read("src/app/import.tsx");
+  const settings = read("src/app/settings.tsx");
+  const layout = read("src/app/_layout.tsx");
+  const legal = read("src/lib/legal.ts");
+  for (const pkg of ["com.whatsapp", "com.whatsapp.w4b",
+      "com.google.android.apps.messaging",
+      "com.samsung.android.messaging"]) {
+    assert.ok(listener.includes(pkg), `allowlist missing ${pkg}`);
+  }
+  assert.ok(listener.includes("NotificationListenerService"));
+  assert.ok(listener.includes("looksLikeDelivery"));
+  assert.ok(store.includes("getBoolean(KEY_ENABLED, false)"),
+    "off by default");
+  assert.ok(store.includes("MAX_ITEMS = 50"), "queue capped");
+  assert.ok(plugin.includes("BIND_NOTIFICATION_LISTENER_SERVICE"));
+  assert.ok(plugin.includes("add(AutoImportPackage())"));
+  assert.ok(manifest.includes("DeliveryNotificationListener"));
+  assert.ok(mainApp.includes("add(AutoImportPackage())"));
+  assert.ok(appJson.includes("./plugins/withAutoImport.js"));
+  // Committed android Kotlin matches the plugin sources.
+  for (const f of ["AutoImportStore.kt", "DeliveryNotificationListener.kt",
+      "AutoImportModule.kt", "AutoImportPackage.kt"]) {
+    assert.strictEqual(
+      read(`android/app/src/main/java/com/aniruthreddy/trackly/autoimport/${f}`),
+      read(`plugins/autoimport/${f}`), `${f} drifted from plugin source`);
+  }
+  assert.ok(card.includes("Open Notification access settings"));
+  assert.ok(card.includes("AUTO_IMPORT_PRIVACY"));
+  assert.ok(card.includes("Apple and WhatsApp block"));
+  assert.ok(imp.includes("<AutoImportCard"));
+  assert.ok(imp.includes("Waiting for review"));
+  assert.ok(settings.includes("<AutoImportCard showReview"));
+  assert.ok(layout.includes("processAutoImportQueue"));
+  assert.ok(layout.includes('state === "active"'), "drain on foreground");
+  assert.ok(legal.includes("opt in to auto-import"));
+  assert.ok(!legal.includes("never reads your messages automatically"));
+});
+
+// Back buttons: red accent, every non-home route, home = hamburger.
+check("red back button on all non-home routes", () => {
+  const read = (f) => fs.readFileSync(path.join(root, f), "utf8");
+  const btn = read("src/components/BackButton.tsx");
+  const layout = read("src/app/_layout.tsx");
+  const parcel = read("src/app/parcel/[id].tsx");
+  assert.ok(btn.includes("colors.danger"), "red accent");
+  assert.ok(btn.includes('name="arrow-back"'));
+  assert.ok(btn.includes('accessibilityLabel="Back"'));
+  assert.ok(btn.includes("router.navigate(\"/\")"), "fallback home");
+  assert.ok(layout.includes("headerLeft: () => <BackButton />"),
+    "default header back");
+  assert.ok(layout.includes("headerBackVisible: false"),
+    "no duplicate native back");
+  assert.ok(layout.includes("headerLeft: () => <HamburgerButton />"),
+    "home keeps hamburger");
+  assert.ok(parcel.includes("s.backBtn"), "parcel back matches");
+});
+
 console.log(`\n${passed} smoke tests passed`);

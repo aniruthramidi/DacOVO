@@ -60,4 +60,4 @@ def test_integration_docs_hidden_and_copyright():
     health = c.get("/api/health").json()
     assert set(health) == {"ok", "service", "gmailConfigured", "persistent",
             "shiprocketConfigured", "traceConfigured", "ship24Configured",
-            "lastscannedConfigured"}
+            "lastscannedConfigured", "emailResetConfigured"}

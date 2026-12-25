@@ -429,6 +429,26 @@ export default function Settings() {
         </Pressable>
       </View>
 
+      <Text style={s.section}>Help</Text>
+      <View style={s.card}>
+        <Pressable onPress={() => router.push("/onboarding")}
+          style={({ pressed }) => [s.row, pressed && s.rowPressed]}
+          accessibilityRole="button" accessibilityLabel="Replay onboarding">
+          <View style={s.iconBox}>
+            <Ionicons name="play-circle-outline" size={20}
+              color={colors.textSecondary} />
+          </View>
+          <View style={s.rowText}>
+            <Text style={s.rowLabel}>Replay onboarding</Text>
+            <Text style={s.rowSub}>
+              Welcome tour, Gmail, theme and message auto-import setup
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18}
+            color={colors.placeholder} />
+        </Pressable>
+      </View>
+
       <Text style={s.section}>About</Text>
       <View style={s.card}>
         <View style={s.row}>

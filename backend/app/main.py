@@ -22,7 +22,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field, field_validator
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import auth as _auth, db as _db, gmail, security, shipping, shiprocket, tracking
+from . import auth as _auth, db as _db, gmail, mailer as _mailer, security, shipping, shiprocket, tracking
 from .cities import CITIES, search_cities
 from .parser import parse_email
 
@@ -63,6 +63,7 @@ _SAFE_PREFIXES = (
     "Password must be", "An account with this email",
     "Username or password is incorrect", "Email or recovery code is incorrect",
     "Please sign in", "Password or confirmation is incorrect",
+    "This reset link is invalid",
 )
 
 
@@ -261,7 +262,8 @@ def health():
             "shiprocketConfigured": shiprocket.configured(),
             "traceConfigured": tracking.configured("trace"),
             "ship24Configured": tracking.configured("ship24"),
-            "lastscannedConfigured": tracking.configured("lastscanned")}
+            "lastscannedConfigured": tracking.configured("lastscanned"),
+            "emailResetConfigured": _mailer.configured()}
 
 
 @app.get("/api/cities")
@@ -366,6 +368,29 @@ class ResetPasswordIn(BaseModel):
         return v
 
 
+class ForgotPasswordIn(BaseModel):
+    email: str = Field(min_length=5, max_length=254)
+
+    @field_validator("email")
+    @classmethod
+    def _email(cls, v):
+        if not _auth.valid_email(v):
+            raise ValueError("Enter a valid email address.")
+        return _auth.normalize_email(v)
+
+
+class ResetTokenIn(BaseModel):
+    token: str = Field(min_length=16, max_length=256)
+    new_password: str = Field(min_length=8, max_length=256)
+
+    @field_validator("new_password")
+    @classmethod
+    def _pw(cls, v):
+        if len(v) < 8 or not any(c.isalpha() for c in v) or not any(c.isdigit() for c in v):
+            raise ValueError("Password must be 8+ characters with a letter and a number.")
+        return v
+
+
 class DeleteAccountIn(BaseModel):
     password: str = Field(min_length=1, max_length=128)
     confirmation: str = Field(min_length=1, max_length=16)
@@ -409,6 +434,37 @@ def auth_recovery_codes(request: Request):
     if codes is None:
         raise HTTPException(401, "Please sign in again.")
     return {"recoveryCodes": codes}
+
+
+@app.post("/api/auth/forgot-password")
+def auth_forgot_password(payload: ForgotPasswordIn):
+    # Always the same generic response (unknown email, known email,
+    # provider down) — no account oracle. emailResetConfigured is a
+    # server-setup boolean, identical for every caller, so the app can
+    # honestly say "email reset isn't set up yet" when no Resend/SMTP
+    # env is configured instead of pretending a link was sent.
+    configured = _mailer.configured()
+    if configured:
+        token = _auth.request_password_reset(
+            payload.email, _mailer.reset_ttl_seconds())
+        if token:
+            _mailer.send_password_reset(
+                payload.email, _mailer.reset_link(token))
+    return {"ok": True, "emailResetConfigured": configured,
+            "message": "If an account exists for that email, a password "
+                       "reset link is on its way. Check your inbox "
+                       "(and spam) — it expires soon and works once."}
+
+
+@app.post("/api/auth/reset-password-token")
+def auth_reset_password_token(payload: ResetTokenIn):
+    result = _auth.reset_password_with_token(
+        payload.token, payload.new_password)
+    if not result:
+        raise HTTPException(
+            401, "This reset link is invalid or has expired. "
+                 "Request a new one from Forgot password.")
+    return result
 
 
 @app.get("/api/auth/me")

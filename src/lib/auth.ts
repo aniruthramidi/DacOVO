@@ -38,7 +38,7 @@ export const isGuest = async () => (await AsyncStorage.getItem(GUEST_KEY)) === "
 export const setGuest = async (v: boolean) =>
   v ? AsyncStorage.setItem(GUEST_KEY, "1") : AsyncStorage.removeItem(GUEST_KEY);
 
-type Outcome = { ok: true; user: DacovoUser; recoveryCodes?: string[] } | { ok: false; message: string };
+type Outcome = { ok: true; user: DacovoUser } | { ok: false; message: string };
 async function call(path: string, body?: unknown): Promise<any> {
   const token = await tokenGet();
   const gmailSid = await AsyncStorage.getItem(GMAIL_SESSION_KEY).catch(() => null);
@@ -58,12 +58,12 @@ async function call(path: string, body?: unknown): Promise<any> {
     return data;
   } finally { clearTimeout(timer); }
 }
-async function finish(data: { token: string; user: DacovoUser;
-    recoveryCodes?: string[] }): Promise<Outcome> {
+async function finish(data: { token: string;
+    user: DacovoUser }): Promise<Outcome> {
   await tokenSet(data.token);
   await AsyncStorage.setItem(USER_KEY, JSON.stringify(data.user));
   await setGuest(false);
-  return { ok: true, user: data.user, recoveryCodes: data.recoveryCodes };
+  return { ok: true, user: data.user };
 }
 export async function signup(name: string, email: string, password: string): Promise<Outcome> {
   try { return await finish(await call("/api/auth/signup", { name, email, password })); }
@@ -73,22 +73,46 @@ export async function signin(email: string, password: string): Promise<Outcome> 
   try { return await finish(await call("/api/auth/signin", { email, password })); }
   catch (e) { return { ok: false, message: e instanceof Error ? e.message : "Sign-in failed." }; }
 }
-/** Password reset with a one-time recovery code saved at signup.
- * No email reset link exists (no email provider) — codes are the
- * recovery path and are shown once, hashed on the server. */
-export async function resetPassword(email: string, recoveryCode: string,
+/** Forgot password: server emails an expiring single-use reset link
+ * (hashed token server-side) and always answers generically, so the
+ * response never reveals whether the account exists. When no email
+ * provider (Resend/SMTP) is configured on the backend, the response
+ * says so honestly via emailResetConfigured=false. */
+export async function requestPasswordReset(email: string): Promise<{
+    ok: boolean; message: string; emailResetConfigured: boolean }> {
+  try {
+    const data = await call("/api/auth/forgot-password", { email });
+    return { ok: true,
+      message: typeof data.message === "string" ? data.message
+        : "If an account exists for that email, a password reset link is on its way.",
+      emailResetConfigured: data.emailResetConfigured === true };
+  } catch (e) {
+    return { ok: false, emailResetConfigured: false,
+      message: e instanceof Error ? e.message : "Could not request a reset link." };
+  }
+}
+/** Complete reset from the emailed link (?token=…). On success all
+ * old sessions are revoked server-side and this device signs in. */
+export async function resetPasswordWithToken(token: string,
     newPassword: string): Promise<Outcome> {
   try {
-    return await finish(await call("/api/auth/reset-password",
-      { email, recovery_code: recoveryCode, new_password: newPassword }));
+    return await finish(await call("/api/auth/reset-password-token",
+      { token, new_password: newPassword }));
   } catch (e) {
     return { ok: false, message: e instanceof Error ? e.message : "Reset failed." };
   }
 }
-export async function regenerateRecoveryCodes(): Promise<string[] | null> {
+/** Whether the backend has an email provider for reset links. */
+export async function emailResetConfigured(): Promise<boolean | null> {
   try {
-    const data = await call("/api/auth/recovery-codes");
-    return Array.isArray(data.recoveryCodes) ? data.recoveryCodes : null;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 15000);
+    const r = await fetch(`${DEFAULT_BACKEND_URL}/api/health`,
+      { signal: ctrl.signal, headers: { "X-Trackly-Client": "app" } });
+    clearTimeout(timer);
+    if (!r.ok) return null;
+    const data = await r.json().catch(() => ({}));
+    return data.emailResetConfigured === true;
   } catch { return null; }
 }
 export async function signout(): Promise<void> {
@@ -99,7 +123,7 @@ export async function signout(): Promise<void> {
 /** Delete account: server re-hashes the password and constant-time
  * compares it with the stored one-way PBKDF2 hash; a mismatch is
  * denied (access is never generated). Requires typing DELETE.
- * On success: user/sessions/recovery codes + Gmail tokens/server
+ * On success: user/sessions/reset tokens + Gmail tokens/server
  * data deleted server-side; locally signed out into guest mode. */
 export async function deleteAccount(password: string,
     confirmation: string): Promise<{ ok: true } | { ok: false; message: string }> {

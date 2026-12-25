@@ -4,6 +4,22 @@ All notable changes to Dacovo are listed here, newest first.
 
 ## v1.3.0 — Unreleased (PWA testing)
 
+- **Email password reset** — Forgot password now emails an expiring
+  (60 min default) single-use reset link (`/reset-password?token=…`);
+  only the token's SHA-256 hash is stored, the request response is
+  generic (no account oracle), and resetting revokes all sessions.
+  Backend sends via Resend (`RESEND_API_KEY` + `MAIL_FROM`) or SMTP
+  (`SMTP_HOST`/`SMTP_PORT`/`SMTP_USERNAME`/`SMTP_PASSWORD`/`SMTP_SSL`
+  + `MAIL_FROM`) from env only; `/api/health` reports
+  `emailResetConfigured`, and with no provider configured the app
+  honestly says email reset isn't set up yet. Recovery-code UI
+  removed; recovery-code endpoints remain as hidden backend compat.
+- **Animated onboarding** — first-launch tour (persisted, skip/back
+  with red accent/next/finish): welcome cube gliding a dashed route,
+  Gmail auto-import setup, theme/accent picker with live preview,
+  message auto-import (Android permission card / iPhone Shortcut
+  guide). Replay from Settings → Replay onboarding.
+
 - **Android SMS/WhatsApp auto-import (opt-in)** — native
   NotificationListenerService (SMS apps + WhatsApp only, off by
   default) with toggle + Notification-access deep link/status in

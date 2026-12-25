@@ -37,4 +37,4 @@ DTDC, India Post, order tracking, package tracker, shipment
 - Hindi/Telugu/Tamil cover key screens; full translation rolls out screen by screen.
 - Pincode serviceability is indicative unless live courier rates are configured.
 - Gmail import for public users requires Google verification/CASA; until then it is test-user/beta only.
-- Password reset uses one-time recovery codes shown at signup (no email reset link).
+- Password reset uses an expiring single-use email link; the backend needs a Resend or SMTP provider configured (until then the app states email reset is not set up yet).

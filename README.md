@@ -43,8 +43,12 @@
   Hindi/Telugu/Tamil for key screens, widget snapshot, Premium ₹99
   (trial UI only until store billing launches — nothing is charged).
 - 👤 **Account or guest** — sign up/sign in or use everything as guest.
-  Forgot password? Reset with a one-time recovery code shown once at
-  signup (save it — there is no email reset link).
+  Forgot password? Reset via an expiring single-use email link
+  (backend needs a Resend or SMTP provider in env — see
+  `backend/.env.example`; until then the app says so honestly).
+- 👋 **Onboarding** — animated first-launch tour (welcome route,
+  Gmail setup, theme/accent live preview, message auto-import /
+  iPhone Shortcut guide); replay any time from Settings.
 - 🤖 **Dacovo AI** — on-device delivery estimate and delay risk.
 - 🎨 **Your look** — Light / Dark / AMOLED black, 10 accent colours,
   Liquid Glass toggle.

@@ -1,11 +1,13 @@
 from __future__ import annotations
-"""Dacovo accounts: email + password signup/signin + recovery codes.
+"""Dacovo accounts: email + password, email reset links.
 
 Passwords are PBKDF2-HMAC-SHA256 (600k iterations, per-user salt) —
-never stored or logged in plain text. Session tokens and one-time
-recovery codes are random; only SHA-256 hashes are stored. Recovery
-codes are shown once (signup / regenerate / reset) because there is
-no email provider for reset links. Python 3.9 compatible.
+never stored or logged in plain text. Session tokens, password-reset
+tokens and legacy one-time recovery codes are random; only SHA-256
+hashes are stored. Password reset is via an expiring single-use
+email link (see mailer.py); recovery-code endpoints remain as hidden
+backend compatibility for accounts created before email reset.
+Python 3.9 compatible.
 """
 import hashlib
 import hmac
@@ -60,6 +62,10 @@ def _ensure_tables(conn) -> None:
         "CREATE TABLE IF NOT EXISTS recovery_codes("
         "code_hash TEXT PRIMARY KEY, user_id TEXT, created_at %s,"
         " used_at %s)" % (real, real))
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS password_reset_tokens("
+        "token_hash TEXT PRIMARY KEY, user_id TEXT, created_at %s,"
+        " expires_at %s, used_at %s)" % (real, real, real))
 
 
 def _new_session(conn, user_id: str) -> str:
@@ -115,10 +121,9 @@ def signup(name: str, email: str, password: str) -> dict:
             (user_id, email, (name or "").strip()[:80] or email.split("@")[0],
              hash_password(password), time.time()))
         token = _new_session(conn, user_id)
-        codes = _new_recovery_codes(conn, user_id)
         row = conn.fetchone_dict(
             "SELECT id,email,name FROM users WHERE id=?", (user_id,))
-    return {"token": token, "user": row, "recoveryCodes": codes}
+    return {"token": token, "user": row}
 
 
 def signin(email: str, password: str) -> Optional[dict]:
@@ -182,6 +187,8 @@ def delete_account(token: Optional[str], password: str,
             return False
         conn.execute("DELETE FROM auth_sessions WHERE user_id=?", (row["id"],))
         conn.execute("DELETE FROM recovery_codes WHERE user_id=?", (row["id"],))
+        conn.execute(
+            "DELETE FROM password_reset_tokens WHERE user_id=?", (row["id"],))
         conn.execute("DELETE FROM users WHERE id=?", (row["id"],))
     return True
 
@@ -228,3 +235,66 @@ def reset_password(email: str, recovery_code: str,
         token = _new_session(conn, row["id"])
         codes = _new_recovery_codes(conn, row["id"])
     return {"token": token, "user": row, "recoveryCodes": codes}
+
+
+# ---------- email password reset (hashed, expiring, single-use) ----------
+def _reset_token_hash(token: str) -> str:
+    return hashlib.sha256((token or "").strip().encode()).hexdigest()
+
+
+def request_password_reset(email: str, ttl_seconds: int) -> Optional[str]:
+    """Create a reset token for an existing account; return the raw
+    token (only its SHA-256 hash is stored) or None. Callers must
+    respond generically either way — no account oracle. Any earlier
+    unused tokens for the user are invalidated."""
+    email = normalize_email(email)
+    with _db.connection() as conn:
+        _ensure_tables(conn)
+        row = conn.fetchone_dict(
+            "SELECT id FROM users WHERE email=?", (email,))
+        if not row:
+            return None
+        now = time.time()
+        conn.execute(
+            "UPDATE password_reset_tokens SET used_at=?"
+            " WHERE user_id=? AND used_at IS NULL", (now, row["id"]))
+        token = secrets.token_urlsafe(32)
+        conn.execute(
+            "INSERT INTO password_reset_tokens"
+            "(token_hash,user_id,created_at,expires_at,used_at)"
+            " VALUES(?,?,?,?,NULL)",
+            (_reset_token_hash(token), row["id"], now, now + ttl_seconds))
+    return token
+
+
+def reset_password_with_token(token: str,
+                              new_password: str) -> Optional[dict]:
+    """Consume a reset token. Generic None for unknown/expired/used
+    tokens. On success: token consumed, sibling tokens + legacy
+    recovery codes invalidated, ALL sessions revoked, fresh session
+    issued so the user lands signed in."""
+    token_hash = _reset_token_hash(token)
+    with _db.connection() as conn:
+        _ensure_tables(conn)
+        row = conn.fetchone_dict(
+            "SELECT u.id,u.email,u.name FROM password_reset_tokens t"
+            " JOIN users u ON u.id=t.user_id"
+            " WHERE t.token_hash=? AND t.used_at IS NULL"
+            " AND t.expires_at>?",
+            (token_hash, time.time()))
+        if not row:
+            hash_password("dummy", b"\x00" * 16)  # uninformative timing
+            return None
+        now = time.time()
+        conn.execute(
+            "UPDATE password_reset_tokens SET used_at=?"
+            " WHERE user_id=? AND used_at IS NULL", (now, row["id"]))
+        conn.execute(
+            "UPDATE recovery_codes SET used_at=?"
+            " WHERE user_id=? AND used_at IS NULL", (now, row["id"]))
+        conn.execute(
+            "UPDATE users SET password_hash=? WHERE id=?",
+            (hash_password(new_password), row["id"]))
+        conn.execute("DELETE FROM auth_sessions WHERE user_id=?", (row["id"],))
+        session = _new_session(conn, row["id"])
+    return {"token": session, "user": row}

@@ -219,7 +219,7 @@ check("ux pass invariants", () => {
   assert.ok(gmail.includes("confirmDisconnect"));
   assert.ok(gmail.includes('actionLabel="View parcels"'));
   // Account/settings/scan/drawer dead ends removed.
-  assert.ok(account.includes("Copy recovery codes"));
+  assert.ok(account.includes("Email me a reset link"));
   assert.ok(!settings.includes("Link coming soon"));
   assert.ok(!drawer.includes("Link coming soon"));
   assert.ok(scan.includes("enableTorch"));
@@ -316,6 +316,59 @@ check("red back button on all non-home routes", () => {
   assert.ok(layout.includes("headerLeft: () => <HamburgerButton />"),
     "home keeps hamburger");
   assert.ok(parcel.includes("s.backBtn"), "parcel back matches");
+});
+
+// Email reset: link UI, no recovery-code UI, honest setup state.
+check("email password reset wired, codes UI removed", () => {
+  const read = (f) => fs.readFileSync(path.join(root, f), "utf8");
+  const account = read("src/app/account.tsx");
+  const auth = read("src/lib/auth.ts");
+  const reset = read("src/app/reset-password.tsx");
+  const mailer = read("backend/app/mailer.py");
+  const main = read("backend/app/main.py");
+  const env = read("backend/.env.example");
+  assert.ok(!account.includes("recovery"), "no recovery-code UI");
+  assert.ok(account.includes("requestPasswordReset"));
+  assert.ok(account.includes("isn't set up on the server yet"));
+  assert.ok(auth.includes("/api/auth/forgot-password"));
+  assert.ok(auth.includes("/api/auth/reset-password-token"));
+  assert.ok(auth.includes("emailResetConfigured"));
+  assert.ok(reset.includes("resetPasswordWithToken"));
+  assert.ok(reset.includes("useLocalSearchParams"));
+  for (const v of ["RESEND_API_KEY", "SMTP_HOST", "MAIL_FROM",
+      "APP_BASE_URL", "RESET_TOKEN_TTL_MINUTES"]) {
+    assert.ok(mailer.includes(v) && env.includes(v), `env ${v} documented`);
+  }
+  assert.ok(main.includes('"emailResetConfigured"'));
+  assert.ok(main.includes("/api/auth/forgot-password"));
+  // Hidden backend compat only.
+  assert.ok(main.includes("/api/auth/reset-password\""));
+});
+
+// Onboarding: animated steps, persistence, replay, red back.
+check("animated onboarding first launch + replay", () => {
+  const read = (f) => fs.readFileSync(path.join(root, f), "utf8");
+  const comp = read("src/components/Onboarding.tsx");
+  const lib = read("src/lib/onboarding.ts");
+  const layout = read("src/app/_layout.tsx");
+  const settings = read("src/app/settings.tsx");
+  assert.ok(comp.includes("CubeRoute"), "welcome route animation");
+  assert.ok(comp.includes("Animated.loop"));
+  assert.ok(comp.includes("Connect Gmail"));
+  assert.ok(comp.includes("ACCENT_OPTIONS"), "accent picker");
+  assert.ok(comp.includes("setPreference"), "theme picker");
+  assert.ok(comp.includes("AutoImportCard"), "Android permission step");
+  assert.ok(comp.includes("IPHONE_SHORTCUT_STEPS"), "iPhone guide");
+  assert.ok(comp.includes("Skip onboarding"));
+  assert.ok(comp.includes("colors.danger"), "red back accent");
+  assert.ok(comp.includes('"Finish"') && comp.includes('"Next"'));
+  assert.ok(lib.includes("dacovo.onboarding.v1"), "persisted");
+  assert.ok(lib.includes("saveOnboardingDone"));
+  assert.ok(layout.includes("loadOnboarding"), "first launch check");
+  assert.ok(layout.includes('pathname === "/share"'),
+    "never hijack shared links");
+  assert.ok(settings.includes("Replay onboarding"));
+  assert.ok(settings.includes('router.push("/onboarding")'));
 });
 
 console.log(`\n${passed} smoke tests passed`);

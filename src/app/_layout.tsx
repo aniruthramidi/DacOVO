@@ -1,6 +1,6 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { AppState, KeyboardAvoidingView, Platform } from "react-native";
-import { Stack, useRouter } from "expo-router";
+import { Stack, usePathname, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { ThemeProvider, useTheme } from "@/lib/theme";
 import { DrawerProvider, HamburgerButton } from "@/components/AppDrawer";
@@ -8,12 +8,22 @@ import { AccountButton } from "@/components/AccountButton";
 import { BackButton } from "@/components/BackButton";
 import { Dock } from "@/components/Dock";
 import { processAutoImportQueue } from "@/lib/autoImport";
+import { Onboarding } from "@/components/Onboarding";
+import { loadOnboarding } from "@/lib/onboarding";
 // Importing refresh registers the hourly background task at top level.
 import { initNotifications, startForegroundScheduler } from "@/lib/refresh";
 
 function ThemedStack() {
   const { colors, scheme } = useTheme();
   const router = useRouter();
+  const pathname = usePathname();
+  const [showOnboarding, setShowOnboarding] = useState(false);
+  useEffect(() => {
+    // First launch only; never hijack shared-parcel or reset links.
+    if (pathname === "/share" || pathname === "/reset-password"
+        || pathname === "/onboarding") return;
+    loadOnboarding().then((o) => { if (!o.done) setShowOnboarding(true); });
+  }, [pathname]);
   useEffect(() => {
     const stopNotifications = initNotifications((parcelId) =>
       router.push(`/parcel/${parcelId}`));
@@ -69,8 +79,12 @@ function ThemedStack() {
         <Stack.Screen name="account" options={{ title: "Account", headerRight: () => null }} />
         <Stack.Screen name="share" options={{ title: "Shared parcel", headerRight: () => null }} />
         <Stack.Screen name="legal" options={{ title: "Privacy & terms" }} />
+        <Stack.Screen name="reset-password" options={{ title: "Reset password" }} />
+        <Stack.Screen name="onboarding" options={{ title: "Welcome" }} />
       </Stack>
       </KeyboardAvoidingView>
+      {showOnboarding && pathname !== "/onboarding" && (
+        <Onboarding onDone={() => setShowOnboarding(false)} />)}
     </>
   );
 }

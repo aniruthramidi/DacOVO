@@ -43,7 +43,7 @@ export function DeleteAccountSection({ onDeleted }: {
 
   return (
     <Section title="Delete account" icon="trash-outline"
-      sub="Permanently deletes your Dacovo account, sessions, recovery codes and Gmail access/server data. Parcels on this device stay, and you continue as guest.">
+      sub="Permanently deletes your Dacovo account, sessions, reset tokens and Gmail access/server data. Parcels on this device stay, and you continue as guest.">
       {!loaded ? (
         <Text style={pg.muted} accessibilityLiveRegion="polite">
           Loading account…</Text>

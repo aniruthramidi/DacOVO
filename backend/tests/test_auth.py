@@ -62,9 +62,13 @@ def test_recovery_code_reset_flow():
     r = client.post("/api/auth/signup", json={
         "name": "Rec", "email": email, "password": "secret123"})
     assert r.status_code == 200, r.text
-    codes = r.json()["recoveryCodes"]
-    assert len(codes) == 5 and all(c.startswith("DACO-") for c in codes)
+    assert "recoveryCodes" not in r.json()  # codes UI removed
     old_token = r.json()["token"]
+    # Hidden backend compat: codes still mintable via the old endpoint.
+    codes = client.post("/api/auth/recovery-codes",
+                        headers={"X-Dacovo-Auth": old_token}
+                        ).json()["recoveryCodes"]
+    assert len(codes) == 5 and all(c.startswith("DACO-") for c in codes)
     # Wrong code and unknown email: same generic 401.
     for payload in (
             {"email": email, "recovery_code": "DACO-AAAA-AAAA-AAAA",
@@ -110,7 +114,9 @@ def test_regenerate_recovery_codes_requires_auth():
     r = client.post("/api/auth/signup", json={
         "name": "Regen", "email": email, "password": "secret123"})
     token = r.json()["token"]
-    old_codes = r.json()["recoveryCodes"]
+    old_codes = client.post("/api/auth/recovery-codes",
+                            headers={"X-Dacovo-Auth": token}
+                            ).json()["recoveryCodes"]
     regen = client.post("/api/auth/recovery-codes",
                         headers={"X-Dacovo-Auth": token})
     assert regen.status_code == 200
@@ -167,7 +173,10 @@ def test_delete_account_requires_password_and_delete_and_removes_all():
     r = client.post("/api/auth/signup", json={
         "name": "Del", "email": email, "password": "secret123"})
     assert r.status_code == 200, r.text
-    token, codes = r.json()["token"], r.json()["recoveryCodes"]
+    token = r.json()["token"]
+    codes = client.post("/api/auth/recovery-codes",
+                        headers={"X-Dacovo-Auth": token}
+                        ).json()["recoveryCodes"]
     # Second live session too: deletion must revoke every session.
     token2 = client.post("/api/auth/signin", json={
         "email": email, "password": "secret123"}).json()["token"]
@@ -209,3 +218,95 @@ def test_delete_account_requires_password_and_delete_and_removes_all():
     assert client.post("/api/auth/signup", json={
         "name": "Del", "email": email,
         "password": "secret123"}).status_code == 200
+
+
+def test_email_password_reset_flow(monkeypatch):
+    from app import db, mailer
+    from app import main as main_mod
+    sent = []
+    monkeypatch.setattr(mailer, "configured", lambda: True)
+    monkeypatch.setattr(
+        mailer, "send_password_reset",
+        lambda email, link: sent.append((email, link)) or True)
+    email = _email()
+    r = client.post("/api/auth/signup", json={
+        "name": "Mail", "email": email, "password": "secret123"})
+    assert r.status_code == 200, r.text
+    old_token = r.json()["token"]
+    # Generic response: known and unknown emails look identical;
+    # mail only actually goes to the real account.
+    known = client.post("/api/auth/forgot-password", json={"email": email})
+    unknown = client.post("/api/auth/forgot-password",
+                          json={"email": _email()})
+    assert known.status_code == unknown.status_code == 200
+    assert known.json() == unknown.json()
+    assert known.json()["emailResetConfigured"] is True
+    assert len(sent) == 1 and sent[0][0] == email
+    link = sent[0][1]
+    assert "/reset-password?token=" in link
+    token = link.split("token=")[1]
+    # Only the hash is stored — raw token nowhere in the DB row.
+    with db.connection() as conn:
+        rows = conn.fetchall_dicts(
+            "SELECT token_hash FROM password_reset_tokens")
+    assert rows and all(token not in row["token_hash"] for row in rows)
+    # Weak password rejected without consuming the token.
+    assert client.post("/api/auth/reset-password-token", json={
+        "token": token, "new_password": "short"}).status_code == 422
+    # Wrong token: generic 401.
+    bad = client.post("/api/auth/reset-password-token", json={
+        "token": "x" * 43, "new_password": "newsecret456"})
+    assert bad.status_code == 401
+    assert "invalid or has expired" in bad.json()["detail"]
+    # Correct token resets, revokes old session, signs in fresh.
+    ok = client.post("/api/auth/reset-password-token", json={
+        "token": token, "new_password": "newsecret456"})
+    assert ok.status_code == 200, ok.text
+    assert client.get("/api/auth/me", headers={
+        "X-Dacovo-Auth": old_token}).status_code == 401
+    assert client.get("/api/auth/me", headers={
+        "X-Dacovo-Auth": ok.json()["token"]}).status_code == 200
+    assert client.post("/api/auth/signin", json={
+        "email": email, "password": "secret123"}).status_code == 401
+    assert client.post("/api/auth/signin", json={
+        "email": email, "password": "newsecret456"}).status_code == 200
+    # Single-use: replaying the link fails.
+    assert client.post("/api/auth/reset-password-token", json={
+        "token": token, "new_password": "another789"}).status_code == 401
+    # A second request invalidates the first unused link; expiry too.
+    client.post("/api/auth/forgot-password", json={"email": email})
+    first = sent[-1][1].split("token=")[1]
+    client.post("/api/auth/forgot-password", json={"email": email})
+    second = sent[-1][1].split("token=")[1]
+    assert first != second
+    assert client.post("/api/auth/reset-password-token", json={
+        "token": first, "new_password": "another789"}).status_code == 401
+    with db.connection() as conn:
+        conn.execute(
+            "UPDATE password_reset_tokens SET expires_at=0"
+            " WHERE used_at IS NULL")
+    assert client.post("/api/auth/reset-password-token", json={
+        "token": second, "new_password": "another789"}).status_code == 401
+    assert main_mod is not None
+
+
+def test_email_reset_unconfigured_is_honest(monkeypatch):
+    from app import mailer
+    for var in ("RESEND_API_KEY", "SMTP_HOST", "MAIL_FROM", "SMTP_FROM"):
+        monkeypatch.delenv(var, raising=False)
+    assert mailer.configured() is False
+    health = client.get("/api/health").json()
+    assert health["emailResetConfigured"] is False
+    # Still generic, but flags setup as missing for every caller.
+    r = client.post("/api/auth/forgot-password",
+                    json={"email": _email()})
+    assert r.status_code == 200
+    assert r.json()["emailResetConfigured"] is False
+    assert "reset link is on its way" in r.json()["message"]
+    # Env config flips the boolean (Resend or SMTP).
+    monkeypatch.setenv("RESEND_API_KEY", "re_test")
+    monkeypatch.setenv("MAIL_FROM", "Dacovo <no-reply@example.com>")
+    assert mailer.provider() == "resend" and mailer.configured()
+    monkeypatch.delenv("RESEND_API_KEY")
+    monkeypatch.setenv("SMTP_HOST", "smtp.example.com")
+    assert mailer.provider() == "smtp" and mailer.configured()

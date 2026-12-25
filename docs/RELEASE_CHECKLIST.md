@@ -37,9 +37,11 @@
       draft (blocked on open-source licence choice)
 
 ## Audit fixes (2026-12-25)
-- [x] Password reset via one-time recovery codes (shown once at
-      signup/regenerate/reset, hashed server-side, generic errors,
-      auth rate limit, sessions revoked on reset) — no email provider
+- [x] Password reset via expiring single-use email link (hashed
+      token server-side, generic response, sessions revoked on reset;
+      recovery-code endpoints kept as hidden backend compat)
+- [ ] Configure Resend or SMTP in backend env + verify
+      /api/health emailResetConfigured:true and a real reset email
 - [x] OTP vault: SecureStore native; AES-GCM encrypted on web/PWA
       with plaintext migration + warning; refuses plaintext fallback
 - [x] Share links: allowlist payload (no OTP/COD/address/phone/order

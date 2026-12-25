@@ -21,16 +21,16 @@ export function AccountButton() {
       accessibilityRole="button"
       accessibilityLabel={user ? `Account, ${user.name || user.email}` : "Sign in or sign up"}
       style={({ pressed }) => [s.btn,
-        { backgroundColor: user ? colors.accent : colors.surfaceAlt,
+        { backgroundColor: user ? colors.accent : colors.surface,
           borderColor: colors.border }, pressed && { opacity: 0.65 }]}>
       {initial
         ? <Text style={[s.initial, { color: colors.onAccent }]}>{initial}</Text>
-        : <Ionicons name="person-outline" size={20} color={colors.text} />}
+        : <Ionicons name="person-outline" size={17} color={colors.accentIcon} />}
     </Pressable>
   );
 }
 const s = StyleSheet.create({
-  btn: { width: 38, height: 38, borderRadius: 19, borderWidth: 1,
+  btn: { width: 32, height: 32, borderRadius: 16, borderWidth: 1,
     alignItems: "center", justifyContent: "center", marginRight: 4 },
-  initial: { fontSize: 16, fontWeight: "800" },
+  initial: { fontSize: 14, fontWeight: "800" },
 });

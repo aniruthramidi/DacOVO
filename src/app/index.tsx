@@ -182,22 +182,6 @@ export default function Home() {
               ))}
             </View>
 
-            <View style={s.quick}>
-              {([["Import", "download-outline", "/import"],
-                 ["Scan", "barcode-outline", "/scan"],
-                 ["Shipping", "cube-outline", "/shipping"],
-                 ["Estimator", "calculator-outline", "/estimate"],
-                 ["Delivery", "bicycle-outline", "/delivery"],
-                 ["Family", "people-outline", "/family"]] as const).map(([label, icon, href]) => (
-                <Link key={href} href={href as never} asChild>
-                  <Pressable accessibilityRole="button" accessibilityLabel={label}
-                    style={({ pressed }) => [s.quickItem, pressed && s.pressed]}>
-                    <Ionicons name={icon} size={21} color={colors.accentIcon} />
-                    <Text style={s.quickT} numberOfLines={1}>{label}</Text>
-                  </Pressable>
-                </Link>
-              ))}
-            </View>
 
             {parcels.length > 0 && (
               <View style={s.selectBar}>
@@ -352,18 +336,13 @@ const ParcelCard = memo(function ParcelCard({ p, s, colors, scheme, aiAgg, onPre
 
 function makeStyles(c: ThemeColors) { return StyleSheet.create({
   wrap: { flex: 1, backgroundColor: c.bg },
-  stats: { flexDirection: "row", gap: 8, marginBottom: 12 },
+  stats: { flexDirection: "row", gap: 8, marginBottom: 16 },
   stat: { flex: 1, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border,
     borderRadius: 16, paddingVertical: 10, paddingHorizontal: 12, gap: 2 },
   statTop: { flexDirection: "row", alignItems: "center", gap: 6 },
   statN: { color: c.text, fontSize: 20, fontWeight: "800" },
   statL: { color: c.textMuted, fontSize: 12, fontWeight: "600" },
-  filterScroll: { marginBottom: 4 },
-  quick: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 14 },
-  quickItem: { flexGrow: 1, flexBasis: "30%", minHeight: 64, backgroundColor: c.surface,
-    borderWidth: 1, borderColor: c.border, borderRadius: 16,
-    alignItems: "center", justifyContent: "center", gap: 5, paddingVertical: 10 },
-  quickT: { color: c.text, fontSize: 12.5, fontWeight: "700" },
+  filterScroll: { marginBottom: 8 },
   selectBar: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 10 },
   selectT: { flex: 1, color: c.text, fontSize: 16, fontWeight: "800" },
   selectBtn: { flexDirection: "row", alignItems: "center", gap: 5,
@@ -379,9 +358,9 @@ function makeStyles(c: ThemeColors) { return StyleSheet.create({
   codT: { flex: 1, color: c.onAccent, fontWeight: "800", fontSize: 14 },
   refreshMsg: { color: c.textMuted, lineHeight: 19, marginBottom: 10 },
   row: { flexDirection: "row", flexWrap: "nowrap", gap: 8, paddingRight: 4 },
-  chip: { flexShrink: 0, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, borderRadius: 999, paddingHorizontal: 16, minHeight: 44, justifyContent: "center" },
+  chip: { flexShrink: 0, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, borderRadius: 999, paddingHorizontal: 14, minHeight: 36, justifyContent: "center" },
   chipOn: { backgroundColor: c.accent, borderColor: c.accent },
-  chipT: { color: c.textSecondary, fontWeight: "600" }, chipTOn: { color: c.onAccent },
+  chipT: { color: c.textSecondary, fontWeight: "600", fontSize: 13 }, chipTOn: { color: c.onAccent },
   pressed: { opacity: 0.75, transform: [{ scale: 0.98 }] },
   card: { flex: 1, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border,
     borderRadius: 20, padding: 16, gap: 14 },

@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import {
   Address, codParcels, codTotal, compareCouriers, courierRatingSummary,
@@ -29,6 +29,7 @@ const AREA_COPY: Record<FeatureArea, [string, string]> = {
   utilities: ["Utilities", "OTP vault, language, widget preview and Premium."],
 };
 export default function Tools({ area = "utilities" }: { area?: FeatureArea }) {
+  const router = useRouter();
   const { colors } = useTheme();
   const pg = useMemo(() => pageStyle(colors), [colors]);
   const s = useMemo(() => makeStyles(colors), [colors]);
@@ -114,6 +115,7 @@ export default function Tools({ area = "utilities" }: { area?: FeatureArea }) {
       <FadeIn>
         <Text style={pg.h1}>{AREA_COPY[area][0]}</Text>
         <Text style={pg.muted}>{AREA_COPY[area][1]}</Text>
+        {area === "shipping" && (<View style={{ marginTop: 12 }}><Btn ghost icon="calculator-outline" label="Shipping estimator" onPress={() => router.push("/estimate")} /></View>)}
         {!!msg && <Text style={[pg.body, { marginTop: 8 }]} accessibilityLiveRegion="polite">{msg}</Text>}
       </FadeIn>
 

@@ -10,9 +10,12 @@ v1.2.0; the remaining 18 below), plus accounts and a UI pass.
 - **Navigation** — bottom dock (Home · Import · Add center, long-press
   Scan · Shipping · Account), account avatar top-right, features split
   into Home (tracking/import/shipping/delivery) and Account
-  (profile/family/addresses/Premium/settings/utilities); Home quick
-  actions and parcel multi-select (Select → Select all → bulk
+  (profile/family/addresses/Premium/settings/utilities); parcel multi-select (Select → Select all → bulk
   delivered/share/delete). Tools is now small Utilities only.
+- **Home declutter** — cramped quick-actions row removed (dock covers
+  Import/Shipping/Account, Add long-press is Scan, estimator lives in
+  Shipping, Delivery/Family in drawer/Account); slimmer filter chips,
+  smaller account avatar.
 - **Live Shiprocket rates** — estimator, compare, pickup draft and
   pincode serviceability use Shiprocket serviceability when both
   pincodes are given and `SHIPROCKET_EMAIL`/`SHIPROCKET_PASSWORD` are

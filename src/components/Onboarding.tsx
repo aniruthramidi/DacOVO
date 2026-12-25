@@ -54,19 +54,22 @@ function CubeRoute() {
     return () => { live = false; loop?.stop(); };
   }, [anim]);
   const x = anim.interpolate({ inputRange: [0, 1],
-    outputRange: [0, Math.max(0, trackW - 104)] });
+    outputRange: [0, Math.max(0, trackW - 124)] });
   const bob = anim.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1],
     outputRange: [0, -9, 0, -9, 0] });
-  const stops = [0.08, 0.38, 0.68, 0.96];
+  // Evenly spaced stops on the inner track only — clear of the
+  // shop (left), home (right) and the cube start/end positions.
+  const stops = [0.2, 0.4, 0.6, 0.8];
   return (
     <View style={{ height: 92, justifyContent: "center" }}
       accessibilityLabel="Animated parcel route"
       onLayout={(e) => setTrackW(e.nativeEvent.layout.width)}>
-      <View style={{ height: 2, marginHorizontal: 10, borderTopWidth: 2,
+      <View style={{ height: 2, marginHorizontal: 36, borderTopWidth: 2,
         borderStyle: "dashed", borderColor: colors.borderStrong }} />
       {stops.map((f, i) => (
         <View key={f} style={{ position: "absolute",
-          left: `${f * 100}%`, top: 40, width: 10, height: 10,
+          left: 36 + f * Math.max(0, trackW - 72) - 5,
+          top: 40, width: 10, height: 10,
           borderRadius: 5, borderWidth: 2,
           borderColor: colors.accentIcon,
           backgroundColor: colors.bg }} />
@@ -75,7 +78,7 @@ function CubeRoute() {
         <Ionicons name="storefront-outline" size={28}
           color={colors.textMuted} />
       </View>
-      <Animated.View style={{ position: "absolute", left: 30, top: 16,
+      <Animated.View style={{ position: "absolute", left: 36, top: 16,
         transform: [{ translateX: x }, { translateY: bob }] }}>
         <View style={{ width: 52, height: 52, borderRadius: 16,
           backgroundColor: colors.accent, alignItems: "center",
@@ -177,16 +180,23 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
                 no clutter and no demo orders. Guest mode works fully;
                 nothing is added without your approval.</Text>
             </View>
-            <View style={{ gap: 14 }}>
+            <View style={{ gap: 16 }}>
               {([
                 ["map-outline", "Live movement map + ETA"],
                 ["mail-outline", "Gmail orders, reviewed before adding"],
                 ["shield-checkmark-outline", "Scam detector for fake delivery messages"],
               ] as const).map(([icon, label]) => (
                 <View key={label} style={{ flexDirection: "row", gap: 12,
-                  alignItems: "center", minHeight: 28 }}>
-                  <Ionicons name={icon} size={22} color={colors.accentIcon} />
-                  <Text style={[s.strong, { flex: 1 }]}>{label}</Text>
+                  alignItems: "center", minHeight: 48 }}>
+                  <View style={{ width: 36, height: 36, borderRadius: 12,
+                    backgroundColor: colors.surface, borderWidth: 1,
+                    borderColor: colors.border, alignItems: "center",
+                    justifyContent: "center" }}>
+                    <Ionicons name={icon} size={20}
+                      color={colors.accentIcon} />
+                  </View>
+                  <Text style={[s.strong, { flex: 1, lineHeight: 22 }]}>
+                    {label}</Text>
                 </View>
               ))}
             </View>

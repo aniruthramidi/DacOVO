@@ -131,6 +131,12 @@ check("dock is stationary with five items", () => {
     path.join(root, "src/components/AccountButton.tsx"), "utf8");
   assert.ok(acct.includes("width: 48, height: 48, marginRight: 8, padding: 8"),
     "profile padded/inset");
+  const onboarding = fs.readFileSync(
+    path.join(root, "src/components/Onboarding.tsx"), "utf8");
+  assert.ok(onboarding.includes("const stops = [0.2, 0.4, 0.6, 0.8]"),
+    "route stops evenly spaced");
+  assert.ok(onboarding.includes("marginHorizontal: 36"),
+    "route line clear of shop/home");
   // Dock is always liquid glass: blur + translucent fill.
   assert.ok(dock.includes("<GlassBackdrop />"), "dock glass backdrop");
   assert.ok(dock.includes("rgba(22,26,30,0.55)"), "translucent dark fill");
@@ -531,7 +537,7 @@ check("animated onboarding first launch + replay", () => {
   assert.ok(comp.includes('width: "18%"') && comp.includes("rowGap: 16"),
     "accent swatches evenly spaced 5 per row");
   for (const label of ["Theme", "Accent", "Preview"])
-    assert.ok(comp.includes(`>{label}</Text>`), `${label} group label`);
+    assert.ok(comp.includes(`>${label}</Text>`), `${label} group label`);
 });
 
 

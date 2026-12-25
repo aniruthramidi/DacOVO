@@ -10,6 +10,8 @@ All notable changes to Dacovo are listed here, newest first.
   icons are filled/stronger, logo/drawer icon contrast raised,
   parcel + stat cards get visible shadows, and the top-right
   profile button gets invisible padding inset from the edge.
+  Onboarding slide 1 route stops are evenly spaced clear of
+  shop/home/cube, with evenly spaced feature rows.
 
 - **Parcel menu sheet** — opaque solid (no liquid glass), floats above
   the dock so Cancel is never overlapped, and text selection /

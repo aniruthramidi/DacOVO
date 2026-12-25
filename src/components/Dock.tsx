@@ -30,8 +30,9 @@ export const DOCK_CLEARANCE = 128;
  *   viewport bottom + safe area — content scrolling, bounce and the
  *   keyboard (which overlays it) cannot move it;
  * - no entry/press transform animations on the bar itself;
- * - shown on every route except the public share page, so it does
- *   not pop in/out (and shift layout) when opening a parcel. */
+ * - shown on every route except the public share page and onboarding
+ *   (whose footer owns the bottom edge), so it does not pop in/out
+ *   (and shift layout) when opening a parcel. */
 export function Dock() {
   const pathname = usePathname();
   const router = useRouter();

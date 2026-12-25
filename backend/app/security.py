@@ -27,11 +27,15 @@ LIMITS = {
     "parcels_read": (60, 60),
     "parcels_write": (30, 60),
     "privacy": (3, 3600),         # export / delete-my-data
+    "account_sync": (60, 60),
+    "seller_api": (120, 60),
+    "cron": (10, 60),
     "default": (120, 60),
 }
 
 BODY_LIMITS = {  # bytes
     "parse": 512 * 1024,
+    "sync": 512 * 1024,  # bounded again per-record in v14.sync_records
     "default": 32 * 1024,
 }
 
@@ -134,12 +138,23 @@ def route_class(method: str, path: str) -> str:
         return "parse"
     if path.startswith("/api/parcels"):
         return "parcels_read" if method == "GET" else "parcels_write"
+    if path.startswith("/api/cron/"):
+        return "cron"
+    if path.startswith("/api/seller/") or path.startswith("/api/teams"):
+        return "seller_api"
+    if path.startswith(("/api/cloud/", "/api/push/", "/api/referral")):
+        return "account_sync"
+    if path.startswith("/api/gmail/auto-import") or \
+            path.startswith("/api/gmail/review-queue"):
+        return "gmail_status"
     return "default"
 
 
 def body_limit(path: str) -> int:
     if path == "/api/parse-email":
         return BODY_LIMITS["parse"]
+    if path.startswith("/api/cloud/sync"):
+        return BODY_LIMITS["sync"]
     return BODY_LIMITS["default"]
 
 

@@ -25,7 +25,9 @@ def test_security_headers_and_locked_cors():
     assert "access-control-allow-origin" not in r.headers
     assert set(r.json()) == {"ok", "service", "gmailConfigured", "persistent",
             "shiprocketConfigured", "traceConfigured", "ship24Configured",
-            "lastscannedConfigured", "emailResetConfigured"}
+            "lastscannedConfigured", "emailResetConfigured",
+            "gmailCronConfigured", "webPushConfigured",
+            "pushSendingConfigured"}
 
 
 def test_cors_allows_pwa_gmail_headers():

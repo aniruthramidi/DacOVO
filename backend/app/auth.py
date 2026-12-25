@@ -185,6 +185,28 @@ def delete_account(token: Optional[str], password: str,
         password_ok = verify_password(password or "", stored)
         if not row or not password_ok or confirmation != "DELETE":
             return False
+        # v1.4.0 account data goes with the account.
+        for table, col in (
+                ("cloud_records", "user_id"),
+                ("push_registrations", "user_id"),
+                ("seller_api_keys", "user_id"),
+                ("referral_claims", "referred_user_id"),
+                ("referral_claims", "referrer_user_id"),
+                ("referrals", "user_id"),
+                ("team_members", "user_id")):
+            try:
+                conn.execute(
+                    f"DELETE FROM {table} WHERE {col}=?", (row["id"],))
+            except Exception:
+                pass
+        try:
+            conn.execute(
+                "DELETE FROM team_members WHERE team_id IN "
+                "(SELECT id FROM teams WHERE owner_user_id=?)", (row["id"],))
+            conn.execute(
+                "DELETE FROM teams WHERE owner_user_id=?", (row["id"],))
+        except Exception:
+            pass
         conn.execute("DELETE FROM auth_sessions WHERE user_id=?", (row["id"],))
         conn.execute("DELETE FROM recovery_codes WHERE user_id=?", (row["id"],))
         conn.execute(
@@ -231,6 +253,28 @@ def reset_password(email: str, recovery_code: str,
         conn.execute(
             "UPDATE users SET password_hash=? WHERE id=?",
             (hash_password(new_password), row["id"]))
+        # v1.4.0 account data goes with the account.
+        for table, col in (
+                ("cloud_records", "user_id"),
+                ("push_registrations", "user_id"),
+                ("seller_api_keys", "user_id"),
+                ("referral_claims", "referred_user_id"),
+                ("referral_claims", "referrer_user_id"),
+                ("referrals", "user_id"),
+                ("team_members", "user_id")):
+            try:
+                conn.execute(
+                    f"DELETE FROM {table} WHERE {col}=?", (row["id"],))
+            except Exception:
+                pass
+        try:
+            conn.execute(
+                "DELETE FROM team_members WHERE team_id IN "
+                "(SELECT id FROM teams WHERE owner_user_id=?)", (row["id"],))
+            conn.execute(
+                "DELETE FROM teams WHERE owner_user_id=?", (row["id"],))
+        except Exception:
+            pass
         conn.execute("DELETE FROM auth_sessions WHERE user_id=?", (row["id"],))
         token = _new_session(conn, row["id"])
         codes = _new_recovery_codes(conn, row["id"])
@@ -295,6 +339,28 @@ def reset_password_with_token(token: str,
         conn.execute(
             "UPDATE users SET password_hash=? WHERE id=?",
             (hash_password(new_password), row["id"]))
+        # v1.4.0 account data goes with the account.
+        for table, col in (
+                ("cloud_records", "user_id"),
+                ("push_registrations", "user_id"),
+                ("seller_api_keys", "user_id"),
+                ("referral_claims", "referred_user_id"),
+                ("referral_claims", "referrer_user_id"),
+                ("referrals", "user_id"),
+                ("team_members", "user_id")):
+            try:
+                conn.execute(
+                    f"DELETE FROM {table} WHERE {col}=?", (row["id"],))
+            except Exception:
+                pass
+        try:
+            conn.execute(
+                "DELETE FROM team_members WHERE team_id IN "
+                "(SELECT id FROM teams WHERE owner_user_id=?)", (row["id"],))
+            conn.execute(
+                "DELETE FROM teams WHERE owner_user_id=?", (row["id"],))
+        except Exception:
+            pass
         conn.execute("DELETE FROM auth_sessions WHERE user_id=?", (row["id"],))
         session = _new_session(conn, row["id"])
     return {"token": session, "user": row}

@@ -48,6 +48,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
   ]},
   { title: "Account", items: [
     { label: "Account", sub: "Profile · sign in / guest", icon: "person-circle-outline", href: "/account" },
+    { label: "More tools", sub: "Search cloud · refunds · seller · teams · watch", icon: "grid-outline", href: "/more" },
     { label: "Family & sharing", sub: "Members · share links · addresses", icon: "people-outline", href: "/family" },
     { label: "Utilities", sub: "OTP vault · language · widget · Premium", icon: "construct-outline", href: "/tools" },
     { label: "Settings", sub: "Appearance & parcels", icon: "settings-outline", href: "/settings" },
@@ -89,7 +90,7 @@ export function DrawerProvider({ children }: { children: ReactNode }) {
     router.navigate(href as never);
   };
 
-  const version = Constants.expoConfig?.version ?? "1.3.0";
+  const version = Constants.expoConfig?.version ?? "1.4.0";
   const themeLabel = preference === "system" ? "System" : preference === "amoled" ? "AMOLED Black" : preference === "dark" ? "Dark" : "Light";
 
   return (

@@ -47,10 +47,10 @@ The last mile: money, OTPs, returns, and scams.
 - ✅ (v1.3.0) COD reminder + amount to keep ready
 - ✅ (v1.3.0) Delivery OTP vault + reminder
 - ✅ (v1.3.0) Return pickup tracking
-- 🔜 Reschedule delivery / hold at pickup point or locker
+- ✅ (v1.4.0) Reschedule slot draft + locker/drop-point preference (courier acceptance not faked)
 - 🔜 Delivery instructions note (leave at door, neighbour, gate)
 - ✅ (v1.3.0) Fake delivery SMS / scam detector
-- 💡 Delivery time-slot preference, delivery-person quick call
+- ✅ (v1.4.0) Delivery-agent call/WhatsApp (user-saved number)
 
 ## 4. Shipping / Sending
 
@@ -60,7 +60,7 @@ From tracking parcels to sending them.
 - ✅ Compare couriers by estimated price + speed (in the estimator; live quotes later)
 - ✅ (v1.3.0) Pincode serviceability check
 - ✅ (v1.3.0) Book pickup / send a parcel
-- 🔜 Nearest courier office / drop point
+- ✅ (v1.4.0) Nearest courier office / drop point + locker search (OpenStreetMap)
 - 💡 Packing guide + box size suggester, weight/dimension check via camera
 
 ## 5. Sharing / Family
@@ -71,7 +71,7 @@ Parcels are often for someone else.
 - ✅ (v1.3.0) Share tracking link (public page, no app needed)
 - ✅ (v1.3.0) Family sharing (shared parcel list for a household)
 - ✅ (v1.3.0) Address book
-- 💡 Gift mode (hide price, surprise note)
+- ✅ (v1.4.0) Gift mode (hide price, surprise note)
 
 ## 6. AI / Smart
 
@@ -82,18 +82,18 @@ Useful estimates, on-device first, privacy always.
 - ✅ (v1.3.0) Courier rating + delay report from real delivery history
 - ✅ (v1.3.0) Delivery calendar + price-drop alerts
 - 💡 AI chat ("Where is my parcel?")
-- 💡 Expense tracker (monthly online spend), warranty + invoice vault
-- 💡 Carbon footprint per parcel
+- ✅ (v1.4.0) Expense tracker + warranty vault
+- ✅ (v1.4.0) Carbon footprint estimate per parcel
 
 ## 7. Business
 
 For small shops and sellers, after the consumer app is solid.
 
-- 💡 Business mode: bulk tracking, CSV import
-- 💡 Seller dashboard for small shops
-- 💡 API for shops
-- 💡 International parcels + customs duty estimator
-- 💡 Insurance / claim assistant for lost parcels
+- ✅ (v1.4.0) CSV import/export
+- ✅ (v1.4.0) Seller dashboard for small shops
+- ✅ (v1.4.0) API for shops (hashed keys)
+- ✅ (v1.4.0) Customs duty estimator (indicative)
+- ✅ (v1.4.0) Insurance claim draft assistant
 
 ## 8. Platform / Scale
 
@@ -106,16 +106,16 @@ as users grow.
   generic errors, no keys in the app, export/delete my data
 - ✅ Themes: Light / Dark / AMOLED black, 10 accent colours, Liquid Glass
 - ✅ Support: Discord in-app (WhatsApp link coming)
-- ✅ (v1.3.0) Accounts + cloud sync across devices
+- ✅ Accounts (v1.3.0) + cloud sync across devices (v1.4.0)
 - ✅ (v1.3.0) Premium ₹99 (unlimited, AI priority, no ads)
 - ✅ (v1.3.0) Multi-language: Hindi / Telugu / Tamil
-- ✅ (v1.3.0) Home-screen widgets + Live Activities
+- ✅ Home-screen widgets (v1.3.0) + Live Activity updates code (v1.4.0, native target setup in DEVICES.md)
 - 🔜 Amazon Appstore + itch.io listings; support email; hosted privacy URL
 - 🔜 Google Gmail verification (required before public Gmail use at scale)
 - 💡 UPI COD payment inside the app
-- 💡 Offline / low-data mode, Watch app, CarPlay / Android Auto
+- ✅ (v1.4.0) Offline queue + Watch companion code; 💡 CarPlay / Android Auto
 - 💡 Admin dashboard, analytics, crash logs
-- 💡 Referral rewards + streaks
+- ✅ (v1.4.0) Referral codes (no cash reward promised); 💡 streaks
 
 ## Scaling notes
 

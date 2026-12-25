@@ -15,5 +15,10 @@
     { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Add parcel", "short_name": "Add", "url": "/shortcut?action=add", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "COD due", "short_name": "COD", "url": "/shortcut?action=cod", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "More tools", "short_name": "More", "url": "/shortcut?action=more", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }

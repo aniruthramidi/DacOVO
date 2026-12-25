@@ -250,3 +250,34 @@ export function FloatingNotice({ text, error, onClose, actionLabel, onAction }: 
     </View>
   );
 }
+
+/** Progressive-disclosure row: keeps long tool hubs calm until tapped. */
+export function Accordion({ title, sub, icon, open, onToggle, children }: {
+  title: string; sub?: string;
+  icon: React.ComponentProps<typeof Ionicons>["name"];
+  open: boolean; onToggle: () => void; children?: ReactNode;
+}) {
+  const { colors } = useTheme();
+  const s = useMemo(() => makeStyles(colors), [colors]);
+  return (
+    <View style={s.card}>
+      <Pressable onPress={onToggle} accessibilityRole="button"
+        accessibilityLabel={title}
+        accessibilityState={{ expanded: open }}
+        style={({ pressed }) => [{ flexDirection: "row",
+          alignItems: "center", gap: SPACING.md, minHeight: 48 },
+          pressed && { opacity: 0.7 }]}>
+        <View style={s.iconWrap}>
+          <Ionicons name={icon} size={20} color={colors.accentIcon} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={s.title}>{title}</Text>
+          {!!sub && <Text style={s.sub}>{sub}</Text>}
+        </View>
+        <Ionicons name={open ? "chevron-up" : "chevron-down"} size={20}
+          color={colors.textMuted} />
+      </Pressable>
+      {open && <View style={{ gap: SPACING.md }}>{children}</View>}
+    </View>
+  );
+}

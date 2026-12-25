@@ -52,6 +52,15 @@
 - 🤖 **Dacovo AI** — on-device delivery estimate and delay risk.
 - 🎨 **Your look** — Light / Dark / AMOLED black, 10 accent colours,
   Liquid Glass toggle.
+- 🧰 **More tools (v1.4.0)** — searchable Account hub + contextual
+  parcel actions: Gmail periodic review queue, push registration,
+  cloud sync, agent call/WhatsApp, drop points/lockers, proof of
+  delivery, expense/warranty vault, delay/complaint/slot/insurance
+  drafts, refunds, label QR, CSV, seller dashboard + hashed API keys,
+  Live Activity/watch/shortcuts code, offline queue, referral,
+  customs/carbon estimates, subscriptions, gift mode and team roles.
+  Home stays clean; drafts/preferences never pretend a courier
+  accepted them. See [v1.4.0 notes](docs/RELEASE_NOTES_v1.4.0.md).
 - 🔒 **Private by design** — your parcels are yours alone; export or delete
   your data anytime from Settings.
 
@@ -59,11 +68,11 @@
 
 **[⬇️ Download Dacovo — latest release](https://github.com/aniruthramidi/DacOVO/releases/latest)**
 
-Current version: **v1.3.0** in PWA testing — see
+Current version: **v1.4.0** in PWA testing — see
 [CHANGELOG.md](CHANGELOG.md) and
-[release notes](docs/RELEASE_NOTES_v1.3.0.md).
+[release notes](docs/RELEASE_NOTES_v1.4.0.md).
 The downloadable APK/IPA below are still the **v1.1.0** native builds
-(file names predate the Dacovo name); fresh v1.3.0 APK/IPA builds are
+(file names predate the Dacovo name); fresh v1.4.0 APK/IPA builds are
 pending device rebuild/testing, so use the PWA for the latest features.
 
 | Platform | Link |

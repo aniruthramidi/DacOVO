@@ -31,6 +31,10 @@ export interface Parcel {
   emailSubject?: string; emailDate?: string; productImageUrl?: string;
   isReturn?: boolean; returnOf?: string; familyMember?: string;
   pricePaid?: number; priceTarget?: number;
+  /** v1.4 contextual tools. Agent contact is user-entered only. */
+  agentName?: string; agentPhone?: string;
+  giftMode?: boolean; hidePrice?: boolean; giftNote?: string;
+  lockerPreference?: string; updatedAt?: string;
 }
 
 /** Generic placeholder names that a real product name should replace. */
@@ -85,7 +89,7 @@ export function orderSummary(p: Parcel): string | null {
   const parts = [
     p.store,
     p.orderId ? `Order #${p.orderId}` : undefined,
-    p.codAmount ? `COD ${p.codAmount}` : undefined,
+    p.codAmount && !p.hidePrice ? `COD ${p.codAmount}` : undefined,
   ].filter(Boolean);
   return parts.length ? parts.join(" · ") : null;
 }
@@ -408,6 +412,11 @@ function sanitizeParcel(raw: unknown): Parcel | null {
           .slice(0, 100) : undefined,
     productImageUrl: str(p.productImageUrl, 1000)?.startsWith("https://")
       ? str(p.productImageUrl, 1000) : undefined,
+    agentName: str(p.agentName, 80), agentPhone: str(p.agentPhone, 24),
+    giftMode: p.giftMode === true, hidePrice: p.hidePrice === true,
+    giftNote: str(p.giftNote, 240),
+    lockerPreference: str(p.lockerPreference, 240),
+    updatedAt: str(p.updatedAt, 40),
   };
   if (!parcel.eta) parcel.eta = etaFor(parcel);
   return parcel;
@@ -477,9 +486,28 @@ export async function loadParcels(): Promise<Parcel[]> {
 }
 export async function saveParcels(p: Parcel[]) {
   const blocked = await loadBlockedTrackingIds();
-  await AsyncStorage.setItem(KEY, JSON.stringify(p.filter((parcel) =>
-    !isLegacyDemoParcel(parcel)
-    && !blocked.has(normalizeTrackingId(parcel.trackingId ?? "")))));
+  const kept = p.filter((parcel) => !isLegacyDemoParcel(parcel)
+    && !blocked.has(normalizeTrackingId(parcel.trackingId ?? "")));
+  // Stamp only changed parcels so cloud sync last-write-wins does not
+  // let a stale device overwrite a newer edit just by opening the app.
+  try {
+    const raw = await AsyncStorage.getItem(KEY);
+    const previous = new Map<string, string>();
+    if (raw) {
+      for (const old of JSON.parse(raw) as Parcel[]) {
+        const { updatedAt: _ignored, ...rest } = old;
+        previous.set(normalizeTrackingId(old.trackingId ?? ""),
+          JSON.stringify(rest));
+      }
+    }
+    const now = new Date().toISOString();
+    for (const parcel of kept) {
+      const { updatedAt: _ignored, ...rest } = parcel;
+      if (previous.get(normalizeTrackingId(parcel.trackingId))
+          !== JSON.stringify(rest)) parcel.updatedAt = now;
+    }
+  } catch { /* timestamps are best-effort; saving must not fail */ }
+  await AsyncStorage.setItem(KEY, JSON.stringify(kept));
 }
 
 /**
@@ -583,10 +611,12 @@ export const applyTracking = applyShip24;
 /** Delete-my-data (device side): parcels, blocked IDs, pending Gmail
  * review, and the Gmail session id. Appearance choices are kept. */
 export async function clearAllLocalData(): Promise<void> {
+  const allKeys = await AsyncStorage.getAllKeys().catch(() => [] as string[]);
   await AsyncStorage.multiRemove([KEY, BLOCKED_KEY,
     "trackly.gmailPending.v1", "trackly.gmailSession.v1",
     "trackly.refreshState.v1", "trackly.aiAggregates.v1",
-    `${KEY}.backup`]);
+    `${KEY}.backup`,
+    ...allKeys.filter((k) => k.startsWith("dacovo.v14."))]);
 }
 
 /** JSON export of everything stored on this device. */

@@ -135,7 +135,9 @@ export default function Account() {
 
       <FadeIn delay={120}>
         <Section title="Your Dacovo" icon="grid-outline"
-          sub="Family, addresses, Premium and settings live here.">
+          sub="More tools, family, addresses, Premium and settings live here.">
+          <Btn label="More tools" ghost icon="grid-outline"
+            onPress={() => router.navigate("/more")} />
           <Btn label="Family & sharing" ghost icon="people-outline"
             onPress={() => router.navigate("/family")} />
           <Btn label="Utilities · OTP · Premium" ghost icon="construct-outline"

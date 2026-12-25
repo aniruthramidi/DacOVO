@@ -2,6 +2,23 @@
 
 All notable changes to Dacovo are listed here, newest first.
 
+## v1.4.0 — Unreleased (PWA testing)
+
+- **25 More tools, no Home clutter** — searchable Account → More hub
+  and collapsed parcel-detail actions: Gmail periodic auto-import
+  (cron endpoint + review queue, never auto-add), push registration
+  (Web Push/native token store; sending needs provider credentials),
+  account cloud sync, agent call/WhatsApp, OSM drop points/lockers,
+  local proof photo/signature, expense/warranty vault, on-device
+  delay explanation + complaint/slot/insurance drafts, refund
+  tracker, on-device address-label QR, CSV import/export, seller
+  dashboard + hashed API keys, Live Activity code, offline queue,
+  referral, customs/carbon estimates, subscriptions, gift/hide-price,
+  Siri/Google shortcuts code, watch companion code, team roles.
+  See docs/RELEASE_NOTES_v1.4.0.md for honest external limits.
+- **Onboarding footer** — fixed dock hidden during onboarding
+  (overlay + replay) so dots/back/next are never covered.
+
 ## v1.3.0 — Unreleased (PWA testing)
 
 - **Onboarding spacing** — every slide now uses one even rhythm

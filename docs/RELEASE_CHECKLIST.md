@@ -67,7 +67,7 @@ paid-store steps below are optional/future only. Exact free steps:
    → replaces `extra.eas.projectId` placeholder in app.json, then
    `eas build --platform android --profile preview` for the APK
    (keep the same EAS signing key for every release).
-2. GitHub Release `v1.3.0` with fresh `Dacovo.apk`/`Dacovo.ipa` attached (current downloadable native assets are v1.1.0).
+2. GitHub Release `v1.4.0` with fresh `Dacovo.apk`/`Dacovo.ipa` attached (current downloadable native assets are v1.1.0).
 3. PWA: second Vercel project (root `.`, root `vercel.json` builds
    `dist/`), then set `CORS_ORIGINS=https://<pwa-domain>` on the
    backend Vercel project and redeploy it. Privacy URL becomes
@@ -113,3 +113,15 @@ paid-store steps below are optional/future only. Exact free steps:
   429 spikes before public launch; rotate any secret ever pasted in
   chat, and delete the older Google client secret once Gmail is
   verified with the new one.
+
+## v1.4.0 setup checklist
+- [ ] Backend Production env: `CRON_SECRET` (Gmail cron), VAPID keys
+      (Web Push), Expo/APNs/FCM credentials (native push sending),
+      Resend/SMTP (email reset), Shiprocket/Ship24/LastScanned keys.
+      Values only in Vercel env — never chat/git/app.
+- [ ] Redeploy backend (cron in `backend/vercel.json`) + PWA; verify
+      `/api/health` booleans and onboarding footer on desktop/mobile.
+- [ ] Fresh native build for Android shortcuts/auto-import and iOS
+      widget/Live Activity/watch targets (docs/DEVICES.md).
+- [ ] Device-test More search, parcel tools, cloud sync merge,
+      Gmail review queue, CSV preview, gift-hide, offline queue.

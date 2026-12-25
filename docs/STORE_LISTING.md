@@ -38,3 +38,4 @@ DTDC, India Post, order tracking, package tracker, shipment
 - Pincode serviceability is indicative unless live courier rates are configured.
 - Gmail import for public users requires Google verification/CASA; until then it is test-user/beta only.
 - Password reset uses an expiring single-use email link; the backend needs a Resend or SMTP provider configured (until then the app states email reset is not set up yet).
+- v1.4.0 More tools: Gmail periodic import queues for review (never auto-adds); push registration needs provider credentials for sending; slot/locker/insurance/pickup are drafts/preferences, not courier bookings; customs/carbon are estimates; referral has no cash reward promised; Live Activity/watch need native targets in the store build.

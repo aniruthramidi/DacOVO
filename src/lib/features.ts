@@ -187,7 +187,7 @@ export const saveLang = (v: Lang) => saveStore("language", v);
 
 // ---------- 4 COD / 5 returns / 6 calendar / 7 rating summary ----------
 export const codParcels = (list: Parcel[]) =>
-  list.filter((p) => p.codAmount && p.status !== "delivered");
+  list.filter((p) => p.codAmount && !p.hidePrice && p.status !== "delivered");
 export const codTotal = (list: Parcel[]) => codParcels(list).reduce((sum, p) =>
   sum + (Number(String(p.codAmount).replace(/[^\d.]/g, "")) || 0), 0);
 export function returnParcel(p: Parcel, returnTrackingId: string, courier = p.courier): Parcel {

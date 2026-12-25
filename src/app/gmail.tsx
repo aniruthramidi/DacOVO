@@ -11,6 +11,8 @@ import { applyTracking, blockTrackingIds, displayItem, etaFor,
   STATUS_LABEL } from "@/lib/parcels";
 import { ThemeColors, useTheme } from "@/lib/theme";
 import { FloatingNotice } from "@/components/ui";
+import { decideGmailCandidate, gmailAutoStatus, gmailReviewQueue,
+  setGmailAutoImport } from "@/lib/v14";
 import { Alert } from "@/lib/alert";
 import { useRouter } from "expo-router";
 
@@ -60,14 +62,19 @@ export default function Gmail() {
   const [busy, setBusy] = useState<"connect" | "sync" | "logout" | "add" | "skip" | null>(null);
   const [msg, setMsg] = useState("");
   const [candidates, setCandidates] = useState<Candidate[]>([]);
+  const [autoImport, setAutoImport] = useState<any>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const { colors } = useTheme();
   const s = useMemo(() => makeStyles(colors), [colors]);
 
   const refresh = useCallback(async () => {
     const r = await gmailStatus();
-    if (r.ok) setStatus(r.data);
-    else setMsg(r.message);
+    if (r.ok) {
+      setStatus(r.data);
+      if (r.data.connected) {
+        gmailAutoStatus().then(setAutoImport).catch(() => {});
+      } else setAutoImport(null);
+    } else setMsg(r.message);
   }, []);
 
   const persistPending = useCallback(async (cands: Candidate[], sel: Set<string>) => {
@@ -82,7 +89,13 @@ export default function Gmail() {
     let alive = true;
     gmailStatus().then((r) => {
       if (!alive) return;
-      if (r.ok) setStatus(r.data);
+      if (r.ok) {
+        setStatus(r.data);
+        if (r.data.connected) {
+          gmailAutoStatus().then((x) => alive && setAutoImport(x))
+            .catch(() => {});
+        }
+      }
       else { setStatus({ configured: false, connected: false, email: null, message: null });
         setMsg(r.message); }
     });
@@ -116,6 +129,24 @@ export default function Gmail() {
       await Linking.openURL(r.data.authUrl);
       setMsg("Finish Google sign-in in the browser, then come back and tap Sync now.");
     } else if (!r.ok) setMsg(r.message);
+  }
+
+  async function loadQueuedReview() {
+    setBusy("sync"); setMsg("");
+    try {
+      const queued = await gmailReviewQueue();
+      const cands = await classify(queued);
+      const sel = defaultSelected(cands);
+      setCandidates(cands); setSelected(sel);
+      await persistPending(cands, sel);
+      setMsg(cands.length
+        ? `${cands.length} order(s) from periodic Gmail import are waiting. Tick what you want — nothing is added until you tap Add selected.`
+        : "No Gmail orders are waiting for review.");
+      refresh();
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message
+        : "Could not load the Gmail review queue.");
+    } finally { setBusy(null); }
   }
 
   /** Fetch candidates only. NEVER saves parcels — the user reviews first. */
@@ -173,6 +204,8 @@ export default function Gmail() {
     if (!uncheckedNew.length) return;
     setBusy("skip");
     await blockTrackingIds(uncheckedNew.map((c) => c.g.tracking_id));
+    await Promise.all(uncheckedNew.map((c) =>
+      decideGmailCandidate(c.g.tracking_id, "dismissed").catch(() => {})));
     const kept = candidates.filter((c) => !(c.kind === "new" && !selected.has(c.key)));
     setCandidates(kept);
     await persistPending(kept, selected);
@@ -208,6 +241,8 @@ export default function Gmail() {
       }));
       await saveParcels(sortParcels(all));
     }
+    await Promise.all(appliedKeys.map((key) =>
+      decideGmailCandidate(key, "approved").catch(() => {})));
     setCandidates([]); setSelected(new Set());
     await persistPending([], new Set());
     setBusy(null);
@@ -313,6 +348,39 @@ export default function Gmail() {
               ? <ActivityIndicator color={colors.onAccent} />
               : <Text style={s.btnT}>{candidates.length ? "Sync again" : "Sync now"}</Text>}
           </Pressable>
+          <Pressable style={[s.btnGhost, busy !== null && { opacity: 0.5 }]}
+            onPress={async () => {
+              try {
+                const next = await setGmailAutoImport(!autoImport?.enabled);
+                setAutoImport(next);
+                setMsg(next.enabled
+                  ? `Periodic Gmail import on. Dacovo checks every ${next.intervalHours} hours and queues orders for your review — never auto-adds.${next.cronConfigured ? "" : " Server cron still needs CRON_SECRET + scheduler setup."}`
+                  : "Periodic Gmail import off. Manual Sync still works.");
+              } catch (e) {
+                setMsg(e instanceof Error ? e.message
+                  : "Could not change Gmail auto-import.");
+              }
+            }} disabled={busy !== null}
+            accessibilityRole="button"
+            accessibilityLabel="Toggle periodic Gmail auto-import"
+            accessibilityState={{ disabled: busy !== null,
+              selected: !!autoImport?.enabled }}>
+            <Text style={s.btnGhostT}>
+              {autoImport?.enabled
+                ? `Auto-import on · ${autoImport.pendingReview ?? 0} waiting — turn off`
+                : "Turn on periodic auto-import (review first)"}
+            </Text>
+          </Pressable>
+          {!!autoImport?.pendingReview && !candidates.length && (
+            <Pressable style={[s.btnGhost, busy !== null && { opacity: 0.5 }]}
+              onPress={loadQueuedReview} disabled={busy !== null}
+              accessibilityRole="button"
+              accessibilityLabel="Review queued Gmail orders">
+              <Text style={s.btnGhostT}>
+                Review {autoImport.pendingReview} queued order(s)
+              </Text>
+            </Pressable>
+          )}
           <Pressable style={[s.btnGhost, busy !== null && { opacity: 0.5 }]}
             onPress={confirmDisconnect} disabled={busy !== null}
             accessibilityRole="button" accessibilityLabel="Disconnect Gmail"

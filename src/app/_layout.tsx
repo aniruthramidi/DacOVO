@@ -18,6 +18,7 @@ function ThemedStack() {
   const router = useRouter();
   const pathname = usePathname();
   const [showOnboarding, setShowOnboarding] = useState(false);
+  const onboardingActive = showOnboarding || pathname === "/onboarding";
   useEffect(() => {
     // First launch only; never hijack shared-parcel or reset links.
     if (pathname === "/share" || pathname === "/reset-password"
@@ -85,6 +86,11 @@ function ThemedStack() {
       </KeyboardAvoidingView>
       {showOnboarding && pathname !== "/onboarding" && (
         <Onboarding onDone={() => setShowOnboarding(false)} />)}
+      {/* Onboarding owns the bottom edge (dots/back/next footer), so
+          the fixed dock must not render over it on desktop or mobile,
+          whether onboarding is the first-launch overlay or the
+          replay route. */}
+      {!onboardingActive && <Dock />}
     </>
   );
 }
@@ -94,7 +100,6 @@ export default function Layout() {
     <ThemeProvider>
       <DrawerProvider>
         <ThemedStack />
-        <Dock />
       </DrawerProvider>
     </ThemeProvider>
   );

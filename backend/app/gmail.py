@@ -584,6 +584,26 @@ def _is_generic_display(item):
             or low.endswith(" parcel") or low.endswith(" order"))
 
 
+def _access_token_by_hash(session_hash: str, session: dict) -> str:
+    if session.get("access_token") and \
+            session.get("token_expires", 0) > time.time() + 60:
+        return session["access_token"]
+    refresh = session.get("refresh_token")
+    if not refresh:
+        raise GmailError(401, "Gmail session expired. Tap Connect Gmail "
+                         "again in Dacovo.")
+    tokens = refresh_tokens(refresh)
+    access = tokens.get("access_token")
+    if not access:
+        raise GmailError(401, "Gmail session expired. Tap Connect Gmail "
+                         "again in Dacovo.")
+    with _lock:
+        _db.update_access_token_by_hash(
+            session_hash, access,
+            time.time() + int(tokens.get("expires_in", 3600)))
+    return access
+
+
 def sync(sid: Optional[str], now=None) -> dict:
     if not configured():
         raise GmailError(503, not_configured_message())
@@ -591,8 +611,25 @@ def sync(sid: Optional[str], now=None) -> dict:
     if not session or not session.get("connected"):
         raise GmailError(401, "Gmail not connected. Tap Connect Gmail "
                          "in Dacovo first.")
+    return _sync_core(session, _access_token(sid, session), now)
+
+
+def sync_by_hash(session_hash: str, now=None) -> dict:
+    """Cron entry point: the raw session id is never stored, so the
+    scheduler works from the hashed session row + encrypted tokens."""
+    if not configured():
+        raise GmailError(503, not_configured_message())
+    with _lock:
+        _import_legacy_json()
+        session = _db.get_session_by_hash(session_hash)
+    if not session or not session.get("connected"):
+        raise GmailError(401, "Gmail not connected.")
+    return _sync_core(
+        session, _access_token_by_hash(session_hash, session), now)
+
+
+def _sync_core(session: dict, access: str, now=None) -> dict:
     now = now or datetime.datetime.now(datetime.timezone.utc)
-    access = _access_token(sid, session)
     listing = gmail_get(access, "/messages", {
         "q": SEARCH_QUERY, "maxResults": MAX_MESSAGES})
     refs = listing.get("messages") or []

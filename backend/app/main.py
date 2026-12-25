@@ -10,6 +10,8 @@ minimal health, session-scoped parcel CRUD, privacy export/delete.
 Secrets live only in backend env vars — never in the app or git.
 """
 import html as _html
+import hmac as _hmac
+import os as _os
 import re
 import threading
 import time
@@ -22,20 +24,21 @@ from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field, field_validator
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import auth as _auth, db as _db, gmail, mailer as _mailer, security, shipping, shiprocket, tracking
+from . import auth as _auth, db as _db, gmail, mailer as _mailer, security, shipping, shiprocket, tracking, v14 as _v14
 from .cities import CITIES, search_cities
 from .parser import parse_email
 
 COPYRIGHT = "© 2026 Aniruth Reddy. All rights reserved."
 # Integration/API docs are not public pages: no Swagger/ReDoc/OpenAPI.
-app = FastAPI(title="Dacovo", version="1.3.0", docs_url=None, redoc_url=None,
+app = FastAPI(title="Dacovo", version="1.4.0", docs_url=None, redoc_url=None,
               openapi_url=None)
 app.add_middleware(
     CORSMiddleware, allow_origins=security.cors_origins(),
     allow_methods=["GET", "POST", "PATCH", "DELETE"],
     allow_headers=["Content-Type", "X-Trackly-Session",
                    "X-Trackly-Client", "X-Trackly-Device-Secret", "X-Dacovo-Auth",
-                   "Idempotency-Key"],
+                   "Idempotency-Key", "X-Dacovo-Api-Key",
+                   "X-Cron-Secret", "Authorization"],
     allow_credentials=False, max_age=600)
 
 GENERIC = {
@@ -263,7 +266,11 @@ def health():
             "traceConfigured": tracking.configured("trace"),
             "ship24Configured": tracking.configured("ship24"),
             "lastscannedConfigured": tracking.configured("lastscanned"),
-            "emailResetConfigured": _mailer.configured()}
+            "emailResetConfigured": _mailer.configured(),
+            "gmailCronConfigured": bool(_os.environ.get("CRON_SECRET")),
+            "webPushConfigured": _v14.push_config()["webPushConfigured"],
+            "pushSendingConfigured":
+                _v14.push_config()["nativeSendingConfigured"]}
 
 
 @app.get("/api/cities")
@@ -921,3 +928,308 @@ def _per_parcel_limit(request: Request, tracking_number: str) -> None:
         raise HTTPException(
             429, f"Too many requests. Please wait {retry} seconds "
                  "and try again.")
+
+
+# --- v1.4.0: Gmail cron/review, push registration, cloud sync, seller,
+# referral and team roles. External sending/booking stays honest: these
+# endpoints store/queue/draft until provider accounts are configured. ---
+class GmailAutoIn(BaseModel):
+    enabled: bool = False
+
+
+class GmailDecisionIn(BaseModel):
+    decision: str = Field(max_length=20)
+
+
+class PushRegisterIn(BaseModel):
+    device_id: str = Field(min_length=8, max_length=128)
+    platform: str = Field(max_length=20)
+    subscription: dict = Field(default_factory=dict)
+
+
+class PushUnregisterIn(BaseModel):
+    device_id: str = Field(min_length=8, max_length=128)
+    platform: str = Field(default="", max_length=20)
+
+
+class CloudSyncIn(BaseModel):
+    records: list = Field(default_factory=list, max_length=500)
+    since: float = 0
+
+
+class ApiKeyIn(BaseModel):
+    name: str = Field(default="Seller key", max_length=80)
+
+
+class SellerShipmentIn(BaseModel):
+    trackingId: str = Field(min_length=5, max_length=64)
+    courier: str = Field(default="Other", max_length=40)
+    item: Optional[str] = Field(default=None, max_length=300)
+    status: str = Field(default="created", max_length=30)
+    amount: Optional[str] = Field(default=None, max_length=40)
+    codAmount: Optional[str] = Field(default=None, max_length=40)
+    customerCity: Optional[str] = Field(default=None, max_length=80)
+
+
+class ReferralClaimIn(BaseModel):
+    code: str = Field(min_length=4, max_length=20)
+
+
+class TeamIn(BaseModel):
+    name: str = Field(default="My team", max_length=80)
+
+
+class TeamInviteIn(BaseModel):
+    email: str = Field(min_length=5, max_length=254)
+    role: str = Field(default="member", max_length=20)
+
+
+class TeamParcelIn(BaseModel):
+    parcel: dict = Field(default_factory=dict)
+
+
+def _require_user(request: Request) -> dict:
+    user = _auth.user_for_token(_auth_token(request))
+    if not user:
+        raise HTTPException(401, "Please sign in again.")
+    return user
+
+
+@app.get("/api/gmail/auto-import")
+def gmail_auto_status(request: Request):
+    sid = _require_session(request, connected=True)
+    return _v14.gmail_auto_status(_db.hash_id(sid))
+
+
+@app.post("/api/gmail/auto-import")
+def gmail_auto_set(payload: GmailAutoIn, request: Request):
+    sid = _require_session(request, connected=True)
+    return _v14.set_gmail_auto(_db.hash_id(sid), payload.enabled)
+
+
+@app.get("/api/gmail/review-queue")
+def gmail_review_queue(request: Request):
+    sid = _require_session(request, connected=True)
+    parcels = _v14.gmail_review_queue(_db.hash_id(sid))
+    return {"parcels": parcels, "count": len(parcels),
+            "reviewBeforeAdd": True}
+
+
+@app.post("/api/gmail/review-queue/{tracking_id}/decision")
+def gmail_review_decision(tracking_id: str, payload: GmailDecisionIn,
+                          request: Request):
+    sid = _require_session(request, connected=True)
+    ok = _v14.decide_gmail_candidate(
+        _db.hash_id(sid), tracking_id[:64], payload.decision)
+    if not ok:
+        raise HTTPException(404, "Parcel not found")
+    return {"ok": True, "decision": payload.decision}
+
+
+@app.get("/api/cron/gmail-auto-import")
+@app.post("/api/cron/gmail-auto-import")
+def cron_gmail_auto_import(request: Request):
+    secret = (_os.environ.get("CRON_SECRET") or "").strip()
+    if not secret:
+        raise HTTPException(503, GENERIC[503])
+    presented = (request.headers.get("x-cron-secret")
+                 or request.headers.get("authorization", "")
+                 .removeprefix("Bearer ").strip())
+    if not presented or not _hmac.compare_digest(presented, secret):
+        raise HTTPException(401, GENERIC[401])
+    ran = queued = failed = 0
+    for session_hash in _v14.due_gmail_auto_sessions():
+        ran += 1
+        try:
+            result = gmail.sync_by_hash(session_hash)
+            queued += _v14.queue_gmail_candidates(
+                session_hash, result.get("parcels") or [])
+            _v14.mark_gmail_auto_run(session_hash, True)
+        except Exception:
+            failed += 1
+            _v14.mark_gmail_auto_run(session_hash, False)
+    return {"ok": True, "sessionsRun": ran, "queuedForReview": queued,
+            "failed": failed, "autoAdded": 0}
+
+
+@app.get("/api/push/config")
+def push_config(request: Request):
+    user = _auth.user_for_token(_auth_token(request))
+    device_id = (request.headers.get("x-trackly-device-id") or "")[:128]
+    return _v14.push_status(user["id"] if user else None, device_id)
+
+
+@app.post("/api/push/register")
+def push_register(payload: PushRegisterIn, request: Request):
+    user = _auth.user_for_token(_auth_token(request))
+    try:
+        return _v14.register_push(
+            user["id"] if user else None, payload.device_id,
+            payload.platform, payload.subscription)
+    except ValueError:
+        raise HTTPException(422, GENERIC[422])
+
+
+@app.post("/api/push/unregister")
+def push_unregister(payload: PushUnregisterIn):
+    return _v14.unregister_push(payload.device_id, payload.platform)
+
+
+@app.post("/api/cloud/sync/{kind}")
+def cloud_sync(kind: str, payload: CloudSyncIn, request: Request):
+    user = _require_user(request)
+    try:
+        return _v14.sync_records(
+            user["id"], kind[:40], payload.records, payload.since)
+    except (ValueError, TypeError):
+        raise HTTPException(422, GENERIC[422])
+
+
+@app.get("/api/cloud/records/{kind}")
+def cloud_records(kind: str, request: Request):
+    user = _require_user(request)
+    try:
+        records = _v14.list_records(user["id"], kind[:40])
+    except ValueError:
+        raise HTTPException(422, GENERIC[422])
+    return {"records": records, "count": len(records)}
+
+
+@app.get("/api/seller/dashboard")
+def seller_dashboard(request: Request):
+    user = _require_user(request)
+    return _v14.seller_dashboard(user["id"])
+
+
+@app.get("/api/seller/api-keys")
+def seller_api_keys(request: Request):
+    user = _require_user(request)
+    return {"keys": _v14.list_api_keys(user["id"])}
+
+
+@app.post("/api/seller/api-keys")
+def seller_api_key_create(payload: ApiKeyIn, request: Request):
+    user = _require_user(request)
+    try:
+        return _v14.create_api_key(user["id"], payload.name)
+    except ValueError:
+        raise HTTPException(409, GENERIC[409])
+
+
+@app.delete("/api/seller/api-keys/{key_id}")
+def seller_api_key_revoke(key_id: str, request: Request):
+    user = _require_user(request)
+    if not _v14.revoke_api_key(user["id"], key_id):
+        raise HTTPException(404, "Not found.")
+    return {"revoked": True}
+
+
+def _require_api_key(request: Request) -> dict:
+    raw = (request.headers.get("x-dacovo-api-key")
+           or request.headers.get("authorization", "")
+           .removeprefix("Bearer ").strip() or None)
+    user = _v14.user_for_api_key(raw)
+    if not user:
+        raise HTTPException(401, "Please sign in again.")
+    return user
+
+
+@app.get("/api/seller/shipments")
+def seller_shipments(request: Request):
+    user = _require_api_key(request)
+    records = [r for r in _v14.list_records(
+        user["user_id"], "seller_shipment") if not r["deleted"]]
+    return {"shipments": [r["payload"] for r in records]}
+
+
+@app.post("/api/seller/shipments")
+def seller_shipment_create(payload: SellerShipmentIn, request: Request):
+    user = _require_api_key(request)
+    tracking_id = security.normalize_tracking_id(payload.trackingId)
+    record = {
+        "trackingId": tracking_id,
+        "courier": security.normalize_courier(payload.courier),
+        "item": _clean_text(payload.item, 300),
+        "status": payload.status[:30],
+        "amount": _clean_text(payload.amount, 40),
+        "codAmount": _clean_text(payload.codAmount, 40),
+        "customerCity": _clean_text(payload.customerCity, 80),
+        "source": "seller_api",
+    }
+    _v14.sync_records(user["user_id"], "seller_shipment", [{
+        "key": tracking_id, "payload": record,
+        "updatedAt": time.time(), "deleted": False}])
+    return {"shipment": record}
+
+
+@app.get("/api/referral")
+def referral(request: Request):
+    user = _require_user(request)
+    return _v14.referral_for_user(user["id"])
+
+
+@app.post("/api/referral/claim")
+def referral_claim(payload: ReferralClaimIn, request: Request):
+    user = _require_user(request)
+    result = _v14.claim_referral(user["id"], payload.code)
+    if not result.get("claimed") and not result.get("alreadyClaimed"):
+        raise HTTPException(404, "Not found.")
+    return result
+
+
+@app.get("/api/teams")
+def teams_list(request: Request):
+    user = _require_user(request)
+    return {"teams": _v14.list_teams(user)}
+
+
+@app.post("/api/teams")
+def teams_create(payload: TeamIn, request: Request):
+    user = _require_user(request)
+    return {"team": _v14.create_team(user, payload.name)}
+
+
+@app.post("/api/teams/{team_id}/invite")
+def teams_invite(team_id: str, payload: TeamInviteIn, request: Request):
+    user = _require_user(request)
+    try:
+        result = _v14.invite_team_member(
+            user, team_id[:64], payload.email, payload.role)
+    except ValueError:
+        raise HTTPException(422, GENERIC[422])
+    if result is None:
+        raise HTTPException(403, GENERIC[403])
+    return result
+
+
+@app.post("/api/teams/{team_id}/accept")
+def teams_accept(team_id: str, request: Request):
+    user = _require_user(request)
+    if not _v14.accept_team_invite(user, team_id[:64]):
+        raise HTTPException(404, "Not found.")
+    return {"accepted": True}
+
+
+@app.get("/api/teams/{team_id}/parcels")
+def teams_parcels(team_id: str, request: Request):
+    user = _require_user(request)
+    records = _v14.team_parcels(user, team_id[:64])
+    if records is None:
+        raise HTTPException(403, GENERIC[403])
+    return {"parcels": [r["payload"] for r in records
+                        if not r["deleted"]]}
+
+
+@app.post("/api/teams/{team_id}/parcels")
+def teams_parcel_add(team_id: str, payload: TeamParcelIn,
+                     request: Request):
+    user = _require_user(request)
+    try:
+        result = _v14.upsert_team_parcel(user, team_id[:64], payload.parcel)
+    except PermissionError:
+        raise HTTPException(403, GENERIC[403])
+    except ValueError:
+        raise HTTPException(422, GENERIC[422])
+    if result is None:
+        raise HTTPException(403, GENERIC[403])
+    return result

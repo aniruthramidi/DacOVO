@@ -28,6 +28,7 @@ async function tokenSet(v: string | null): Promise<void> {
   if (v) await AsyncStorage.setItem(TOKEN_KEY, v); else await AsyncStorage.removeItem(TOKEN_KEY);
 }
 
+export const loadAuthToken = tokenGet;
 export async function loadUser(): Promise<DacovoUser | null> {
   try {
     const raw = await AsyncStorage.getItem(USER_KEY);

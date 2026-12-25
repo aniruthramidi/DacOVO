@@ -69,3 +69,60 @@ struct DacovoActivityAttributes: ActivityAttributes {
     var item: String
     var courier: String
 }
+
+// Lock Screen + Dynamic Island presentation for the Live Activity
+// started by DacovoLiveActivity.swift in the main app target.
+struct DacovoLiveActivityWidget: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: DacovoActivityAttributes.self) { context in
+            HStack(spacing: 12) {
+                Text("◆").foregroundColor(
+                    Color(red: 0, green: 0.9, blue: 1))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(context.attributes.item)
+                        .font(.headline).lineLimit(1)
+                    Text("\(context.state.status)"
+                         + (context.state.city.isEmpty
+                            ? "" : " · \(context.state.city)"))
+                        .font(.caption).foregroundColor(.gray)
+                }
+                Spacer()
+                Text(context.state.eta).font(.caption).fontWeight(.bold)
+            }
+            .padding()
+            .activityBackgroundTint(Color.black)
+            .activitySystemActionForegroundColor(.white)
+        } dynamicIsland: { context in
+            DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    Text("◆ Dacovo").foregroundColor(
+                        Color(red: 0, green: 0.9, blue: 1))
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    Text(context.state.eta).font(.caption)
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    Text("\(context.attributes.item) · "
+                         + "\(context.state.status)")
+                        .font(.caption).lineLimit(2)
+                }
+            } compactLeading: {
+                Text("◆").foregroundColor(
+                    Color(red: 0, green: 0.9, blue: 1))
+            } compactTrailing: {
+                Text(context.state.eta).font(.caption2)
+            } minimal: {
+                Text("◆").foregroundColor(
+                    Color(red: 0, green: 0.9, blue: 1))
+            }
+        }
+    }
+}
+
+@main
+struct DacovoWidgetBundle: WidgetBundle {
+    var body: some Widget {
+        DacovoWidget()
+        DacovoLiveActivityWidget()
+    }
+}

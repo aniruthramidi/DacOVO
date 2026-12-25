@@ -147,6 +147,46 @@ def _ddl() -> list:
             path_template TEXT, status_code INTEGER)""" % real,
         "CREATE INDEX IF NOT EXISTS idx_audit_created "
         "ON audit_log(created_at)",
+        # v1.4.0 account/platform tables.
+        """CREATE TABLE IF NOT EXISTS gmail_auto_settings(
+            session_hash TEXT PRIMARY KEY, enabled INTEGER,
+            last_run_at %s, next_run_at %s, updated_at %s)"""
+        % (real, real, real),
+        """CREATE TABLE IF NOT EXISTS gmail_review_queue(
+            id TEXT PRIMARY KEY, session_hash TEXT, tracking_norm TEXT,
+            payload TEXT, status TEXT, created_at %s, updated_at %s,
+            UNIQUE(session_hash,tracking_norm))""" % (real, real),
+        "CREATE INDEX IF NOT EXISTS idx_gmail_queue_pending "
+        "ON gmail_review_queue(session_hash,status,updated_at)",
+        """CREATE TABLE IF NOT EXISTS push_registrations(
+            id TEXT PRIMARY KEY, user_id TEXT, device_id TEXT,
+            platform TEXT, endpoint_hash TEXT, payload_enc TEXT,
+            created_at %s, updated_at %s,
+            UNIQUE(device_id,platform,endpoint_hash))""" % (real, real),
+        """CREATE TABLE IF NOT EXISTS cloud_records(
+            user_id TEXT, kind TEXT, record_key TEXT, payload TEXT,
+            updated_at %s, deleted INTEGER,
+            PRIMARY KEY(user_id,kind,record_key))""" % real,
+        "CREATE INDEX IF NOT EXISTS idx_cloud_records_sync "
+        "ON cloud_records(user_id,kind,updated_at)",
+        """CREATE TABLE IF NOT EXISTS seller_api_keys(
+            id TEXT PRIMARY KEY, user_id TEXT, name TEXT, key_hash TEXT,
+            prefix TEXT, scopes TEXT, created_at %s, last_used_at %s,
+            revoked_at %s)""" % (real, real, real),
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_seller_key_hash "
+        "ON seller_api_keys(key_hash)",
+        """CREATE TABLE IF NOT EXISTS referrals(
+            code TEXT PRIMARY KEY, user_id TEXT UNIQUE, created_at %s)"""
+        % real,
+        """CREATE TABLE IF NOT EXISTS referral_claims(
+            referred_user_id TEXT PRIMARY KEY, referrer_user_id TEXT,
+            code TEXT, created_at %s)""" % real,
+        """CREATE TABLE IF NOT EXISTS teams(
+            id TEXT PRIMARY KEY, owner_user_id TEXT, name TEXT,
+            created_at %s)""" % real,
+        """CREATE TABLE IF NOT EXISTS team_members(
+            team_id TEXT, user_id TEXT, email TEXT, role TEXT,
+            status TEXT, created_at %s, UNIQUE(team_id,email))""" % real,
     ]
 
 
@@ -424,6 +464,15 @@ def update_access_token(sid: str, access: str, expires: float) -> None:
             (encrypt_token(access), expires, hash_id(sid)))
 
 
+def update_access_token_by_hash(session_hash: str, access: str,
+                                expires: float) -> None:
+    with connection() as conn:
+        conn.execute(
+            "UPDATE gmail_sessions SET access_token=?, token_expires=? "
+            "WHERE session_hash=?",
+            (encrypt_token(access), expires, session_hash))
+
+
 def delete_session(sid: Optional[str]) -> None:
     if not sid:
         return
@@ -598,5 +647,11 @@ def delete_user_data(sid: str) -> dict:
         states = conn.execute(
             "DELETE FROM gmail_states WHERE session_hash=?",
             (owner,)).rowcount
+        conn.execute(
+            "DELETE FROM gmail_auto_settings WHERE session_hash=?",
+            (owner,))
+        conn.execute(
+            "DELETE FROM gmail_review_queue WHERE session_hash=?",
+            (owner,))
     return {"parcelsDeleted": max(0, parcels or 0),
             "sessionDeleted": bool(sessions), "statesDeleted": max(0, states or 0)}

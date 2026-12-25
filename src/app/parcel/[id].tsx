@@ -13,6 +13,7 @@ import { predictDelivery, type AiAggregates } from "@/lib/tracklyAi";
 import { learnAndLoadAggregates } from "@/lib/tracklyAiStore";
 import { ThemeColors, useTheme } from "@/lib/theme";
 import ParcelMap from "@/components/ParcelMap";
+import { V14ParcelTools } from "@/components/V14ParcelTools";
 
 
 /** Plain-language headline for where the parcel is right now. */
@@ -377,6 +378,8 @@ export default function Detail() {
       })()}
 
       <OrderDetails parcel={p} styles={s} colors={colors} />
+      <V14ParcelTools parcel={p} onChange={persist}
+        onNotice={(text) => setLiveMsg(text)} />
 
       <Pressable style={({ pressed }) => [s.refresh, pressed && { opacity: 0.7 },
           refreshing && { opacity: 0.6 }]}
@@ -421,8 +424,8 @@ function OrderDetails({ parcel: p, styles: s, colors }: {
     ["Order ID", p.orderId],
     ["Seller", p.seller],
     ["Quantity", p.quantity ? String(p.quantity) : undefined],
-    ["Order amount", p.amount],
-    ["Cash on delivery", p.codAmount ? `${p.codAmount} to pay at delivery` : undefined],
+    ["Order amount", p.hidePrice ? undefined : p.amount],
+    ["Cash on delivery", p.codAmount && !p.hidePrice ? `${p.codAmount} to pay at delivery` : undefined],
     ["Expected delivery", p.expectedDelivery],
     ["From email", p.emailSubject],
     ["Email received", emailWhen && !emailWhen.includes("Invalid") ? emailWhen : p.emailDate],

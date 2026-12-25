@@ -14,9 +14,18 @@ const stubs = {
   "@react-native-async-storage/async-storage": {
     __esModule: true,
     default: { getItem: async () => null, setItem: async () => {},
-      removeItem: async () => {} },
+      removeItem: async () => {}, multiRemove: async () => {},
+      getAllKeys: async () => [] },
   },
-  "react-native": { Platform: { OS: "web" } },
+  "react-native": { Platform: { OS: "web" }, NativeModules: {} },
+  "expo-constants": { __esModule: true, default: { expoConfig: {} } },
+  "expo-notifications": {
+    requestPermissionsAsync: async () => ({ granted: false }),
+    getExpoPushTokenAsync: async () => ({ data: "ExponentPushToken[x]" }),
+    scheduleNotificationAsync: async () => {},
+    dismissNotificationAsync: async () => {},
+  },
+  "expo-crypto": { getRandomBytesAsync: async () => new Uint8Array(32) },
 };
 
 function load(file) {
@@ -369,6 +378,15 @@ check("animated onboarding first launch + replay", () => {
     "never hijack shared links");
   assert.ok(settings.includes("Replay onboarding"));
   assert.ok(settings.includes('router.push("/onboarding")'));
+  // Footer (dots/back/next) must never sit behind the fixed dock:
+  // dock is hidden for both the first-launch overlay and replay route.
+  assert.ok(layout.includes(
+    'const onboardingActive = showOnboarding || pathname === "/onboarding"'),
+    "onboarding active covers overlay + replay route");
+  assert.ok(layout.includes("{!onboardingActive && <Dock />}"),
+    "dock hidden during onboarding");
+  assert.strictEqual((layout.match(/<Dock \/>/g) || []).length, 1,
+    "no unconditional dock render");
   // Even spacing on every slide (esp. theme/accent + message steps):
   // each step is a gapped column, headings grouped, pickers labelled.
   assert.ok((comp.match(/style=\{s\.slide\}/g) || []).length === 4,
@@ -380,6 +398,97 @@ check("animated onboarding first launch + replay", () => {
     "accent swatches evenly spaced 5 per row");
   for (const label of ["Theme", "Accent", "Preview"])
     assert.ok(comp.includes(`>{label}</Text>`), `${label} group label`);
+});
+
+
+// v1.4.0 pure engines: CSV, customs, carbon, drafts, gift-hide, phone.
+const v14 = load(path.join(root, "src/lib/v14.ts"));
+check("v1.4 csv/customs/carbon/drafts", () => {
+  const parcel = { id: "1", trackingId: "ABC12345", courier: "Delhivery",
+    item: "Shoes, red", status: "shipped", source: "manual", eta: "",
+    timeline: [], amount: "₹1999", codAmount: "₹999", hidePrice: true,
+    originCity: "Mumbai", destinationCity: "Hyderabad",
+    currentCity: "Pune" };
+  const csv = v14.parcelsToCsv([parcel]);
+  assert.ok(csv.includes('"Shoes, red"'), "csv quoting");
+  assert.ok(!csv.includes("1999") && !csv.includes("999"),
+    "gift-hidden prices blank in CSV");
+  const parsed = v14.csvToParcels(
+    "trackingId,courier,item,status\nXYZ98765,DTDC,\"Book, signed\",shipped\n");
+  assert.strictEqual(parsed.length, 1);
+  assert.strictEqual(parsed[0].item, "Book, signed");
+  const customs = v14.customsEstimate({ valueInr: 10000,
+    shippingInr: 1000, dutyPct: 20 });
+  assert.ok(customs.landed > customs.cif && customs.igst > 0);
+  const carbon = v14.carbonEstimate({ weightKg: 2, distanceKm: 1000,
+    mode: "road" });
+  assert.ok(Math.abs(carbon.kgCo2e - 0.192) < 0.001);
+  assert.ok(v14.delayExplanation(parcel).includes("Pune"));
+  assert.ok(v14.complaintDraft(parcel).includes("ABC12345"));
+  assert.ok(v14.slotDraft(parcel, "tomorrow").includes("not sent"));
+  assert.ok(v14.insuranceDraft(parcel, "damaged", 1999)
+    .includes("not filed"));
+  assert.strictEqual(v14.normalizePhone("98765 43210"), "919876543210");
+  assert.ok(v14.agentWhatsAppUrl(parcel, "9876543210")
+    .startsWith("https://wa.me/919876543210"));
+  assert.ok(v14.labelPayload({ name: "A", address: "Road",
+    city: "Hyderabad", pincode: "500001" }).includes("DACOVO LABEL"));
+  assert.strictEqual(v14.nextSubscriptionDate("2026-01-01", 30,
+    new Date("2026-03-01T00:00:00Z")), "2026-03-02");
+});
+
+check("v1.4 all 25 organized, home unchanged, honest limits", () => {
+  const read = (f) => fs.readFileSync(path.join(root, f), "utf8");
+  const home = read("src/app/index.tsx");
+  const more = read("src/app/more.tsx");
+  const parcelTools = read("src/components/V14ParcelTools.tsx");
+  const account = read("src/app/account.tsx");
+  const drawer = read("src/components/AppDrawer.tsx");
+  const gmail = read("src/app/gmail.tsx");
+  const main = read("backend/app/main.py");
+  const v14py = read("backend/app/v14.py");
+  const appJson = JSON.parse(read("app.json"));
+  assert.ok(!home.includes("More tools") && !home.includes("V14ParcelTools"),
+    "home stays clean");
+  assert.ok(account.includes('router.navigate("/more")'));
+  assert.ok(drawer.includes('href: "/more"'));
+  assert.ok(more.includes("Search tools") && more.includes("CATALOG"));
+  assert.ok(more.includes("EmptyState") && more.includes("FloatingNotice"));
+  for (const text of ["Cloud, Gmail, push & offline", "CSV import & export",
+      "Expense & warranty vault", "Refund tracker", "Subscriptions",
+      "Seller dashboard & API keys", "Referral", "Team roles",
+      "Locker preference", "Customs & carbon",
+      "Live Activity, shortcuts & watch"]) {
+    assert.ok(more.includes(text), `more missing ${text}`);
+  }
+  for (const text of ["Delivery agent", "Drop points & lockers",
+      "Proof of delivery", "Delay help & drafts",
+      "Refund, customs & carbon", "Address label QR",
+      "Gift mode & locker preference", "Live Activity / watch"]) {
+    assert.ok(parcelTools.includes(text), `parcel tool missing ${text}`);
+  }
+  assert.ok(parcelTools.includes("Accordion"), "progressive disclosure");
+  assert.ok(gmail.includes("setGmailAutoImport"));
+  assert.ok(gmail.includes("loadQueuedReview"));
+  assert.ok(gmail.includes("never auto-adds") || gmail.includes("never auto-added")
+    || gmail.includes("queues orders for your review"));
+  for (const route of ["/api/gmail/auto-import", "/api/gmail/review-queue",
+      "/api/cron/gmail-auto-import", "/api/push/register",
+      "/api/cloud/sync/{kind}", "/api/seller/api-keys",
+      "/api/seller/shipments", "/api/referral", "/api/teams"]) {
+    assert.ok(main.includes(route), `backend route ${route}`);
+  }
+  assert.ok(v14py.includes("only its HMAC hash is stored")
+    || v14py.includes("only its HMAC"));
+  assert.ok(read("backend/vercel.json").includes("0 */6 * * *"));
+  assert.ok(read("public/sw.js").includes('addEventListener("push"'));
+  assert.ok(read("plugins/withShortcuts.js").includes("shortcuts.xml"));
+  assert.ok(read("ios/Trackly/DacovoLiveActivity.swift")
+    .includes("Activity.request"));
+  assert.ok(read("watchos/DacovoWatchApp.swift").includes("DacovoWatchView"));
+  assert.strictEqual(appJson.expo.version, "1.4.0");
+  assert.strictEqual(appJson.expo.android.versionCode, 5);
+  assert.strictEqual(appJson.expo.ios.buildNumber, "5");
 });
 
 console.log(`\n${passed} smoke tests passed`);

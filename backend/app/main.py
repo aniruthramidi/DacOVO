@@ -28,7 +28,7 @@ from .parser import parse_email
 
 COPYRIGHT = "© 2026 Aniruth Reddy. All rights reserved."
 # Integration/API docs are not public pages: no Swagger/ReDoc/OpenAPI.
-app = FastAPI(title="Xkargo", docs_url=None, redoc_url=None,
+app = FastAPI(title="Xkargo", version="1.1.0", docs_url=None, redoc_url=None,
               openapi_url=None)
 app.add_middleware(
     CORSMiddleware, allow_origins=security.cors_origins(),

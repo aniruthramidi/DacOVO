@@ -69,7 +69,7 @@ export function DrawerProvider({ children }: { children: ReactNode }) {
     else router.push(href as never);
   };
 
-  const version = Constants.expoConfig?.version ?? "1.0.0";
+  const version = Constants.expoConfig?.version ?? "1.1.0";
   const themeLabel = preference === "system" ? "System" : preference === "amoled" ? "AMOLED Black" : preference === "dark" ? "Dark" : "Light";
 
   return (

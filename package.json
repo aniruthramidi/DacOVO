@@ -50,5 +50,5 @@
     "export:web": "node scripts/generate_assets.js && expo export --platform web && node scripts/inject_pwa.js",
     "build:apk": "eas build --platform android --profile preview"
   },
-  "version": "1.0.0"
+  "version": "1.1.0"
 }

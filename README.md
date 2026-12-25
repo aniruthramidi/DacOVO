@@ -28,7 +28,10 @@
 
 ## ⬇️ Download
 
-**[⬇️ Download Xkargo — v1.0.0 release](https://github.com/aniruthramidi/XkargO/releases/tag/v1.0.0)**
+**[⬇️ Download Xkargo — latest release](https://github.com/aniruthramidi/XkargO/releases/latest)**
+
+Current version: **v1.1.0** — see [CHANGELOG.md](CHANGELOG.md) and
+[release notes](docs/RELEASE_NOTES_v1.1.0.md).
 
 | Platform | Link |
 |---|---|

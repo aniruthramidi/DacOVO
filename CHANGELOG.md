@@ -1,0 +1,67 @@
+# Changelog
+
+All notable changes to Xkargo are listed here, newest first.
+
+## v1.1.0 — 2026-12-25
+
+### New order tracking page
+
+- Rebuilt the parcel page with a clear status headline
+  (e.g. “On its way · in Mumbai”, “Out for delivery today”),
+  the latest courier scan underneath, and a progress bar with
+  Ordered → Shipped → Out for delivery → Delivered stages.
+- Origin → destination line with ETA and distance, plus
+  “In transit n days · Updated x hr ago”.
+- Tracking ID, carrier, origin, current city and destination
+  shown as clean rows, with a share button.
+
+### Movement map
+
+- New map on the parcel page (OpenStreetMap — free, no API key)
+  showing the origin, every scan city in order, the route line,
+  the current city highlighted with a pulsing marker and
+  “Now · city” label, and the destination with a dotted
+  remaining route.
+- Zoom +/−, fit-to-route reset, and drag to pan when zoomed in.
+  Works the same on iOS, Android and the PWA, in your accent
+  colour, with dark overlay in Dark/AMOLED themes.
+- The map moves automatically as new courier scans arrive via
+  hourly or manual refresh. Location is city-level from courier
+  scans — not live GPS — and is labelled as such in the app.
+- Privacy: map tile requests reveal only the city-level area
+  being viewed, never your tracking ID, address or GPS.
+
+### Scan timeline
+
+- One vertical timeline (newest first) with each scan's status,
+  location and date, replacing the separate Route / Live updates /
+  Journey cards — less clutter, same information.
+
+### Docs
+
+- README simplified to features, downloads, install, tech stack,
+  adding new features/contributing, and licence.
+- Added a detailed iOS IPA install guide (AltStore/SideStore)
+  in `docs/DOWNLOAD.md`.
+
+### Version
+
+- App version 1.1.0 (Android versionCode 2, iOS build 2).
+
+## v1.0.0 — 2026-12-24
+
+First public release of Xkargo (formerly Trackly).
+
+- Live tracking for Indian couriers (Delhivery, Blue Dart, DTDC,
+  Ekart, India Post, Amazon, Flipkart, Xpressbees, Shadowfax and
+  more), with courier auto-suggested from the tracking ID.
+- Gmail auto-import that asks before adding anything — no random
+  orders, no flooding.
+- Hourly courier checks with change-only notifications.
+- Xkargo AI on-device delivery estimate and delay risk.
+- Light / Dark / AMOLED black themes, 10 accent colours,
+  Liquid Glass toggle.
+- Private by design: per-user isolation, rate limiting, and
+  export/delete your data anytime from Settings.
+- Free on every platform: PWA, Android APK and iOS IPA, no app
+  store needed.

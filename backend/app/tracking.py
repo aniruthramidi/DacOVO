@@ -333,7 +333,7 @@ def shiptrack_track(tracking_number: str, courier_name: Optional[str] = None,
                           "https://shiptrack.aswincloud.com").rstrip("/")
     tn = urllib.parse.quote(tracking_number.strip(), safe="")
     headers = {"Content-Type": "application/json",
-               "User-Agent": "Xkargo/1.0 (+https://github.com/aniruthramidi/Trackly)"}
+               "User-Agent": "Xkargo/1.1.0 (+https://github.com/aniruthramidi/Trackly)"}
     code_http, data = (transport or TRANSPORTS.get("shiptrack") or _transport)(
         "GET", f"{base}/api/track/{slug}/{tn}", headers, None)
     if code_http >= 400:

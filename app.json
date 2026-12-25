@@ -2,7 +2,7 @@
   "expo": {
     "android": {
       "package": "com.aniruthreddy.trackly",
-      "versionCode": 1,
+      "versionCode": 2,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#000000"
@@ -12,7 +12,7 @@
     "backgroundColor": "#000000",
     "ios": {
       "bundleIdentifier": "com.aniruthreddy.trackly",
-      "buildNumber": "1",
+      "buildNumber": "2",
       "supportsTablet": true,
       "requireFullScreen": false,
       "infoPlist": {
@@ -47,7 +47,7 @@
     "scheme": "trackly",
     "slug": "trackly",
     "userInterfaceStyle": "automatic",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "owner": "aniruthreddy",
     "icon": "./assets/icon.png",
     "web": {

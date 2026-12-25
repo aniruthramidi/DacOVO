@@ -10,6 +10,9 @@ All notable changes to Dacovo are listed here, newest first.
   52→48pt, drawer rows compacted with fixed-width icon/chevron
   slots so icons centre on title+subtitle, Settings rows and
   Add/Estimate/Scan/Gmail primary buttons compacted to match.
+  Big cube logo removed from the top of Account; intro text tight.
+  Top-right profile icon removed everywhere; Account stays in the
+  dock and drawer.
 
 - **Onboarding footer clear of content** — step 4 dots no longer
   overlap the Open Import button; tall slides grow/scroll instead

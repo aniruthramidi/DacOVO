@@ -4,7 +4,6 @@ import { Stack, usePathname, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { ThemeProvider, useTheme } from "@/lib/theme";
 import { DrawerProvider, HamburgerButton } from "@/components/AppDrawer";
-import { AccountButton } from "@/components/AccountButton";
 import { BackButton } from "@/components/BackButton";
 import { Dock } from "@/components/Dock";
 import { processAutoImportQueue } from "@/lib/autoImport";
@@ -60,7 +59,6 @@ function ThemedStack() {
         // (Home overrides with the hamburger below).
         headerBackVisible: false,
         headerLeft: () => <BackButton />,
-        headerRight: () => <AccountButton />,
       }}>
         <Stack.Screen name="index" options={{
           title: "Dacovo",
@@ -77,8 +75,8 @@ function ThemedStack() {
         <Stack.Screen name="shipping" options={{ title: "Shipping" }} />
         <Stack.Screen name="family" options={{ title: "Family & sharing" }} />
         <Stack.Screen name="delivery" options={{ title: "Delivery" }} />
-        <Stack.Screen name="account" options={{ title: "Account", headerRight: () => null }} />
-        <Stack.Screen name="share" options={{ title: "Shared parcel", headerRight: () => null }} />
+        <Stack.Screen name="account" options={{ title: "Account" }} />
+        <Stack.Screen name="share" options={{ title: "Shared parcel" }} />
         <Stack.Screen name="legal" options={{ title: "Privacy & terms" }} />
         <Stack.Screen name="reset-password" options={{ title: "Reset password" }} />
         <Stack.Screen name="onboarding" options={{ title: "Welcome" }} />

@@ -5,7 +5,6 @@ import { DacovoUser, emailResetConfigured, isGuest, loadUser,
   requestPasswordReset, setGuest, signin, signout, signup } from "@/lib/auth";
 import { useTheme } from "@/lib/theme";
 import { Btn, Chip, FadeIn, Field, Notice, pageStyle, Row, Section } from "@/components/ui";
-import { DacovoLogo } from "@/components/Logo";
 import { DeleteAccountSection } from "@/components/DeleteAccount";
 import { APP_VERSION } from "@/lib/appVersion";
 import { COPYRIGHT } from "@/lib/parcels";
@@ -76,7 +75,6 @@ export default function Account() {
     <ScrollView style={pg.wrap} contentContainerStyle={pg.content}
       keyboardShouldPersistTaps="handled">
       <FadeIn>
-        <DacovoLogo size={52} accent={colors.accent} />
         <Text style={pg.muted}>Guest mode works fully — parcels stay on this device. An account keeps your identity ready for cloud sync and Premium.</Text>
       </FadeIn>
 

@@ -127,10 +127,10 @@ check("dock is stationary with five items", () => {
   const homeSrc = fs.readFileSync(path.join(root, "src/app/index.tsx"), "utf8");
   assert.ok((homeSrc.match(/\.\.\.CARD_SHADOW/g) || []).length >= 2,
     "parcel + stat card shadows");
-  const acct = fs.readFileSync(
-    path.join(root, "src/components/AccountButton.tsx"), "utf8");
-  assert.ok(acct.includes("width: 48, height: 48, marginRight: 8, padding: 8"),
-    "profile padded/inset");
+  const layout = fs.readFileSync(
+    path.join(root, "src/app/_layout.tsx"), "utf8");
+  assert.ok(!layout.includes("AccountButton"),
+    "no top-right profile icon; Account via dock/drawer");
   const onboarding = fs.readFileSync(
     path.join(root, "src/components/Onboarding.tsx"), "utf8");
   assert.ok(onboarding.includes("const stops = [0.2, 0.4, 0.6, 0.8]"),
@@ -651,6 +651,8 @@ check("account/drawer compact spacing + aligned icons", () => {
   assert.ok(drawer.includes("iconSlot: { width: 28"), "fixed icon slot");
   assert.ok(drawer.includes("chevSlot: { width: 20"), "fixed chevron slot");
   assert.ok(drawer.includes("minHeight: 48, paddingVertical: 7"), "compact rows");
+  assert.ok(!read("src/app/account.tsx").includes("DacovoLogo"),
+    "no big cube logo on Account");
   assert.ok(drawer.includes("key={`${item.label}-${item.href}`}"),
     "unique drawer keys (Account + About share /account)");
 });

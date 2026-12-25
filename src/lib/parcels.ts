@@ -1,4 +1,4 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import AsyncStorage from "./storage";
 import { distanceKm, etaDaysEstimate, findCity } from "./cities";
 
 export type Status = "ordered" | "shipped" | "out_for_delivery" | "delivered" | "exception";

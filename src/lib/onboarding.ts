@@ -1,4 +1,4 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import AsyncStorage from "./storage";
 
 /** First-launch onboarding state, persisted on-device. Replay any
  * time from Settings → Replay onboarding (route /onboarding). */

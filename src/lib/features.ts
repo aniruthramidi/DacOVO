@@ -1,4 +1,4 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import AsyncStorage from "./storage";
 import { Platform } from "react-native";
 import { suggestCouriers } from "./courierSuggest";
 import { etaFor, makeTimeline, normalizeTrackingId, Parcel, parseEtaDate } from "./parcels";

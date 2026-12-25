@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, AppState, Image, Linking, Pressable, ScrollView,
   StyleSheet, Text, View } from "react-native";
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import AsyncStorage from "../lib/storage";
 import { Ionicons } from "@expo/vector-icons";
 import { gmailLogout, gmailStart, gmailStatus, gmailSync, GmailParcel,
   GmailStatus, trackingRefresh } from "@/lib/backend";

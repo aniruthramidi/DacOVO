@@ -1,6 +1,6 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useColorScheme, View } from "react-native";
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import AsyncStorage from "./storage";
 
 export type ThemePreference = "light" | "dark" | "amoled" | "system";
 export type ColorScheme = "light" | "dark";

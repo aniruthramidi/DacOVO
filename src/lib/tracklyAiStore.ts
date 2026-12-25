@@ -1,4 +1,4 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import AsyncStorage from "./storage";
 import type { Parcel } from "./parcels";
 import {
   deliveredDurationDays, learnFromDelivered, type AiAggregates,

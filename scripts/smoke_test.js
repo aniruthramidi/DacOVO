@@ -710,4 +710,27 @@ check("courier logo: true SVG, icon + favicon wired", () => {
     "asset generator draws courier logo");
 });
 
+check("safe storage: AsyncStorage failures fall back to memory", () => {
+  const read = (f) => fs.readFileSync(path.join(root, f), "utf8");
+  const storage = read("src/lib/storage.ts");
+  // iOS Expo Go SQLite errors (unable to open database / disk I/O)
+  // must not break rendering or saving for the session.
+  assert.ok(storage.includes("withRetry"), "failed ops retried once");
+  assert.ok(storage.includes("DEGRADED_COOLDOWN_MS"), "degraded cooldown");
+  assert.ok(storage.includes("const memory = new Map"), "in-memory mirror");
+  assert.ok(storage.includes("const pending = new Map"),
+    "session writes queued for flush on recovery");
+  assert.ok(storage.includes("pending.delete(key)"), "flush clears queue");
+  // Only the wrapper may import the raw package; everything else
+  // goes through it so no call site can crash on a broken database.
+  const walk = (d) => fs.readdirSync(path.join(root, d), { withFileTypes: true })
+    .flatMap((e) => e.isDirectory() ? walk(`${d}/${e.name}`)
+      : /\.tsx?$/.test(e.name) ? [`${d}/${e.name}`] : []);
+  for (const f of walk("src")) {
+    if (f === "src/lib/storage.ts") continue;
+    assert.ok(!read(f).includes("@react-native-async-storage/async-storage"),
+      `${f} must use safe storage wrapper, not raw AsyncStorage`);
+  }
+});
+
 console.log(`\n${passed} smoke tests passed`);

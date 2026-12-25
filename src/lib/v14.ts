@@ -1,4 +1,4 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import AsyncStorage from "./storage";
 import { NativeModules, Platform } from "react-native";
 import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";

@@ -1,4 +1,4 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import AsyncStorage from "./storage";
 import { AppState, Platform } from "react-native";
 import * as BackgroundTask from "expo-background-task";
 import * as Network from "expo-network";

@@ -1,4 +1,4 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import AsyncStorage from "./storage";
 import * as Crypto from "expo-crypto";
 import type { RoutePoint, Status } from "./parcels";
 

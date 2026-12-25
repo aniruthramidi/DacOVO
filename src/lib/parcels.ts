@@ -621,10 +621,19 @@ export async function clearAllLocalData(): Promise<void> {
 
 /** JSON export of everything stored on this device. */
 export async function buildLocalExport(): Promise<Record<string, unknown>> {
-  const [parcels, blocked] = await Promise.all([
-    loadParcels(), loadBlockedTrackingIds()]);
+  const [parcels, blocked, allKeys] = await Promise.all([
+    loadParcels(), loadBlockedTrackingIds(),
+    AsyncStorage.getAllKeys().catch(() => [] as string[])]);
+  const tools: Record<string, unknown> = {};
+  for (const key of allKeys.filter((k) => k.startsWith("dacovo.v14.")
+      && !k.includes("deviceId"))) {
+    const raw = await AsyncStorage.getItem(key).catch(() => null);
+    if (!raw) continue;
+    try { tools[key] = JSON.parse(raw); } catch { tools[key] = raw; }
+  }
   return {
     app: "Dacovo", exportedAt: new Date().toISOString(),
-    parcels, blockedTrackingIds: [...blocked],
+    parcels, blockedTrackingIds: [...blocked], tools,
+    note: "OTP vault secrets and auth/Gmail tokens are never exported.",
   };
 }

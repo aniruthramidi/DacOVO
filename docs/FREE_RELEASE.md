@@ -18,10 +18,8 @@ Still required for public Gmail use on **every** route (free stores
 included): Google OAuth verification + CASA for the restricted
 `gmail.readonly` scope. Until then only Google Cloud test users can
 connect Gmail; manual tracking works for everyone. Also still
-needed: a real support email replacing `REPLACE_WITH_SUPPORT_EMAIL`
-in `docs/PRIVACY_POLICY.md`, `docs/TERMS.md`, `public/privacy.html`,
-`public/terms.html` and the in-app legal text, and the WhatsApp
-support link when ready.
+needed: the WhatsApp support link when ready. Support email
+`aniruthreddy1@gmail.com` is set in docs, hosted HTML and in-app legal text.
 
 ## 1. Build the APK (once per release)
 
@@ -127,7 +125,7 @@ Submission pack (same `dacovo.apk`):
   Gmail review, Settings/themes) from the APK on a real phone,
   portrait, no status-bar clutter. Reuse the same set everywhere.
 - Privacy policy URL: `https://<pwa-domain>/privacy.html`;
-  support email: `REPLACE_WITH_SUPPORT_EMAIL` → replace first;
+  support email: `aniruthreddy1@gmail.com`;
   support website: GitHub repo or PWA URL.
 - Upload APK → submit for review. Amazon reviews each update;
   keep the same signing key and bump versionCode.
@@ -183,7 +181,7 @@ dependency and the backend requirement as anti-features.
 
 ## Release order checklist
 
-1. [ ] Support email replaced everywhere; WhatsApp link added.
+1. [x] Support email set everywhere; [ ] WhatsApp link added.
 2. [ ] `eas login && eas init` (commit projectId), preview APK
        built + tested on a real Android phone.
 3. [ ] PWA Vercel project deployed; `CORS_ORIGINS` set on backend

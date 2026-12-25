@@ -354,7 +354,7 @@ export default function Gmail() {
                 const next = await setGmailAutoImport(!autoImport?.enabled);
                 setAutoImport(next);
                 setMsg(next.enabled
-                  ? `Periodic Gmail import on. Dacovo checks every ${next.intervalHours} hours and queues orders for your review — never auto-adds.${next.cronConfigured ? "" : " Server cron still needs CRON_SECRET + scheduler setup."}`
+                  ? `Periodic Gmail import on. Dacovo checks daily and queues orders for your review — never auto-adds.${next.cronConfigured ? "" : " Server cron still needs CRON_SECRET + scheduler setup."}`
                   : "Periodic Gmail import off. Manual Sync still works.");
               } catch (e) {
                 setMsg(e instanceof Error ? e.message

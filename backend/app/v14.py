@@ -61,7 +61,7 @@ def gmail_auto_status(session_hash: str) -> dict:
         "lastRunAt": row.get("last_run_at") if row else None,
         "nextRunAt": row.get("next_run_at") if row else None,
         "pendingReview": int((pending or {}).get("n") or 0),
-        "intervalHours": 6,
+        "intervalHours": 24,
         "cronConfigured": bool(os.environ.get("CRON_SECRET")),
         "reviewBeforeAdd": True,
     }
@@ -69,7 +69,7 @@ def gmail_auto_status(session_hash: str) -> dict:
 
 def set_gmail_auto(session_hash: str, enabled: bool) -> dict:
     now = _now()
-    next_run = now + 6 * 3600 if enabled else None
+    next_run = now + 24 * 3600 if enabled else None
     with _db.connection() as conn:
         conn.execute(
             "INSERT INTO gmail_auto_settings(session_hash,enabled,"
@@ -155,7 +155,7 @@ def due_gmail_auto_sessions(limit: int = 20) -> list:
 def mark_gmail_auto_run(session_hash: str, success: bool) -> None:
     now = _now()
     # Failed sessions retry later, not in a hot loop.
-    next_run = now + (6 * 3600 if success else 3600)
+    next_run = now + (24 * 3600 if success else 3600)
     with _db.connection() as conn:
         conn.execute(
             "UPDATE gmail_auto_settings SET last_run_at=?,next_run_at=?,"

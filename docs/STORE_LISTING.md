@@ -26,11 +26,10 @@ couriers and may vary.
 
 **Keywords:** parcel tracker, courier tracking, Delhivery, Ekart, Blue Dart,
 DTDC, India Post, order tracking, package tracker, shipment
-**Support/privacy URLs:** host docs/PRIVACY_POLICY.md + a support email page
-(REPLACE_WITH_SUPPORT_EMAIL) before submission.
+**Support:** aniruthreddy1@gmail.com · **Privacy:** https://trackly-pwa.vercel.app/privacy.html · **Terms:** https://trackly-pwa.vercel.app/terms.html
 
 ## Honesty notes (do not overclaim in store copy)
-- WhatsApp/SMS import is paste-only; Dacovo never reads messages automatically.
+- WhatsApp/SMS import is paste/share on iOS/PWA; Android notification auto-import is opt-in/off by default, delivery-gated on-device and ask-before-add.
 - Screenshot OCR / voice add depend on device/browser support, with paste/type fallback.
 - Premium ₹99 is a trial UI until store billing launches; nothing is charged in-app yet.
 - Pickup creates a draft with a rate/estimate; a courier booking is not placed yet.
@@ -39,3 +38,5 @@ DTDC, India Post, order tracking, package tracker, shipment
 - Gmail import for public users requires Google verification/CASA; until then it is test-user/beta only.
 - Password reset uses an expiring single-use email link; the backend needs a Resend or SMTP provider configured (until then the app states email reset is not set up yet).
 - v1.4.0 More tools: Gmail periodic import queues for review (never auto-adds); push registration needs provider credentials for sending; slot/locker/insurance/pickup are drafts/preferences, not courier bookings; customs/carbon are estimates; referral has no cash reward promised; Live Activity/watch need native targets in the store build.
+- Gmail periodic import is opt-in, runs daily on Vercel Hobby, and queues candidates for review; it never auto-adds.
+- Cloud sync/seller/team/referral store account records; proof/warranty/OTP stay local unless explicitly synced/shared/exported. Share links expose only the fields listed in the Privacy Policy to anyone with the link.

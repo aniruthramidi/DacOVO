@@ -304,7 +304,18 @@ check("auto-import native + plugin + UI wired, off by default", () => {
   assert.ok(settings.includes("<AutoImportCard showReview"));
   assert.ok(layout.includes("processAutoImportQueue"));
   assert.ok(layout.includes('state === "active"'), "drain on foreground");
-  assert.ok(legal.includes("opt in to auto-import"));
+  assert.ok(legal.includes("Android message auto-import"));
+  // Legal surfaces stay synced for v1.4 + daily Hobby cron.
+  for (const f of ["docs/PRIVACY_POLICY.md", "docs/TERMS.md",
+      "public/privacy.html", "public/terms.html", "docs/STORE_LISTING.md"]) {
+    const text = read(f);
+    assert.ok(text.includes("aniruthreddy1@gmail.com"), `${f} support email`);
+    assert.ok(!text.includes("REPLACE_WITH_SUPPORT_EMAIL"), `${f} placeholder`);
+  }
+  assert.ok(legal.includes("25 December 2026"));
+  assert.ok(legal.includes("daily on Vercel Hobby"));
+  assert.ok(legal.includes("Digital Personal Data Protection Act"));
+  assert.ok(read("backend/vercel.json").includes('"schedule": "0 3 * * *"'));
   assert.ok(!legal.includes("never reads your messages automatically"));
 });
 
@@ -480,7 +491,7 @@ check("v1.4 all 25 organized, home unchanged, honest limits", () => {
   }
   assert.ok(v14py.includes("only its HMAC hash is stored")
     || v14py.includes("only its HMAC"));
-  assert.ok(read("backend/vercel.json").includes("0 */6 * * *"));
+  assert.ok(read("backend/vercel.json").includes("0 3 * * *"));
   assert.ok(read("public/sw.js").includes('addEventListener("push"'));
   assert.ok(read("plugins/withShortcuts.js").includes("shortcuts.xml"));
   assert.ok(read("ios/Trackly/DacovoLiveActivity.swift")

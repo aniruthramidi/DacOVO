@@ -9,7 +9,7 @@ import { ACCENT_OPTIONS, ThemeColors, ThemePreference, useTheme } from "@/lib/th
 import { buildLocalExport, clearAllLocalData, clearAllParcels, COPYRIGHT,
   loadParcels } from "@/lib/parcels";
 import { hasGmailSession, privacyDelete, privacyExport } from "@/lib/backend";
-import { SUPPORT_EMAIL_PLACEHOLDER } from "@/lib/legal";
+import { SUPPORT_EMAIL } from "@/lib/legal";
 import { DeleteAccountSection } from "@/components/DeleteAccount";
 import { AutoImportCard } from "@/components/AutoImportCard";
 import { lastCheckedAt, loadRefreshPrefs, RefreshPrefs,
@@ -147,11 +147,7 @@ export default function Settings() {
     );
   }
   function support() {
-    Alert.alert("Support",
-      SUPPORT_EMAIL_PLACEHOLDER.startsWith("REPLACE")
-        ? "Support email will be added before public launch. " +
-          "For now, check Privacy & terms below."
-        : `Email ${SUPPORT_EMAIL_PLACEHOLDER}`);
+    Alert.alert("Support", `Email ${SUPPORT_EMAIL}`);
   }
 
   return (

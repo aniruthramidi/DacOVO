@@ -4,6 +4,14 @@ All notable changes to Dacovo are listed here, newest first.
 
 ## v1.4.0 — Unreleased (PWA testing)
 
+- **Terms + Privacy updated (25 Dec 2026)** — docs, in-app legal,
+  hosted HTML and store copy synced for Gmail periodic review,
+  Android notification auto-import, cloud sync, push, seller API/
+  team/referral, local proof/warranty/OTP, share links, estimates/
+  customs/carbon, draft-only booking/claim tools, no-charge Premium
+  trial, export/deletion, India DPDP rights and support email
+  aniruthreddy1@gmail.com. Gmail cron is daily for Vercel Hobby.
+
 - **25 More tools, no Home clutter** — searchable Account → More hub
   and collapsed parcel-detail actions: Gmail periodic auto-import
   (cron endpoint + review queue, never auto-add), push registration

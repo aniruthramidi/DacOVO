@@ -213,7 +213,7 @@ export default function More() {
       <Text style={pg.strong}>Gmail periodic auto-import</Text>
       <Text style={pg.muted}>
         {gmailAuto
-          ? `${gmailAuto.enabled ? "On" : "Off"} · checks every ${gmailAuto.intervalHours} hours · ${gmailAuto.pendingReview} waiting for review · cron ${gmailAuto.cronConfigured ? "configured" : "not configured on server yet"}.`
+          ? `${gmailAuto.enabled ? "On" : "Off"} · checks daily · ${gmailAuto.pendingReview} waiting for review · cron ${gmailAuto.cronConfigured ? "configured" : "not configured on server yet"}.`
           : "Connect Gmail first, then turn this on. Candidates always wait for your review — never auto-added."}
       </Text>
       <Row>

@@ -3,7 +3,7 @@
   "crons": [
     {
       "path": "/api/cron/gmail-auto-import",
-      "schedule": "0 */6 * * *"
+      "schedule": "0 3 * * *"
     }
   ]
 }

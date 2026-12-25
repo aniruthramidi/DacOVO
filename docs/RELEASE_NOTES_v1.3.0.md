@@ -15,7 +15,7 @@ Every parcel, tracked. All 20 roadmap features are now in the app.
 - UI spacing/colour pass, flat SVG logo in drawer, smoother animations
 
 ## Honest limits
-- WhatsApp/SMS are paste-only (no automatic reading — by design).
+- WhatsApp/SMS are paste/share on iOS/PWA; Android auto-import is opt-in notification access, delivery-gated and ask-before-add.
 - Screenshot OCR / voice depend on device/browser support, with
   paste/typing fallbacks. Pickup booking is a draft until a courier
   account is connected. Premium payment is not charged in-app yet.

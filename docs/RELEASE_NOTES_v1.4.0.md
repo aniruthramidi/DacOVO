@@ -7,7 +7,7 @@ searchable **Account → More tools** hub with progressive disclosure.
 ## The 25
 
 1. **Gmail periodic auto-import** — opt-in toggle in Gmail/More;
-   backend cron endpoint (`/api/cron/gmail-auto-import`, every 6 hours
+   backend cron endpoint (`/api/cron/gmail-auto-import`, daily on Vercel Hobby
    via `backend/vercel.json`) queues candidates for review. Nothing is
    auto-added; dismissed orders are not resurrected. Needs
    `CRON_SECRET` in backend Production env.

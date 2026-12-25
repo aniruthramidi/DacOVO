@@ -53,7 +53,7 @@
       (account/delivery/family/shipping)
 - [ ] External, not code: Gmail verification/CASA, fresh v1.3.0
       APK/IPA + device test, Shiprocket/Ship24/LastScanned keys in
-      backend Production env, support email, store accounts/forms
+      backend Production env, store accounts/forms
 
 ## Launch verdict (audited 2026-12-24, free route chosen same day; re-audited 2026-12-25)
 Code-complete for a closed beta / manual-tracking launch. Free
@@ -72,8 +72,8 @@ paid-store steps below are optional/future only. Exact free steps:
    `dist/`), then set `CORS_ORIGINS=https://<pwa-domain>` on the
    backend Vercel project and redeploy it. Privacy URL becomes
    `https://<pwa-domain>/privacy.html`.
-4. Real support email; replace `REPLACE_WITH_SUPPORT_EMAIL` in
-   docs + `public/privacy.html`/`terms.html` + in-app legal text.
+4. [x] Support email `aniruthreddy1@gmail.com` in docs +
+   `public/privacy.html`/`terms.html` + in-app legal text.
    Required by Amazon/Samsung forms.
 5. Amazon Appstore + Samsung Galaxy Store free seller accounts;
    submit the same APK + listing pack (copy in

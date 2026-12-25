@@ -145,7 +145,7 @@ export default function EstimateScreen() {
 
 function makeStyles(c: ThemeColors) { return StyleSheet.create({
   wrap: { flex: 1, backgroundColor: c.bg },
-  content: { padding: 20, paddingBottom: 128, width: "100%", maxWidth: 820, alignSelf: "center" },
+  content: { padding: 20, paddingBottom: 120, width: "100%", maxWidth: 820, alignSelf: "center" },
   sub: { color: c.textMuted, fontSize: 14 },
   row: { flexDirection: "row", gap: 12, alignItems: "flex-start" },
   label: { color: c.textSecondary, fontWeight: "700", marginTop: 18, marginBottom: 8 },

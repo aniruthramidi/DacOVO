@@ -119,7 +119,7 @@ export function DrawerProvider({ children }: { children: ReactNode }) {
                   <Text style={s.appSub}>Every parcel, tracked.</Text>
                 </View>
                 <Pressable onPress={closeDrawer} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close menu" style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
-                  <Ionicons name="close" size={24} color={colors.textMuted} />
+                  <Ionicons name="close" size={26} color={colors.text} />
                 </Pressable>
               </View>
 
@@ -141,7 +141,7 @@ export function DrawerProvider({ children }: { children: ReactNode }) {
                         {!!item.sub && <Text style={s.itemSub}>{item.sub}</Text>}
                       </View>
                       {item.href === "/settings" && <Text style={s.itemSub}>{themeLabel}</Text>}
-                      <Ionicons name="chevron-forward" size={16} color={colors.placeholder} />
+                      <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
                     </Pressable>
                   );
                 })}
@@ -171,8 +171,8 @@ export function DrawerProvider({ children }: { children: ReactNode }) {
                     <Text style={s.itemLabel}>{row.label}</Text>
                     <Text style={s.itemSub}>{row.sub}</Text>
                   </View>
-                  <Ionicons name="open-outline" size={16}
-                    color={colors.placeholder} />
+                  <Ionicons name="open-outline" size={18}
+                    color={colors.textSecondary} />
                 </Pressable>
                 ))}
               </View>

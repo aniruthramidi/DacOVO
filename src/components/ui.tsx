@@ -3,6 +3,12 @@ import { AccessibilityInfo, ActivityIndicator, Animated, Platform, Pressable, St
 import { Ionicons } from "@expo/vector-icons";
 import { SPACING, ThemeColors, useTheme } from "@/lib/theme";
 
+/** Visible card shadow in light + dark (parcel/stat/section cards). */
+export const CARD_SHADOW = {
+  shadowColor: "#000000", shadowOpacity: 0.18, shadowRadius: 12,
+  shadowOffset: { width: 0, height: 4 }, elevation: 4,
+} as const;
+
 /** Shared UI kit — one spacing scale, one colour system (accent +
  * black/white/grey), native-driver animations for a 120fps feel. */
 
@@ -168,7 +174,8 @@ export function EmptyState({ icon, title, sub }: {
 function makeStyles(c: ThemeColors) {
   return StyleSheet.create({
     card: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.border,
-      borderRadius: SPACING.radius, padding: SPACING.card, gap: SPACING.md },
+      borderRadius: SPACING.radius, padding: SPACING.card, gap: SPACING.md,
+      ...CARD_SHADOW },
     head: { flexDirection: "row", alignItems: "center", gap: SPACING.md },
     iconWrap: { width: 40, height: 40, borderRadius: 13, backgroundColor: c.surfaceAlt,
       alignItems: "center", justifyContent: "center" },
@@ -196,7 +203,7 @@ function makeStyles(c: ThemeColors) {
 }
 export const pageStyle = (c: ThemeColors) => StyleSheet.create({
   wrap: { flex: 1, backgroundColor: c.bg },
-  content: { padding: SPACING.page, paddingBottom: 128, gap: SPACING.lg,
+  content: { padding: SPACING.page, paddingBottom: 120, gap: SPACING.lg,
     width: "100%", maxWidth: 760, alignSelf: "center" },
   h1: { color: c.text, fontSize: 26, fontWeight: "900", letterSpacing: -0.4 },
   muted: { color: c.textMuted, fontSize: 13.5, lineHeight: 19 },
@@ -221,7 +228,7 @@ export function FloatingNotice({ text, error, onClose, actionLabel, onAction }: 
   return (
     <View accessibilityLiveRegion="polite" style={{
       position: Platform.OS === "web" ? "fixed" as never : "absolute",
-      left: 16, right: 16, bottom: 104, zIndex: 60, elevation: 12,
+      left: 16, right: 16, bottom: 96, zIndex: 60, elevation: 12,
       maxWidth: 560, marginHorizontal: "auto" as never,
       flexDirection: "row", alignItems: "center", gap: SPACING.sm,
       backgroundColor: colors.surface, borderWidth: 1,

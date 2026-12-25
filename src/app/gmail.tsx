@@ -318,7 +318,7 @@ export default function Gmail() {
   }
 
   return (<>
-    <ScrollView style={s.wrap} contentContainerStyle={{ padding: 20, paddingBottom: 128, width: "100%", maxWidth: 820, alignSelf: "center" }}>
+    <ScrollView style={s.wrap} contentContainerStyle={{ padding: 20, paddingBottom: 120, width: "100%", maxWidth: 820, alignSelf: "center" }}>
       <Text style={[s.body, { marginTop: 0 }]}>Connect Gmail (read-only) and Dacovo finds shipping emails from
         Amazon, Flipkart, Myntra, Meesho, Delhivery, Blue Dart, DTDC and Ekart.
         You review every order first — nothing is added without your OK.

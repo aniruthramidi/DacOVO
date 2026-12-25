@@ -92,7 +92,7 @@ export default function Detail() {
       duration: 500, useNativeDriver: true }).start();
   }, [anim, p]);
   if (!p) return (
-    <View style={[s.wrap, { padding: 20, paddingBottom: 128, gap: 16,
+    <View style={[s.wrap, { padding: 20, paddingBottom: 120, gap: 16,
       alignItems: "center", justifyContent: "center" }]}>
       <Ionicons name={loaded ? "cube-outline" : "hourglass-outline"}
         size={40} color={colors.borderStrong} />
@@ -207,7 +207,7 @@ export default function Detail() {
       refreshControl={<RefreshControl refreshing={refreshing}
         onRefresh={refresh} tintColor={colors.accentIcon}
         colors={[colors.accent]} />}
-      contentContainerStyle={{ padding: 20, paddingBottom: 128, width: "100%", maxWidth: 820, alignSelf: "center" }}>
+      contentContainerStyle={{ padding: 20, paddingBottom: 120, width: "100%", maxWidth: 820, alignSelf: "center" }}>
       <View style={s.headerRow}>
         {!!p.productImageUrl && (
           <Image source={{ uri: p.productImageUrl }} style={s.headerThumb}

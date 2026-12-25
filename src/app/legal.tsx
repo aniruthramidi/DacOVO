@@ -10,7 +10,7 @@ export default function Legal() {
   const s = useMemo(() => makeStyles(colors), [colors]);
   return (
     <ScrollView style={s.wrap}
-      contentContainerStyle={{ padding: 20, paddingBottom: 128,
+      contentContainerStyle={{ padding: 20, paddingBottom: 120,
         width: "100%", maxWidth: 820, alignSelf: "center" }}>
       <Text style={s.body} selectable>
         {doc === "terms" ? TERMS : PRIVACY_POLICY}

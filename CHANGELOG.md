@@ -4,6 +4,13 @@ All notable changes to Dacovo are listed here, newest first.
 
 ## v1.4.0 — Unreleased (PWA testing)
 
+- **Dock icons only** — text labels removed from the liquid-glass
+  dock (accessibility labels kept); slimmer 60pt bar, clearance
+  adjusted. Center "+" is always red with a contrast ring, active
+  icons are filled/stronger, logo/drawer icon contrast raised,
+  parcel + stat cards get visible shadows, and the top-right
+  profile button gets invisible padding inset from the edge.
+
 - **Parcel menu sheet** — opaque solid (no liquid glass), floats above
   the dock so Cancel is never overlapped, and text selection /
   long-press callout disabled in the sheet and on parcel cards.

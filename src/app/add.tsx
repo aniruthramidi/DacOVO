@@ -227,7 +227,7 @@ export default function Add() {
 
 function makeStyles(c: ThemeColors) { return StyleSheet.create({
   scroll: { flex: 1, backgroundColor: c.bg },
-  wrap: { padding: 20, paddingBottom: 128, width: "100%", maxWidth: 820, alignSelf: "center" },
+  wrap: { padding: 20, paddingBottom: 120, width: "100%", maxWidth: 820, alignSelf: "center" },
   label: { color: c.textSecondary, fontWeight: "700", marginTop: 18, marginBottom: 8 },
   input: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.border,
     borderRadius: 14, color: c.text, padding: 16, fontSize: 16, minHeight: 56 },

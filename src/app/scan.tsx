@@ -194,7 +194,7 @@ export default function Scan() {
 
 function makeStyles(c: ThemeColors) { return StyleSheet.create({
   scroll: { flex: 1, backgroundColor: c.bg },
-  wrap: { padding: 20, paddingBottom: 128, width: "100%",
+  wrap: { padding: 20, paddingBottom: 120, width: "100%",
     maxWidth: 820, alignSelf: "center" },
   sub: { color: c.textMuted, lineHeight: 20, marginBottom: 16 },
   cameraWrap: { height: 320, borderRadius: 20, overflow: "hidden",

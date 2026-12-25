@@ -7,15 +7,15 @@ export function DacovoLogo({ size = 46, accent = "#00E5FF" }: { size?: number; a
   return (
     <View style={{ width: size, height: size, borderRadius: size * 0.3,
       backgroundColor: "#000000", alignItems: "center", justifyContent: "center",
-      borderWidth: 1, borderColor: "#262626" }} accessibilityLabel="Dacovo logo">
+      borderWidth: 1, borderColor: "#404040" }} accessibilityLabel="Dacovo logo">
       <Svg width={size * 0.72} height={size * 0.72} viewBox="0 0 100 100">
         {/* flat isometric cube: top / left / right faces */}
         <Polygon points="50,8 88,29 50,50 12,29" fill={accent} />
-        <Polygon points="12,29 50,50 50,92 12,71" fill={accent} opacity={0.72} />
-        <Polygon points="88,29 50,50 50,92 88,71" fill={accent} opacity={0.45} />
+        <Polygon points="12,29 50,50 50,92 12,71" fill={accent} opacity={0.82} />
+        <Polygon points="88,29 50,50 50,92 88,71" fill={accent} opacity={0.58} />
         {/* parcel tape cross */}
-        <Path d="M50 8 L50 50 M12 29 L88 29" stroke="#000000" strokeWidth={4} opacity={0.55} />
-        <Path d="M50 50 L50 92" stroke="#000000" strokeWidth={4} opacity={0.4} />
+        <Path d="M50 8 L50 50 M12 29 L88 29" stroke="#000000" strokeWidth={6} opacity={0.85} />
+        <Path d="M50 50 L50 92" stroke="#000000" strokeWidth={6} opacity={0.7} />
       </Svg>
     </View>
   );

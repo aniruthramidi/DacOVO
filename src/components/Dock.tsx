@@ -1,4 +1,4 @@
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, StyleSheet, View } from "react-native";
 import { usePathname, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -6,23 +6,28 @@ import { useTheme } from "@/lib/theme";
 import { GlassBackdrop } from "@/components/Glass";
 
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
-const ITEMS: { label: string; icon: IconName; href: string; match: string[] }[] = [
-  { label: "Home", icon: "home-outline", href: "/", match: ["/"] },
-  { label: "Import", icon: "download-outline", href: "/import", match: ["/import", "/gmail"] },
-  { label: "Add", icon: "add", href: "/add", match: ["/add", "/scan"] },
-  { label: "Shipping", icon: "cube-outline", href: "/shipping",
+const ITEMS: { label: string; icon: IconName; activeIcon: IconName;
+  href: string; match: string[] }[] = [
+  { label: "Home", icon: "home-outline", activeIcon: "home", href: "/", match: ["/"] },
+  { label: "Import", icon: "download-outline", activeIcon: "download",
+    href: "/import", match: ["/import", "/gmail"] },
+  { label: "Add", icon: "add", activeIcon: "add", href: "/add", match: ["/add", "/scan"] },
+  { label: "Shipping", icon: "cube-outline", activeIcon: "cube", href: "/shipping",
     match: ["/shipping", "/estimate", "/delivery"] },
-  { label: "Account", icon: "person-outline", href: "/account",
+  { label: "Account", icon: "person-outline", activeIcon: "person", href: "/account",
     match: ["/account", "/family", "/tools", "/settings"] },
 ];
+/** Center Add is always this red — distinct in every theme/accent. */
+export const DOCK_ADD_RED = "#E53935";
 
 /** Fixed dock height (excluding safe-area offset). Screens reserve
  * DOCK_CLEARANCE of bottom padding so nothing hides underneath. */
-export const DOCK_HEIGHT = 68;
-export const DOCK_CLEARANCE = 128;
+export const DOCK_HEIGHT = 60;
+export const DOCK_CLEARANCE = 120;
 
-/** Bottom dock (always liquid glass): Home · Import · Add/Scan (center) · Shipping · Account.
- * Center long-press = Scan.
+/** Bottom dock (always liquid glass, icons only — labels are
+ * accessibility-only): Home · Import · Add/Scan (center) · Shipping
+ * · Account. Center long-press = Scan.
  *
  * Stationary by construction:
  * - rendered once, outside the navigation stack, so page transitions
@@ -69,16 +74,15 @@ export function Dock() {
             delayLongPress={350}
             style={({ pressed }) => [s.item, pressed && { opacity: 0.65 }]}>
             <View style={[center ? s.center : s.iconWrap,
-              center && { backgroundColor: colors.accent },
+              center && { backgroundColor: DOCK_ADD_RED,
+                borderColor: scheme === "dark" ? "#FFFFFF" : "#111111" },
               !center && active && { backgroundColor: scheme === "dark"
                 ? "rgba(255,255,255,0.14)" : "rgba(0,0,0,0.07)" }]}>
-              <Ionicons name={item.icon} size={center ? 26 : 22}
-                color={center ? colors.onAccent
-                  : active ? colors.accentIcon : colors.textMuted} />
+              <Ionicons name={active && !center ? item.activeIcon : item.icon}
+                size={center ? 28 : 25}
+                color={center ? "#FFFFFF"
+                  : active ? colors.accentIcon : colors.textSecondary} />
             </View>
-            <Text numberOfLines={1}
-              style={[s.label, { color: active ? colors.text : colors.textMuted },
-                active && { fontWeight: "800" }]}>{item.label}</Text>
           </Pressable>
         );
       })}
@@ -96,19 +100,19 @@ const s = StyleSheet.create({
       : { position: "absolute" as const, left: 16, right: 16,
           maxWidth: 560, alignSelf: "center" as const }),
     height: DOCK_HEIGHT, flexDirection: "row", borderWidth: 1,
-    borderRadius: 24, paddingHorizontal: 8, paddingVertical: 8,
+    borderRadius: 24, paddingHorizontal: 8, paddingVertical: 6,
     shadowColor: "#000", shadowOpacity: 0.18, shadowRadius: 16,
     shadowOffset: { width: 0, height: 6 }, elevation: 10, zIndex: 50,
   },
   glassLayer: { position: "absolute", top: 0, left: 0, right: 0,
     bottom: 0, borderRadius: 24, overflow: "hidden" },
-  item: { flex: 1, alignItems: "center", gap: 3, minHeight: 52,
+  item: { flex: 1, alignItems: "center", minHeight: 48,
     justifyContent: "center" },
-  iconWrap: { width: 44, height: 30, borderRadius: 999,
+  iconWrap: { width: 48, height: 38, borderRadius: 999,
     alignItems: "center", justifyContent: "center" },
-  center: { width: 52, height: 52, borderRadius: 26, marginTop: -22,
+  center: { width: 52, height: 52, borderRadius: 26, marginTop: -18,
+    borderWidth: 2,
     alignItems: "center", justifyContent: "center",
     shadowColor: "#000", shadowOpacity: 0.25, shadowRadius: 10,
     shadowOffset: { width: 0, height: 4 }, elevation: 8 },
-  label: { fontSize: 11, fontWeight: "600" },
 });

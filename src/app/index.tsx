@@ -8,7 +8,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { blockTrackingIds, etaFor, loadParcels, markDelivered,
   orderSummary, Parcel, routeSummary, saveParcels, sortParcels, statusColor, STATUS_LABEL,
   STATUS_PROGRESS, unblockTrackingId, undoManualDelivered } from "@/lib/parcels";
-import { FloatingNotice } from "@/components/ui";
+import { CARD_SHADOW, FloatingNotice } from "@/components/ui";
 import { runHourlyRefresh } from "@/lib/refresh";
 import { predictDelivery, type AiAggregates } from "@/lib/tracklyAi";
 import { learnAndLoadAggregates } from "@/lib/tracklyAiStore";
@@ -186,7 +186,7 @@ export default function Home() {
         initialNumToRender={8} maxToRenderPerBatch={8} windowSize={7}
         updateCellsBatchingPeriod={50} removeClippedSubviews
         contentContainerStyle={{ padding: layout.pagePadding,
-          paddingBottom: 128 + insets.bottom, gap: 12, width: "100%",
+          paddingBottom: 120 + insets.bottom, gap: 12, width: "100%",
           maxWidth: layout.contentMaxWidth, alignSelf: "center" }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh}
           tintColor={colors.accentIcon} colors={[colors.accent]} />}
@@ -204,7 +204,7 @@ export default function Home() {
                     filter === f && { borderColor: colors.accent, borderWidth: 2 },
                     pressed && s.pressed]}>
                   <View style={s.statTop}>
-                    <Ionicons name={icon} size={16} color={colors.accentIcon} />
+                    <Ionicons name={icon} size={18} color={colors.accentIcon} />
                     <Text style={s.statN}>{n}</Text>
                   </View>
                   <Text style={s.statL} numberOfLines={1}>{label}</Text>
@@ -455,7 +455,8 @@ function makeStyles(c: ThemeColors) { return StyleSheet.create({
   wrap: { flex: 1, backgroundColor: c.bg },
   stats: { flexDirection: "row", gap: 8, marginBottom: 16 },
   stat: { flex: 1, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border,
-    borderRadius: 16, paddingVertical: 10, paddingHorizontal: 12, gap: 2 },
+    borderRadius: 16, paddingVertical: 10, paddingHorizontal: 12, gap: 2,
+    ...CARD_SHADOW },
   statTop: { flexDirection: "row", alignItems: "center", gap: 6 },
   statN: { color: c.text, fontSize: 20, fontWeight: "800" },
   statL: { color: c.textMuted, fontSize: 12, fontWeight: "600" },
@@ -470,18 +471,18 @@ function makeStyles(c: ThemeColors) { return StyleSheet.create({
     backgroundColor: c.surface, borderWidth: 1, borderColor: c.border,
     borderRadius: 14, paddingLeft: 14, marginBottom: 12, minHeight: 50 },
   searchInput: { flex: 1, color: c.text, fontSize: 15, paddingVertical: 12 },
-  bulkBar: { position: "absolute", left: 16, right: 16, bottom: 104,
+  bulkBar: { position: "absolute", left: 16, right: 16, bottom: 96,
     flexDirection: "row", gap: 8, zIndex: 55, maxWidth: 560,
     alignSelf: "center", width: "100%" as never,
     backgroundColor: c.surface, borderWidth: 1, borderColor: c.borderStrong,
     borderRadius: 18, padding: 8,
     shadowColor: "#000", shadowOpacity: 0.25, shadowRadius: 14,
     shadowOffset: { width: 0, height: 6 }, elevation: 12 },
-  // Sheet floats ABOVE the fixed dock (dock 68 + bottom offset + gap)
+  // Sheet floats ABOVE the fixed dock (dock 60 + bottom offset + gap)
   // so Cancel is never overlapped; zIndex/elevation over dock z50.
   backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)",
     justifyContent: "flex-end", paddingHorizontal: 16,
-    paddingBottom: 112, zIndex: 100, elevation: 100 },
+    paddingBottom: 104, zIndex: 100, elevation: 100 },
   // Opaque solid sheet: no liquid glass / translucency, no text
   // selection or long-press callout (web + iOS Safari/PWA).
   sheet: { backgroundColor: c.solidSurface, borderRadius: 24,
@@ -515,7 +516,7 @@ function makeStyles(c: ThemeColors) { return StyleSheet.create({
   chipT: { color: c.textSecondary, fontWeight: "600", fontSize: 13 }, chipTOn: { color: c.onAccent },
   pressed: { opacity: 0.75, transform: [{ scale: 0.98 }] },
   card: { flex: 1, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border,
-    borderRadius: 20, padding: 16, gap: 14,
+    borderRadius: 20, padding: 16, gap: 14, ...CARD_SHADOW,
     userSelect: "none" as never,
     WebkitUserSelect: "none" as never,
     WebkitTouchCallout: "none" } as never,

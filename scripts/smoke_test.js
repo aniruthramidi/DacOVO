@@ -114,7 +114,23 @@ check("dock is stationary with five items", () => {
   for (const label of ["Home", "Import", "Add", "Shipping", "Account"]) {
     assert.ok(dock.includes(`label: "${label}"`), `dock missing ${label}`);
   }
-  assert.ok(dock.includes("DOCK_CLEARANCE = 128"));
+  assert.ok(dock.includes("DOCK_HEIGHT = 60"));
+  assert.ok(dock.includes("DOCK_CLEARANCE = 120"));
+  // Icons only: no visible text labels, accessibility labels kept.
+  assert.ok(!dock.includes("<Text"), "dock must not render text labels");
+  assert.ok(dock.includes("accessibilityLabel"), "a11y labels kept");
+  assert.ok(dock.includes('DOCK_ADD_RED = "#E53935"'), "red center +");
+  assert.ok(dock.includes("activeIcon"), "filled active dock icons");
+  const ui = fs.readFileSync(path.join(root, "src/components/ui.tsx"), "utf8");
+  assert.ok(ui.includes("CARD_SHADOW") && ui.includes("shadowOpacity: 0.18"),
+    "card shadows present");
+  const homeSrc = fs.readFileSync(path.join(root, "src/app/index.tsx"), "utf8");
+  assert.ok((homeSrc.match(/\.\.\.CARD_SHADOW/g) || []).length >= 2,
+    "parcel + stat card shadows");
+  const acct = fs.readFileSync(
+    path.join(root, "src/components/AccountButton.tsx"), "utf8");
+  assert.ok(acct.includes("width: 48, height: 48, marginRight: 8, padding: 8"),
+    "profile padded/inset");
   // Dock is always liquid glass: blur + translucent fill.
   assert.ok(dock.includes("<GlassBackdrop />"), "dock glass backdrop");
   assert.ok(dock.includes("rgba(22,26,30,0.55)"), "translucent dark fill");
@@ -422,7 +438,7 @@ check("telegram support, no whatsapp support, about under account", () => {
   const home = read("src/app/index.tsx");
   assert.ok(home.includes("backgroundColor: c.solidSurface"),
     "parcel sheet opaque solid, no glass");
-  assert.ok(home.includes("paddingBottom: 112") &&
+  assert.ok(home.includes("paddingBottom: 104") &&
     home.includes("zIndex: 100"), "sheet above dock, Cancel clear");
   assert.ok((home.match(/userSelect: "none"/g) || []).length >= 6 &&
     home.includes("WebkitTouchCallout"),

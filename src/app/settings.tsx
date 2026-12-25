@@ -151,7 +151,7 @@ export default function Settings() {
   }
 
   return (
-    <ScrollView style={s.wrap} contentContainerStyle={{ padding: 20, paddingBottom: 128 + insets.bottom, width: "100%", maxWidth: 820, alignSelf: "center" }}>
+    <ScrollView style={s.wrap} contentContainerStyle={{ padding: 20, paddingBottom: 120 + insets.bottom, width: "100%", maxWidth: 820, alignSelf: "center" }}>
       <Text style={s.section}>Appearance</Text>
       <View style={s.card}>
         {THEME_OPTIONS.map((opt, i) => {

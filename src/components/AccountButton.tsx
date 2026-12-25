@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { Pressable, StyleSheet, Text } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { DacovoUser, loadUser } from "@/lib/auth";
@@ -17,20 +17,26 @@ export function AccountButton() {
   }, []));
   const initial = (user?.name || user?.email || "").trim().charAt(0).toUpperCase();
   return (
-    <Pressable onPress={() => router.navigate("/account")} hitSlop={8}
+    <Pressable onPress={() => router.navigate("/account")} hitSlop={4}
       accessibilityRole="button"
       accessibilityLabel={user ? `Account, ${user.name || user.email}` : "Sign in or sign up"}
-      style={({ pressed }) => [s.btn,
+      style={({ pressed }) => [s.wrap, pressed && { opacity: 0.65 }]}>
+      <View style={[s.btn,
         { backgroundColor: user ? colors.accent : colors.surface,
-          borderColor: colors.border }, pressed && { opacity: 0.65 }]}>
-      {initial
-        ? <Text style={[s.initial, { color: colors.onAccent }]}>{initial}</Text>
-        : <Ionicons name="person-outline" size={17} color={colors.accentIcon} />}
+          borderColor: colors.borderStrong }]}>
+        {initial
+          ? <Text style={[s.initial, { color: colors.onAccent }]}>{initial}</Text>
+          : <Ionicons name="person" size={18} color={colors.accentIcon} />}
+      </View>
     </Pressable>
   );
 }
 const s = StyleSheet.create({
+  // Invisible padded touch area, inset clear of the screen edge;
+  // the visible avatar stays 32pt inside it.
+  wrap: { width: 48, height: 48, marginRight: 8, padding: 8,
+    alignItems: "center", justifyContent: "center" },
   btn: { width: 32, height: 32, borderRadius: 16, borderWidth: 1,
-    alignItems: "center", justifyContent: "center", marginRight: 4 },
+    alignItems: "center", justifyContent: "center" },
   initial: { fontSize: 14, fontWeight: "800" },
 });

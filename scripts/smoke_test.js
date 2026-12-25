@@ -317,6 +317,15 @@ check("auto-import native + plugin + UI wired, off by default", () => {
   assert.ok(legal.includes("Digital Personal Data Protection Act"));
   assert.ok(read("backend/vercel.json").includes('"schedule": "0 3 * * *"'));
   assert.ok(!legal.includes("never reads your messages automatically"));
+  // Clean legal URLs must win over the SPA catch-all rewrite.
+  const pwaVercel = JSON.parse(read("vercel.json"));
+  assert.deepStrictEqual(pwaVercel.rewrites.slice(0, 5), [
+    { source: "/privacy", destination: "/privacy.html" },
+    { source: "/privacy/", destination: "/privacy.html" },
+    { source: "/terms", destination: "/terms.html" },
+    { source: "/terms/", destination: "/terms.html" },
+    { source: "/(.*)", destination: "/index.html" },
+  ]);
 });
 
 // Back buttons: red accent, every non-home route, home = hamburger.

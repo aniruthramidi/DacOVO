@@ -4,7 +4,7 @@ import { Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Switch, Te
 import { useFocusEffect, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import Constants from "expo-constants";
+import { APP_VERSION } from "@/lib/appVersion";
 import { ACCENT_OPTIONS, ThemeColors, ThemePreference, useTheme } from "@/lib/theme";
 import { buildLocalExport, clearAllLocalData, clearAllParcels, COPYRIGHT,
   loadParcels } from "@/lib/parcels";
@@ -30,7 +30,7 @@ export default function Settings() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const s = useMemo(() => makeStyles(colors), [colors]);
-  const version = Constants.expoConfig?.version ?? "1.3.0";
+  const version = APP_VERSION;
   const [parcelCount, setParcelCount] = useState<number | null>(null);
   const [clearMsg, setClearMsg] = useState("");
   const [privacyMsg, setPrivacyMsg] = useState("");

@@ -404,6 +404,21 @@ check("telegram support, no whatsapp support, about under account", () => {
   assert.ok(!drawer.includes("s.footer"), "no About footer outside Account");
   assert.ok(read("src/app/account.tsx").includes('title="About"'),
     "About in Account hub");
+  // Version display: app.json config is source of truth (web Constants
+  // reports Expo default 1.0.0 live, so never display it).
+  const appVersion = read("src/lib/appVersion.ts");
+  assert.ok(appVersion.includes('from "../../app.json"') &&
+    appVersion.includes("appConfig.expo.version"),
+    "APP_VERSION reads app.json expo.version");
+  for (const f of ["src/app/account.tsx", "src/app/settings.tsx",
+      "src/components/AppDrawer.tsx"]) {
+    const src = read(f);
+    assert.ok(src.includes("APP_VERSION"), `${f} uses APP_VERSION`);
+    assert.ok(!src.includes("expoConfig?.version"),
+      `${f} does not display Constants version`);
+    assert.ok(!src.includes('"1.0.0"') && !src.includes('"1.3.0"'),
+      `${f} no stale hardcoded version`);
+  }
   for (const f of ["README.md", "docs/STORE_LISTING.md",
       "docs/PRIVACY_POLICY.md", "docs/TERMS.md", "public/privacy.html",
       "public/terms.html"]) {

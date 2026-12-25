@@ -8,6 +8,7 @@ import { GlassBackdrop } from "@/components/Glass";
 import { DacovoLogo } from "@/components/Logo";
 
 import { DISCORD_URL, SUPPORT_EMAIL, TELEGRAM_URL } from "@/lib/legal";
+import { APP_VERSION } from "@/lib/appVersion";
 export { DISCORD_URL, TELEGRAM_URL };
 
 
@@ -53,7 +54,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
     { label: "Family & sharing", sub: "Members · share links · addresses", icon: "people-outline", href: "/family" },
     { label: "Utilities", sub: "OTP vault · language · widget · Premium", icon: "construct-outline", href: "/tools" },
     { label: "Settings", sub: "Appearance & parcels", icon: "settings-outline", href: "/settings" },
-    { label: "About", sub: "Version · copyright · support", icon: "information-circle-outline", href: "/account" },
+    { label: "About", sub: `Version ${APP_VERSION} · copyright · support`, icon: "information-circle-outline", href: "/account" },
   ]},
 ];
 

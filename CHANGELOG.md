@@ -4,6 +4,10 @@ All notable changes to Dacovo are listed here, newest first.
 
 ## v1.4.0 — Unreleased (PWA testing)
 
+- **About version fixed** — About/drawer/Settings now read the version
+  from app.json config (v1.4.0) instead of web Constants, which
+  reported the Expo default 1.0.0 live.
+
 - **Back/hamburger padding, Telegram support, About in Account** —
   back chevron (header/onboarding/parcel) and hamburger get invisible
   padding and sit clear of the screen edge (plain red "<", no circle).

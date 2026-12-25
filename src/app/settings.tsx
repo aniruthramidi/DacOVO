@@ -108,7 +108,9 @@ export default function Settings() {
         server = r.ok ? r.data : { error: r.message };
       }
       const payload = JSON.stringify({ ...local, server }, null, 2);
-      if (Platform.OS === "web" && typeof document !== "undefined") {
+      if (Platform.OS === "web" && typeof document !== "undefined"
+          && typeof document.createElement === "function"
+          && typeof URL.createObjectURL === "function") {
         const url = URL.createObjectURL(new Blob([payload],
           { type: "application/json" }));
         const a = document.createElement("a");

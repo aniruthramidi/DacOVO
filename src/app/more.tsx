@@ -172,7 +172,9 @@ export default function More() {
   }
   function downloadCsv() {
     const csv = parcelsToCsv(parcels);
-    if (Platform.OS === "web" && typeof document !== "undefined") {
+    if (Platform.OS === "web" && typeof document !== "undefined"
+        && typeof document.createElement === "function"
+        && typeof URL.createObjectURL === "function") {
       const url = URL.createObjectURL(
         new Blob([csv], { type: "text/csv" }));
       const a = document.createElement("a");

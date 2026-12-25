@@ -4,6 +4,13 @@ All notable changes to Dacovo are listed here, newest first.
 
 ## v1.4.0 — Unreleased (PWA testing)
 
+- **Expo native crash fixed** — drawer Escape-key listener now
+  requires web + `window.addEventListener` (Hermes defines a
+  `window` global without DOM methods, so the old typeof check
+  crashed on iPhone/Android). Audited all window/document/
+  navigator/storage uses; scan, web push, alert, share link and
+  downloads hardened the same way.
+
 - **Account/drawer spacing + icons** — sections stacked in one
   wrapper now get a 16pt gap (Your Dacovo/About no longer touch),
   page top padding is explicit, shared buttons/inputs compacted

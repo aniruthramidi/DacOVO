@@ -12,7 +12,8 @@ export interface AlertButton {
  * non-cancel button), and multi-choice menus to a numbered prompt. */
 export const Alert = {
   alert(title: string, message?: string, buttons?: AlertButton[]): void {
-    if (Platform.OS !== "web" || typeof window === "undefined") {
+    if (Platform.OS !== "web" || typeof window === "undefined"
+        || typeof window.alert !== "function") {
       NativeAlert.alert(title, message, buttons as never);
       return;
     }

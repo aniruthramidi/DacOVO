@@ -657,4 +657,34 @@ check("account/drawer compact spacing + aligned icons", () => {
     "unique drawer keys (Account + About share /account)");
 });
 
+
+check("native safety: web globals guarded by Platform.OS", () => {
+  const read = (f) => fs.readFileSync(path.join(root, f), "utf8");
+  const drawer = read("src/components/AppDrawer.tsx");
+  // Hermes defines window without addEventListener; typeof alone crashed Expo.
+  assert.ok(drawer.includes('Platform.OS !== "web"')
+    && drawer.includes('typeof window.addEventListener !== "function"'),
+    "drawer Escape listener web-only");
+  const scan = read("src/app/scan.tsx");
+  assert.ok(scan.includes('typeof navigator === "undefined"')
+    && scan.includes('typeof document.createElement !== "function"'),
+    "scan web camera/document guarded");
+  assert.ok(read("src/lib/v14.ts").includes('typeof Notification === "undefined"'),
+    "web push guarded");
+  assert.ok(read("src/lib/alert.ts").includes('typeof window.alert !== "function"'),
+    "alert fallback guarded");
+  // Every src file touching DOM globals must gate on Platform.OS web
+  // (+html.tsx is the web-only document shell).
+  const walk = (d) => fs.readdirSync(path.join(root, d), { withFileTypes: true })
+    .flatMap((e) => e.isDirectory() ? walk(`${d}/${e.name}`)
+      : /\.tsx?$/.test(e.name) ? [`${d}/${e.name}`] : []);
+  for (const f of walk("src")) {
+    if (f.endsWith("+html.tsx")) continue;
+    const src = read(f);
+    if (/\b(window|document|navigator|localStorage|sessionStorage)\s*[.\[]/.test(src)) {
+      assert.ok(src.includes('Platform.OS'), `${f} uses DOM global without Platform guard`);
+    }
+  }
+});
+
 console.log(`\n${passed} smoke tests passed`);

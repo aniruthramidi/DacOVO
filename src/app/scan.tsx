@@ -20,7 +20,8 @@ export default function Scan() {
   const [msg, setMsg] = useState("");
   const [webState, setWebState] = useState<"idle" | "live" | "unsupported" | "denied">(() =>
     Platform.OS === "web" && (!(globalThis as any).BarcodeDetector
-      || !navigator?.mediaDevices?.getUserMedia) ? "unsupported" : "idle");
+      || typeof navigator === "undefined"
+      || !navigator.mediaDevices?.getUserMedia) ? "unsupported" : "idle");
   const done = useRef(false);
   const [torch, setTorch] = useState(false);
   const lastBad = useRef(0);
@@ -44,7 +45,9 @@ export default function Scan() {
   useEffect(() => {
     if (Platform.OS !== "web") return;
     const w = globalThis as any;
-    if (!w.BarcodeDetector || !navigator?.mediaDevices?.getUserMedia) return;
+    if (!w.BarcodeDetector || typeof navigator === "undefined"
+        || !navigator.mediaDevices?.getUserMedia
+        || typeof document === "undefined") return;
     let stream: any; let timer: any; let cancelled = false;
     (async () => {
       try {
@@ -82,6 +85,8 @@ export default function Scan() {
   }, []);
 
   async function pickImageWeb() {
+    if (Platform.OS !== "web" || typeof document === "undefined"
+        || typeof document.createElement !== "function") return;
     const w = globalThis as any;
     const input = document.createElement("input");
     input.type = "file"; input.accept = "image/*";

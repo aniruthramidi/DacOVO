@@ -45,7 +45,8 @@ function CubeRoute() {
       loop.start();
     };
     if (Platform.OS === "web") {
-      start(typeof window !== "undefined" && !!window.matchMedia
+      start(typeof window !== "undefined"
+        && typeof window.matchMedia === "function"
         && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     } else {
       AccessibilityInfo.isReduceMotionEnabled?.()

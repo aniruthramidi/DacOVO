@@ -1,5 +1,5 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { Animated, Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Animated, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { usePathname, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -74,12 +74,15 @@ export function DrawerProvider({ children }: { children: ReactNode }) {
   const closeDrawer = useCallback(() => setOpen(false), []);
 
   useEffect(() => {
-    if (!open || typeof window === "undefined") return;
+    // Native (Hermes) defines a `window` global without DOM methods,
+    // so typeof alone is not a guard — require web + the method.
+    if (!open || Platform.OS !== "web" || typeof window === "undefined"
+        || typeof window.addEventListener !== "function") return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") closeDrawer();
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => window.removeEventListener?.("keydown", onKey);
   }, [open, closeDrawer]);
   useEffect(() => {
     Animated.timing(anim, {

@@ -136,6 +136,7 @@ export function parseSharePayload(raw: string): SharedParcel | null {
 }
 export function shareLink(p: Parcel): string {
   const base = Platform.OS === "web" && typeof window !== "undefined"
+      && window.location?.origin
     ? window.location.origin : "https://trackly-pwa.vercel.app";
   return `${base}/share?d=${sharePayload(p)}`;
 }

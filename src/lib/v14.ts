@@ -508,7 +508,8 @@ export async function registerPush(): Promise<any> {
       throw new Error("Web Push is not configured on the server yet "
         + "(VAPID keys missing). Registration will work once they are set.");
     }
-    if (typeof navigator === "undefined"
+    if (typeof navigator === "undefined" || typeof window === "undefined"
+        || typeof Notification === "undefined"
         || !("serviceWorker" in navigator) || !("PushManager" in window)) {
       throw new Error("This browser does not support Web Push.");
     }

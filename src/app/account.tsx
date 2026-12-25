@@ -95,6 +95,18 @@ export default function Account() {
           </Section>
         </FadeIn>
       )}
+
+      <FadeIn delay={120}>
+        <Section title="Your Dacovo" icon="grid-outline"
+          sub="Family, addresses, Premium and settings live here.">
+          <Btn label="Family & sharing" ghost icon="people-outline"
+            onPress={() => router.push("/family")} />
+          <Btn label="Utilities · OTP · Premium" ghost icon="construct-outline"
+            onPress={() => router.push("/tools")} />
+          <Btn label="Settings" ghost icon="settings-outline"
+            onPress={() => router.push("/settings")} />
+        </Section>
+      </FadeIn>
     </ScrollView>
   );
 }

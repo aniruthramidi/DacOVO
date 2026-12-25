@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert } from "@/lib/alert";
-import { Animated, FlatList, Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Animated, FlatList, Image, Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import { Link, useFocusEffect, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLayout } from "@/lib/responsive";
@@ -13,7 +13,7 @@ import { predictDelivery, type AiAggregates } from "@/lib/tracklyAi";
 import { learnAndLoadAggregates } from "@/lib/tracklyAiStore";
 import { distanceKm, findCity } from "@/lib/cities";
 import { ThemeColors, useTheme } from "@/lib/theme";
-import { codParcels, codTotal, saveWidgetSnapshot } from "@/lib/features";
+import { codParcels, codTotal, saveWidgetSnapshot, shareLink } from "@/lib/features";
 
 const FILTERS = ["All", "Shipped", "Out for delivery", "Delivered"] as const;
 
@@ -38,6 +38,8 @@ export default function Home() {
   const [refreshing, setRefreshing] = useState(false);
   const [refreshMsg, setRefreshMsg] = useState("");
   const [aiAgg, setAiAgg] = useState<AiAggregates>({});
+  const [selectMode, setSelectMode] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   const router = useRouter();
   const { colors, scheme } = useTheme();
   const insets = useSafeAreaInsets();
@@ -115,6 +117,35 @@ export default function Home() {
   }, [confirmDelete, persistParcel]);
   const openParcel = useCallback((p: Parcel) => router.push(`/parcel/${p.id}`), [router]);
 
+  const toggleSelect = useCallback((id: string) => {
+    setSelected((prev) => { const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id); return next; });
+  }, []);
+  const exitSelect = useCallback(() => {
+    setSelectMode(false); setSelected(new Set());
+  }, []);
+  const bulk = useCallback(async (action: "delivered" | "delete" | "share") => {
+    const chosen = parcels.filter((x) => selected.has(x.id));
+    if (!chosen.length) return;
+    if (action === "share") {
+      await Share.share({ title: "Dacovo parcels", message: chosen.map((x) =>
+        `${x.item} (${x.courier}) — ${STATUS_LABEL[x.status]}\n${shareLink(x)}`).join("\n\n") }).catch(() => {});
+      return;
+    }
+    if (action === "delete") {
+      Alert.alert(`Delete ${chosen.length} parcel(s)?`,
+        "They will not be re-added from Gmail.",
+        [{ text: "Cancel", style: "cancel" },
+         { text: "Delete", style: "destructive", onPress: async () => {
+            await blockTrackingIds(chosen.map((x) => x.trackingId));
+            const next = parcels.filter((x) => !selected.has(x.id));
+            await saveParcels(next); setParcels(next); exitSelect();
+          } }]);
+      return;
+    }
+    const next = parcels.map((x) => selected.has(x.id) ? markDelivered(x) : x);
+    await saveParcels(next); setParcels(next); exitSelect();
+  }, [parcels, selected, exitSelect]);
   const shown = sortParcels(parcels).filter((p) => filter === "All" || STATUS_LABEL[p.status] === filter);
   const inTransit = parcels.filter((p) => p.status === "shipped" || p.status === "ordered").length;
   const outToday = parcels.filter((p) => p.status === "out_for_delivery").length;
@@ -151,8 +182,73 @@ export default function Home() {
               ))}
             </View>
 
+            <View style={s.quick}>
+              {([["Import", "download-outline", "/import"],
+                 ["Scan", "barcode-outline", "/scan"],
+                 ["Shipping", "cube-outline", "/shipping"],
+                 ["Estimator", "calculator-outline", "/estimate"],
+                 ["Delivery", "bicycle-outline", "/delivery"],
+                 ["Family", "people-outline", "/family"]] as const).map(([label, icon, href]) => (
+                <Link key={href} href={href as never} asChild>
+                  <Pressable accessibilityRole="button" accessibilityLabel={label}
+                    style={({ pressed }) => [s.quickItem, pressed && s.pressed]}>
+                    <Ionicons name={icon} size={21} color={colors.accentIcon} />
+                    <Text style={s.quickT} numberOfLines={1}>{label}</Text>
+                  </Pressable>
+                </Link>
+              ))}
+            </View>
+
+            {parcels.length > 0 && (
+              <View style={s.selectBar}>
+                {selectMode ? (<>
+                  <Text style={s.selectT}>{selected.size} selected</Text>
+                  <Pressable accessibilityRole="button" accessibilityLabel="Select all"
+                    onPress={() => setSelected(new Set(shown.map((x) => x.id)))}
+                    style={({ pressed }) => [s.selectBtn, pressed && s.pressed]}>
+                    <Text style={s.selectBtnT}>Select all</Text>
+                  </Pressable>
+                  <Pressable accessibilityRole="button" accessibilityLabel="Clear selection"
+                    onPress={() => setSelected(new Set())}
+                    style={({ pressed }) => [s.selectBtn, pressed && s.pressed]}>
+                    <Text style={s.selectBtnT}>Clear</Text>
+                  </Pressable>
+                  <Pressable accessibilityRole="button" accessibilityLabel="Done selecting"
+                    onPress={exitSelect}
+                    style={({ pressed }) => [s.selectBtn, pressed && s.pressed]}>
+                    <Text style={s.selectBtnT}>Done</Text>
+                  </Pressable>
+                </>) : (<>
+                  <Text style={s.selectT}>Parcels</Text>
+                  <Pressable accessibilityRole="button" accessibilityLabel="Select parcels"
+                    onPress={() => setSelectMode(true)}
+                    style={({ pressed }) => [s.selectBtn, pressed && s.pressed]}>
+                    <Ionicons name="checkmark-circle-outline" size={16} color={colors.accentIcon} />
+                    <Text style={s.selectBtnT}>Select</Text>
+                  </Pressable>
+                </>)}
+              </View>
+            )}
+            {selectMode && selected.size > 0 && (
+              <View style={s.bulkBar}>
+                {([["Delivered", "checkmark-done-outline", "delivered"],
+                   ["Share", "share-social-outline", "share"],
+                   ["Delete", "trash-outline", "delete"]] as const).map(([label, icon, action]) => (
+                  <Pressable key={action} accessibilityRole="button"
+                    accessibilityLabel={`${label} selected parcels`}
+                    onPress={() => bulk(action)}
+                    style={({ pressed }) => [s.bulkBtn, pressed && s.pressed]}>
+                    <Ionicons name={icon} size={17}
+                      color={action === "delete" ? colors.danger : colors.accentIcon} />
+                    <Text style={[s.selectBtnT,
+                      action === "delete" && { color: colors.danger }]}>{label}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            )}
+
             {codParcels(parcels).length > 0 && (
-              <Link href="/tools" asChild>
+              <Link href="/delivery" asChild>
                 <Pressable accessibilityRole="button" accessibilityLabel="COD reminder"
                   style={({ pressed }) => [s.codBanner, pressed && s.pressed]}>
                   <Ionicons name="cash-outline" size={20} color={colors.onAccent} />
@@ -189,27 +285,20 @@ export default function Home() {
         )}
         renderItem={({ item: p }) => (
           <ParcelCard p={p} s={s} colors={colors} scheme={scheme}
-            aiAgg={aiAgg} onPress={openParcel} onMenu={parcelMenu} />
+            aiAgg={aiAgg} selectMode={selectMode} checked={selected.has(p.id)}
+            onPress={selectMode ? () => toggleSelect(p.id) : openParcel}
+            onMenu={selectMode ? () => toggleSelect(p.id) : parcelMenu} />
         )}
       />
-      <View style={[s.actions, { bottom: insets.bottom + 16, left: layout.pagePadding, right: layout.pagePadding }]}>
-        <Link href="/add" asChild>
-          <Pressable style={({ pressed }) => [s.btn, pressed && s.pressed]}
-            accessibilityRole="button" accessibilityLabel="Add parcel">
-            <Ionicons name="add" size={20} color={colors.onAccent} />
-            <Text style={s.btnT}>Add parcel</Text>
-          </Pressable>
-        </Link>
-      </View>
     </View>
   );
 }
 
 
 type Styles = ReturnType<typeof makeStyles>;
-const ParcelCard = memo(function ParcelCard({ p, s, colors, scheme, aiAgg, onPress, onMenu }: {
+const ParcelCard = memo(function ParcelCard({ p, s, colors, scheme, aiAgg, onPress, onMenu, selectMode, checked }: {
   p: Parcel; s: Styles; colors: ThemeColors; scheme: "light" | "dark";
-  aiAgg: AiAggregates;
+  aiAgg: AiAggregates; selectMode?: boolean; checked?: boolean;
   onPress: (p: Parcel) => void; onMenu: (p: Parcel) => void;
 }) {
   const origin = findCity(p.originCity), dest = findCity(p.destinationCity);
@@ -219,8 +308,13 @@ const ParcelCard = memo(function ParcelCard({ p, s, colors, scheme, aiAgg, onPre
   return (
     <Pressable onPress={() => onPress(p)} onLongPress={() => onMenu(p)}
       accessibilityRole="button" accessibilityLabel={`${p.item}, ${STATUS_LABEL[p.status]}, ${etaFor(p)}`}
-      style={({ pressed }) => [s.card, pressed && s.cardPressed]}>
+      accessibilityState={selectMode ? { checked: !!checked } : undefined}
+      style={({ pressed }) => [s.card, checked && { borderColor: colors.accent, borderWidth: 2 },
+        pressed && s.cardPressed]}>
       <View style={s.cardTop}>
+        {selectMode && (
+          <Ionicons name={checked ? "checkmark-circle" : "ellipse-outline"}
+            size={26} color={checked ? colors.accentIcon : colors.placeholder} />)}
         {p.productImageUrl ? (
           <Image source={{ uri: p.productImageUrl, cache: "force-cache" }}
             style={s.thumb} resizeMode="cover" resizeMethod="resize" fadeDuration={0} />
@@ -265,6 +359,21 @@ function makeStyles(c: ThemeColors) { return StyleSheet.create({
   statN: { color: c.text, fontSize: 20, fontWeight: "800" },
   statL: { color: c.textMuted, fontSize: 12, fontWeight: "600" },
   filterScroll: { marginBottom: 4 },
+  quick: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 14 },
+  quickItem: { flexGrow: 1, flexBasis: "30%", minHeight: 64, backgroundColor: c.surface,
+    borderWidth: 1, borderColor: c.border, borderRadius: 16,
+    alignItems: "center", justifyContent: "center", gap: 5, paddingVertical: 10 },
+  quickT: { color: c.text, fontSize: 12.5, fontWeight: "700" },
+  selectBar: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 10 },
+  selectT: { flex: 1, color: c.text, fontSize: 16, fontWeight: "800" },
+  selectBtn: { flexDirection: "row", alignItems: "center", gap: 5,
+    backgroundColor: c.surface, borderWidth: 1, borderColor: c.border,
+    borderRadius: 999, paddingHorizontal: 13, minHeight: 40, justifyContent: "center" },
+  selectBtnT: { color: c.text, fontSize: 13, fontWeight: "700" },
+  bulkBar: { flexDirection: "row", gap: 8, marginBottom: 12 },
+  bulkBtn: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center",
+    gap: 6, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border,
+    borderRadius: 14, minHeight: 46 },
   codBanner: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: c.accent,
     borderRadius: 16, paddingHorizontal: 16, paddingVertical: 13, marginBottom: 12 },
   codT: { flex: 1, color: c.onAccent, fontWeight: "800", fontSize: 14 },

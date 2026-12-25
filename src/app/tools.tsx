@@ -17,7 +17,18 @@ import { Btn, Chip, FadeIn, Field, pageStyle, Row, Section } from "@/components/
 import { Alert } from "@/lib/alert";
 import { shippingEstimate } from "@/lib/backend";
 
-export default function Tools() {
+export type FeatureArea = "shipping" | "family" | "delivery" | "utilities";
+const AREA_SECTIONS: Record<FeatureArea, number[]> = {
+  delivery: [1, 4, 5, 6], family: [2, 3, 7],
+  shipping: [9, 10], utilities: [8, 11, 12, 13],
+};
+const AREA_COPY: Record<FeatureArea, [string, string]> = {
+  shipping: ["Shipping", "Live rates, compare couriers, pincode serviceability and pickup drafts."],
+  family: ["Family & sharing", "Share tracking links, household members and saved addresses."],
+  delivery: ["Delivery", "COD reminders, delivery calendar, price watch, returns and courier ratings."],
+  utilities: ["Utilities", "OTP vault, language, widget preview and Premium."],
+};
+export default function Tools({ area = "utilities" }: { area?: FeatureArea }) {
   const { colors } = useTheme();
   const pg = useMemo(() => pageStyle(colors), [colors]);
   const s = useMemo(() => makeStyles(colors), [colors]);
@@ -93,14 +104,16 @@ export default function Tools() {
     } catch (e) { setMsg(e instanceof Error ? e.message : "Check places."); }
   }
 
-  const wrap = (node: React.ReactNode, i = 0) => <FadeIn delay={i * 40}>{node}</FadeIn>;
+  const wrap = (node: React.ReactNode, i = 0) =>
+    AREA_SECTIONS[area].includes(i)
+      ? <FadeIn key={i} delay={i * 40}>{node}</FadeIn> : null;
 
   return (
     <ScrollView style={pg.wrap} contentContainerStyle={pg.content}
       keyboardShouldPersistTaps="handled">
       <FadeIn>
-        <Text style={pg.h1}>{t("tools", lang)}</Text>
-        <Text style={pg.muted}>{t("everyParcel", lang)} Sharing, family, COD, returns, calendar, ratings, addresses, OTP vault, pincode, pickup, compare, widgets, Premium.</Text>
+        <Text style={pg.h1}>{AREA_COPY[area][0]}</Text>
+        <Text style={pg.muted}>{AREA_COPY[area][1]}</Text>
         {!!msg && <Text style={[pg.body, { marginTop: 8 }]} accessibilityLiveRegion="polite">{msg}</Text>}
       </FadeIn>
 

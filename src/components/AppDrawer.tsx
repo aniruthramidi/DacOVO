@@ -35,16 +35,23 @@ const hb = StyleSheet.create({ btn: { width: 44, height: 44, alignItems: "center
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
 interface Item { label: string; sub?: string; icon: IconName; href: string }
 
-const ITEMS: Item[] = [
-  { label: "Home", icon: "home-outline", href: "/" },
-  { label: "Add parcel", icon: "add-circle-outline", href: "/add" },
-  { label: "Scan barcode", sub: "Barcode / QR tracking ID", icon: "barcode-outline", href: "/scan" },
-  { label: "Shipping estimator", sub: "Estimate courier cost", icon: "calculator-outline", href: "/estimate" },
-  { label: "Import", sub: "WhatsApp / SMS / screenshot / voice / scam check", icon: "download-outline", href: "/import" },
-  { label: "Tools", sub: "Family · COD · returns · calendar · OTP · Premium", icon: "construct-outline", href: "/tools" },
-  { label: "Connect Gmail", sub: "Account linking · review orders from email", icon: "mail-outline", href: "/gmail" },
-  { label: "Account", sub: "Sign in / sign up / guest", icon: "person-circle-outline", href: "/account" },
-  { label: "Settings", sub: "Appearance & parcels", icon: "settings-outline", href: "/settings" },
+const GROUPS: { title: string; items: Item[] }[] = [
+  { title: "Home — daily", items: [
+    { label: "Home", sub: "Tracking", icon: "home-outline", href: "/" },
+    { label: "Add parcel", icon: "add-circle-outline", href: "/add" },
+    { label: "Scan barcode", sub: "Barcode / QR tracking ID", icon: "barcode-outline", href: "/scan" },
+    { label: "Import", sub: "WhatsApp / SMS / screenshot / voice / scam check", icon: "download-outline", href: "/import" },
+    { label: "Connect Gmail", sub: "Review orders from email", icon: "mail-outline", href: "/gmail" },
+    { label: "Shipping", sub: "Compare · pickup · pincode", icon: "cube-outline", href: "/shipping" },
+    { label: "Shipping estimator", sub: "Live rates pincode → pincode", icon: "calculator-outline", href: "/estimate" },
+    { label: "Delivery", sub: "COD · calendar · returns · ratings", icon: "bicycle-outline", href: "/delivery" },
+  ]},
+  { title: "Account", items: [
+    { label: "Account", sub: "Profile · sign in / guest", icon: "person-circle-outline", href: "/account" },
+    { label: "Family & sharing", sub: "Members · share links · addresses", icon: "people-outline", href: "/family" },
+    { label: "Utilities", sub: "OTP vault · language · widget · Premium", icon: "construct-outline", href: "/tools" },
+    { label: "Settings", sub: "Appearance & parcels", icon: "settings-outline", href: "/settings" },
+  ]},
 ];
 
 export function DrawerProvider({ children }: { children: ReactNode }) {
@@ -107,8 +114,10 @@ export function DrawerProvider({ children }: { children: ReactNode }) {
               </View>
 
               <ScrollView showsVerticalScrollIndicator={false} style={{ flexShrink: 1 }}>
-              <View style={s.items}>
-                {ITEMS.map((item) => {
+              {GROUPS.map((group) => (
+              <View key={group.title} style={[s.items, { marginBottom: 16 }]}>
+                <Text style={s.groupTitle}>{group.title}</Text>
+                {group.items.map((item) => {
                   const active = pathname === item.href;
                   return (
                     <Pressable key={item.href} onPress={() => go(item.href)}
@@ -125,6 +134,7 @@ export function DrawerProvider({ children }: { children: ReactNode }) {
                   );
                 })}
               </View>
+              ))}
 
               <View style={s.items}>
                 <Text style={[s.about, { paddingHorizontal: 12 }]}>Support</Text>
@@ -184,6 +194,9 @@ function makeStyles(c: ThemeColors) {
     appName: { color: c.text, fontSize: 22, fontWeight: "800" },
     appSub: { color: c.textMuted, fontSize: 12, marginTop: 1 },
     items: { gap: 4 },
+    groupTitle: { color: c.textMuted, fontSize: 12, fontWeight: "800",
+      letterSpacing: 0.8, textTransform: "uppercase",
+      paddingHorizontal: 12, marginBottom: 6, marginTop: 4 },
     item: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 52, paddingVertical: 10,
       paddingHorizontal: 12, borderRadius: 14 },
     itemActive: { backgroundColor: c.surfaceAlt },

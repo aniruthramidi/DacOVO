@@ -7,6 +7,12 @@ All notable changes to Dacovo are listed here, newest first.
 All 20 roadmap features are now in the app (estimator + scan landed in
 v1.2.0; the remaining 18 below), plus accounts and a UI pass.
 
+- **Navigation** — bottom dock (Home · Import · Add center, long-press
+  Scan · Shipping · Account), account avatar top-right, features split
+  into Home (tracking/import/shipping/delivery) and Account
+  (profile/family/addresses/Premium/settings/utilities); Home quick
+  actions and parcel multi-select (Select → Select all → bulk
+  delivered/share/delete). Tools is now small Utilities only.
 - **Live Shiprocket rates** — estimator, compare, pickup draft and
   pincode serviceability use Shiprocket serviceability when both
   pincodes are given and `SHIPROCKET_EMAIL`/`SHIPROCKET_PASSWORD` are

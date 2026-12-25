@@ -3,6 +3,8 @@ import { Stack, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { ThemeProvider, useTheme } from "@/lib/theme";
 import { DrawerProvider, HamburgerButton } from "@/components/AppDrawer";
+import { AccountButton } from "@/components/AccountButton";
+import { Dock } from "@/components/Dock";
 // Importing refresh registers the hourly background task at top level.
 import { initNotifications, startForegroundScheduler } from "@/lib/refresh";
 
@@ -27,6 +29,7 @@ function ThemedStack() {
         contentStyle: { backgroundColor: colors.bg },
         animation: "slide_from_right",
         animationDuration: 220,
+        headerRight: () => <AccountButton />,
       }}>
         <Stack.Screen name="index" options={{
           title: "Dacovo",
@@ -39,9 +42,12 @@ function ThemedStack() {
         <Stack.Screen name="gmail" options={{ title: "Connect Gmail" }} />
         <Stack.Screen name="settings" options={{ title: "Settings" }} />
         <Stack.Screen name="import" options={{ title: "Import parcels" }} />
-        <Stack.Screen name="tools" options={{ title: "Tools" }} />
-        <Stack.Screen name="account" options={{ title: "Account" }} />
-        <Stack.Screen name="share" options={{ title: "Shared parcel" }} />
+        <Stack.Screen name="tools" options={{ title: "Utilities" }} />
+        <Stack.Screen name="shipping" options={{ title: "Shipping" }} />
+        <Stack.Screen name="family" options={{ title: "Family & sharing" }} />
+        <Stack.Screen name="delivery" options={{ title: "Delivery" }} />
+        <Stack.Screen name="account" options={{ title: "Account", headerRight: () => null }} />
+        <Stack.Screen name="share" options={{ title: "Shared parcel", headerRight: () => null }} />
         <Stack.Screen name="legal" options={{ title: "Privacy & terms" }} />
       </Stack>
     </>
@@ -53,6 +59,7 @@ export default function Layout() {
     <ThemeProvider>
       <DrawerProvider>
         <ThemedStack />
+        <Dock />
       </DrawerProvider>
     </ThemeProvider>
   );

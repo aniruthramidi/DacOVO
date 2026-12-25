@@ -419,6 +419,16 @@ check("telegram support, no whatsapp support, about under account", () => {
     assert.ok(!src.includes('"1.0.0"') && !src.includes('"1.3.0"'),
       `${f} no stale hardcoded version`);
   }
+  const home = read("src/app/index.tsx");
+  assert.ok(home.includes("backgroundColor: c.solidSurface"),
+    "parcel sheet opaque solid, no glass");
+  assert.ok(home.includes("paddingBottom: 112") &&
+    home.includes("zIndex: 100"), "sheet above dock, Cancel clear");
+  assert.ok((home.match(/userSelect: "none"/g) || []).length >= 6 &&
+    home.includes("WebkitTouchCallout"),
+    "no text selection/callout in sheet + cards");
+  assert.ok(read("src/lib/theme.tsx").includes("solidSurface"),
+    "opaque solidSurface theme colour");
   for (const f of ["README.md", "docs/STORE_LISTING.md",
       "docs/PRIVACY_POLICY.md", "docs/TERMS.md", "public/privacy.html",
       "public/terms.html"]) {

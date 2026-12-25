@@ -50,7 +50,7 @@ export function accentOption(name: AccentName): AccentOption {
 /** One spacing scale everywhere (4pt grid) — cross-checked screens. */
 export const SPACING = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, page: 20, card: 16, radius: 18 } as const;
 export interface ThemeColors {
-  bg: string; surface: string; surfaceAlt: string;
+  bg: string; surface: string; surfaceAlt: string; solidSurface: string;
   border: string; borderStrong: string;
   text: string; textSecondary: string; textMuted: string; placeholder: string;
   accent: string; accentIcon: string; onAccent: string;
@@ -86,7 +86,7 @@ function buildColors(preference: ThemePreference, scheme: ColorScheme,
 function buildBaseColors(preference: ThemePreference, scheme: ColorScheme,
     a: AccentOption): ThemeColors {
   if (preference === "amoled") return {
-    bg: "#000000", surface: "#000000", surfaceAlt: "#0A0A0A",
+    bg: "#000000", surface: "#000000", surfaceAlt: "#0A0A0A", solidSurface: "#0A0A0A",
     border: "#1F1F1F", borderStrong: a.accent,
     text: "#FFFFFF", textSecondary: "#E0E0E0", textMuted: "#9E9E9E", placeholder: "#8A8A8A",
     accent: a.accent, accentIcon: a.accent, onAccent: a.onAccent,
@@ -95,7 +95,7 @@ function buildBaseColors(preference: ThemePreference, scheme: ColorScheme,
     overlay: "rgba(0,0,0,0.7)", heroGradient: [a.heroDark, "#000000", "#000000"],
   };
   if (scheme === "dark") return {
-    bg: "#050505", surface: "#0D0D0D", surfaceAlt: "#111111",
+    bg: "#050505", surface: "#0D0D0D", surfaceAlt: "#111111", solidSurface: "#14181C",
     border: "#262626", borderStrong: "#404040",
     text: "#FFFFFF", textSecondary: "#E0E0E0", textMuted: "#9E9E9E", placeholder: "#8A8A8A",
     accent: a.accent, accentIcon: a.accent, onAccent: a.onAccent,
@@ -104,7 +104,7 @@ function buildBaseColors(preference: ThemePreference, scheme: ColorScheme,
     overlay: "rgba(0,0,0,0.6)", heroGradient: [a.heroDark, "#0D0D0D", "#050505"],
   };
   return {
-    bg: "#FFFFFF", surface: "#FFFFFF", surfaceAlt: "#F5F5F5",
+    bg: "#FFFFFF", surface: "#FFFFFF", surfaceAlt: "#F5F5F5", solidSurface: "#FFFFFF",
     border: "#E0E0E0", borderStrong: "#BDBDBD",
     text: "#000000", textSecondary: "#212121", textMuted: "#616161", placeholder: "#757575",
     // White/monochrome flips to a black accent (white text) on light.

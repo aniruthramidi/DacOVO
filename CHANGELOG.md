@@ -4,6 +4,9 @@ All notable changes to Dacovo are listed here, newest first.
 
 ## v1.4.0 — Unreleased (PWA testing)
 
+- **Parcel menu sheet** — opaque solid (no liquid glass), floats above
+  the dock so Cancel is never overlapped, and text selection /
+  long-press callout disabled in the sheet and on parcel cards.
 - **About version fixed** — About/drawer/Settings now read the version
   from app.json config (v1.4.0) instead of web Constants, which
   reported the Expo default 1.0.0 live.

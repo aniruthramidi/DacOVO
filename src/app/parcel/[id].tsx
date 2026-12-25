@@ -1,16 +1,52 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert } from "@/lib/alert";
-import { Animated, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Animated, Image, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { applyShip24, blockTrackingIds, etaFor, loadParcels, markDelivered, Parcel,
-  routeSummary, saveParcels, statusColor, STATUS_LABEL, STATUS_PROGRESS,
+  saveParcels, statusColor, STATUS_LABEL, STATUS_PROGRESS,
   undoManualDelivered } from "@/lib/parcels";
 import { NOT_CONFIGURED_MSG, trackingRefresh } from "@/lib/backend";
 import { distanceKm, findCity } from "@/lib/cities";
 import { predictDelivery, type AiAggregates } from "@/lib/tracklyAi";
 import { learnAndLoadAggregates } from "@/lib/tracklyAiStore";
 import { ThemeColors, useTheme } from "@/lib/theme";
+import ParcelMap from "@/components/ParcelMap";
+
+
+/** Plain-language headline for where the parcel is right now. */
+function headline(p: Parcel, currentCity?: string): string {
+  if (p.status === "delivered") return "Delivered";
+  if (p.status === "out_for_delivery") return "Out for delivery today";
+  if (p.status === "exception") return "Needs attention";
+  if (p.status === "ordered") return "Order placed — waiting for pickup";
+  return currentCity ? `On its way · in ${currentCity}` : "On its way";
+}
+
+function relativeAgo(iso?: string): string | null {
+  if (!iso) return null;
+  const then = new Date(iso).getTime();
+  if (Number.isNaN(then)) return null;
+  const mins = Math.max(0, Math.round((Date.now() - then) / 60000));
+  if (mins < 2) return "just now";
+  if (mins < 60) return `${mins} min ago`;
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return `${hours} hr ago`;
+  const days = Math.round(hours / 24);
+  return days === 1 ? "1 day ago" : `${days} days ago`;
+}
+
+/** Days since the first courier scan (or shipping email). */
+function transitDays(p: Parcel): number | null {
+  const first = p.routePoints?.find((pt) => pt.datetime)?.datetime
+    ?? p.emailDate;
+  if (!first) return null;
+  const then = new Date(first).getTime();
+  if (Number.isNaN(then)) return null;
+  return Math.max(0, Math.floor((Date.now() - then) / 86400000));
+}
+
+const STAGES = ["Ordered", "Shipped", "Out for delivery", "Delivered"];
 
 export default function Detail() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -94,6 +130,25 @@ export default function Detail() {
           router.back();
         } }]);
   }
+
+  async function shareParcel() {
+    if (!p) return;
+    const text = `${p.item} — ${STATUS_LABEL[p.status]}`
+      + `${current ? ` · in ${current.name}` : ""}\n`
+      + `${p.courier} tracking ${p.trackingId}\nTracked with Xkargo`;
+    try {
+      if (Platform.OS === "web" && typeof navigator !== "undefined"
+          && navigator.share) {
+        await navigator.share({ title: "Xkargo parcel", text });
+      } else if (Platform.OS === "web" && typeof navigator !== "undefined"
+          && navigator.clipboard) {
+        await navigator.clipboard.writeText(text);
+        setLiveMsg("Tracking details copied.");
+      } else {
+        await Share.share({ message: text });
+      }
+    } catch { /* user cancelled the share sheet */ }
+  }
   // Stored parcels may have live events but no parsed cities (facility
   // strings like "Mumbai_Nerul_C (Maharashtra)") — derive for display.
   const eventCities = (p.liveEvents ?? [])
@@ -107,6 +162,24 @@ export default function Detail() {
     ? distanceKm(origin, dest) : null;
   const display: Parcel = { ...p, originCity: origin?.name ?? p.originCity,
     currentCity: current?.name ?? p.currentCity };
+
+  // Map stops: courier scan cities in order; fall back to the cities we
+  // know so the map still shows where the parcel is.
+  const mapPoints = p.routePoints?.length ? p.routePoints
+    : [origin, current].filter(Boolean)
+        .filter((c, i, arr) => arr.findIndex((x) => x!.name === c!.name) === i)
+        .map((c) => ({ city: c!.name, lat: c!.lat, lng: c!.lng }));
+  // Scan timeline, newest first: full courier events when we have them,
+  // otherwise the route stops.
+  const scanTimeline = p.liveEvents?.length
+    ? p.liveEvents.map((e) => ({ title: e.status, detail: e.detail }))
+    : [...(p.routePoints ?? [])].reverse().map((pt) => ({
+        title: pt.status ?? pt.city,
+        detail: [pt.location ?? pt.city, pt.datetime
+          ? new Date(pt.datetime).toLocaleString("en-IN",
+              { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })
+          : null].filter(Boolean).join(" · "),
+      }));
   return (
     <ScrollView style={s.wrap} contentContainerStyle={{ padding: 20, paddingBottom: 64, width: "100%", maxWidth: 820, alignSelf: "center" }}>
       <View style={s.headerRow}>
@@ -116,54 +189,109 @@ export default function Detail() {
         )}
         <View style={{ flex: 1 }}>
           <Text style={s.item}>{p.item}</Text>
-          <Text style={s.sub}>{p.courier} · {p.trackingId}</Text>
           {!!p.store && <Text style={s.storeLine}>{p.store}
             {p.orderId ? ` · Order #${p.orderId}` : ""}</Text>}
         </View>
+        <Pressable onPress={shareParcel} accessibilityRole="button"
+          accessibilityLabel="Share tracking details"
+          style={({ pressed }) => [s.shareBtn, pressed && { opacity: 0.7 }]}>
+          <Ionicons name="share-outline" size={20} color={colors.text} />
+        </Pressable>
       </View>
-      <View style={s.statusRow}>
-        <Text style={[s.status, { color: statusColor(p.status, scheme, colors.accent, colors.accentIcon) }]}>{STATUS_LABEL[p.status]}</Text>
-        <Text style={s.eta}><Ionicons name="time-outline" size={14} color={colors.textMuted} /> {etaFor(display)}</Text>
-      </View>
+
+      <Text style={s.headline}>{headline(p, current?.name)}</Text>
+      {!!p.liveEvents?.[0]?.status && p.status !== "delivered" && (
+        <Text style={s.sub}>{p.liveEvents[0].status}</Text>
+      )}
       <View style={s.track}>
         <Animated.View style={[s.fill, { backgroundColor: statusColor(p.status, scheme, colors.accent, colors.accentIcon),
           transform: [{ scaleX: anim }] }]} />
       </View>
-
-      <View style={s.routeCard}>
-        <Ionicons name="navigate-outline" size={20} color={colors.accentIcon} />
-        <View style={{ flex: 1 }}>
-          <Text style={s.routeT}>{routeSummary(display) ?? "Route updating from courier"}</Text>
-          <Text style={s.sub}>Origin: {origin?.name ?? "updating from courier"}</Text>
-          <Text style={s.sub}>
-            {current ? `Currently in ${current.name}` : "Current city: updating from courier"}
-            {km ? ` · ${km} km total` : ""}
-          </Text>
-          <Text style={s.sub}>Destination: {dest?.name ?? p.destinationCity ?? "courier will update"}</Text>
-        </View>
+      <View style={s.stageRow}>
+        {STAGES.map((stage, i) => {
+          const reached = STATUS_PROGRESS[p.status] >= [0.15, 0.5, 0.85, 1][i];
+          return (
+            <Text key={stage} numberOfLines={1}
+              style={[s.stage, reached && s.stageOn,
+              { textAlign: i === 0 ? "left"
+                : i === STAGES.length - 1 ? "right" : "center" }]}>
+              {stage}
+            </Text>
+          );
+        })}
       </View>
 
-      {!!p.routePoints?.length && (
+      <Text style={s.routeLine}>
+        {origin?.name ?? "Origin updating"}
+        <Text style={{ color: colors.accentIcon }}>{"  →  "}</Text>
+        {dest?.name ?? p.destinationCity ?? "destination updating"}
+      </Text>
+      <Text style={s.sub}>
+        <Ionicons name="time-outline" size={14} color={colors.textMuted} />
+        {" "}{etaFor(display)}{km ? ` · ${km} km route` : ""}
+      </Text>
+
+      {!!mapPoints.length && (
         <>
-          <Text style={s.section}>Route</Text>
+          <ParcelMap points={mapPoints} destination={dest}
+            delivered={p.status === "delivered"} />
+          <Text style={s.mapCaption}>
+            {current
+              ? `Last scanned in ${current.name}. City-level location from courier scans — not live GPS. The map moves when the courier scans it next.`
+              : "City-level route from courier scans — not live GPS."}
+          </Text>
+        </>
+      )}
+
+      {(() => {
+        const days = transitDays(p);
+        const ago = relativeAgo(p.liveUpdatedAt);
+        if (days === null && !ago) return null;
+        return (
+          <Text style={s.transitLine}>
+            <Ionicons name="cube-outline" size={15} color={colors.textMuted} />
+            {" "}{[
+              days === null ? null
+                : days === 0 ? "Shipped today"
+                : `In transit ${days} ${days === 1 ? "day" : "days"}`,
+              ago ? `Updated ${ago}` : null,
+            ].filter(Boolean).join(" · ")}
+          </Text>
+        );
+      })()}
+
+      <View style={s.card}>
+        {([
+          ["Tracking ID", p.trackingId],
+          ["Carrier", p.courier],
+          ["Origin", origin?.name],
+          ["Currently in", current?.name],
+          ["Destination", dest?.name ?? p.destinationCity],
+        ] as [string, string | undefined][]).filter(([, v]) => !!v)
+          .map(([label, value], i, rows) => (
+            <View key={label} style={[s.detailRow,
+              i < rows.length - 1 && s.detailRowBorder]}>
+              <Text style={s.detailLabel}>{label}</Text>
+              <Text style={s.detailValue}>{value}</Text>
+            </View>
+          ))}
+      </View>
+
+      {!!scanTimeline.length && (
+        <>
+          <Text style={s.section}>Tracking updates</Text>
           <View style={s.card}>
-            {p.routePoints.map((pt, i) => (
-              <View key={`${pt.city}-${i}`} style={s.step}>
-                <View style={[s.dot, s.dotOn]}>
-                  <Ionicons name={i === p.routePoints!.length - 1 ? "location" : "checkmark"}
-                    size={10} color={colors.onAccent} />
+            {scanTimeline.map((e, i) => (
+              <View key={`${e.title}-${i}`} style={s.step}>
+                <View style={[s.dot, i === 0 && s.dotOn]}>
+                  {i === 0 && <Ionicons name="location" size={10}
+                    color={colors.onAccent} />}
                 </View>
-                {i < p.routePoints!.length - 1 && <View style={[s.line, s.lineOn]} />}
-                <View style={{ flex: 1, paddingBottom: 22 }}>
-                  <Text style={s.stepT}>{pt.city}
-                    {i === 0 ? " · Shipment created" : ""}
-                    {i === p.routePoints!.length - 1 && p.status !== "delivered" ? " · Current" : ""}</Text>
-                  {!!(pt.status || pt.datetime) && (
-                    <Text style={s.sub}>{[pt.status, pt.datetime
-                      ? new Date(pt.datetime).toLocaleString("en-IN",
-                          { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })
-                      : null].filter(Boolean).join(" · ")}</Text>
-                  )}
+                {i < scanTimeline.length - 1
+                  && <View style={[s.line, i === 0 && s.lineOn]} />}
+                <View style={{ flex: 1, paddingBottom: i < scanTimeline.length - 1 ? 22 : 0 }}>
+                  <Text style={[s.stepT, i > 0 && s.dim]}>{e.title}</Text>
+                  {!!e.detail && <Text style={s.sub}>{e.detail}</Text>}
                 </View>
               </View>))}
           </View>
@@ -197,32 +325,6 @@ export default function Detail() {
         <Text style={s.refreshT}>{refreshing ? "Refreshing…" : "Refresh live status"}</Text>
       </Pressable>
       {!!liveMsg && <Text style={s.note} accessibilityLiveRegion="polite">{liveMsg}</Text>}
-      {!!p.liveEvents?.length && (
-        <>
-          <Text style={s.section}>Live updates</Text>
-          <View style={s.card}>
-            {p.liveEvents.map((e, i) => (
-              <View key={`${e.status}-${i}`} style={{ paddingBottom: i < p.liveEvents!.length - 1 ? 16 : 0 }}>
-                <Text style={s.stepT}>{e.status}</Text>
-                {!!e.detail && <Text style={s.sub}>{e.detail}</Text>}
-              </View>))}
-          </View>
-        </>
-      )}
-      <Text style={s.section}>Journey</Text>
-      <View style={s.card}>
-        {p.timeline.map((t, i) => (
-          <View key={t.label} style={s.step}>
-            <View style={[s.dot, t.done && s.dotOn]}>
-              {t.done && <Ionicons name="checkmark" size={10} color={colors.onAccent} />}
-            </View>
-            {i < p.timeline.length - 1 && <View style={[s.line, t.done && s.lineOn]} />}
-            <View style={{ flex: 1, paddingBottom: 26 }}>
-              <Text style={[s.stepT, !t.done && s.dim]}>{t.label}</Text>
-              <Text style={s.sub}>{t.detail}</Text>
-            </View>
-          </View>))}
-      </View>
       <View style={s.actions}>
         {p.status !== "delivered" || p.manualDelivered ? (
           <Pressable style={({ pressed }) => [s.deliveredBtn, pressed && { opacity: 0.7 }]}
@@ -258,8 +360,6 @@ function OrderDetails({ parcel: p, styles: s, colors }: {
     ["Order amount", p.amount],
     ["Cash on delivery", p.codAmount ? `${p.codAmount} to pay at delivery` : undefined],
     ["Expected delivery", p.expectedDelivery],
-    ["Courier", p.courier],
-    ["Tracking ID", p.trackingId],
     ["From email", p.emailSubject],
     ["Email received", emailWhen && !emailWhen.includes("Invalid") ? emailWhen : p.emailDate],
   ];
@@ -304,7 +404,18 @@ function makeStyles(c: ThemeColors) { return StyleSheet.create({
   detailLabel: { color: c.textMuted, fontWeight: "600", width: 128 },
   detailValue: { color: c.text, fontWeight: "700", flex: 1 },
   sub: { color: c.textMuted, marginTop: 4 },
-  statusRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 16 },
+  shareBtn: { width: 42, height: 42, borderRadius: 14, borderWidth: 1,
+    borderColor: c.border, backgroundColor: c.surface, alignItems: "center",
+    justifyContent: "center" },
+  headline: { color: c.text, fontSize: 27, fontWeight: "800", marginTop: 22,
+    lineHeight: 33 },
+  stageRow: { flexDirection: "row", justifyContent: "space-between", marginTop: 8 },
+  stage: { color: c.placeholder, fontSize: 11, fontWeight: "700", flex: 1 },
+  stageOn: { color: c.textMuted },
+  routeLine: { color: c.text, fontSize: 17, fontWeight: "800", marginTop: 18 },
+  mapCaption: { color: c.textMuted, marginTop: 10, lineHeight: 19, fontSize: 13 },
+  transitLine: { color: c.textMuted, fontWeight: "600", marginTop: 16,
+    marginBottom: 16 },
   status: { fontWeight: "800", fontSize: 17 }, eta: { color: c.textMuted, fontWeight: "600" },
   track: { height: 8, borderRadius: 4, backgroundColor: c.track, overflow: "hidden", marginTop: 12 },
   fill: { height: "100%", width: "100%", borderRadius: 4, transformOrigin: "0% 50%" },
@@ -312,7 +423,7 @@ function makeStyles(c: ThemeColors) { return StyleSheet.create({
     borderWidth: 1, borderColor: c.border, borderRadius: 18, padding: 16, marginTop: 20 },
   routeT: { color: c.text, fontWeight: "800", fontSize: 16 },
   section: { color: c.text, fontWeight: "800", fontSize: 18, marginTop: 24, marginBottom: 12 },
-  card: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderRadius: 20, padding: 20 },
+  card: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderRadius: 20, padding: 20, marginTop: 4 },
   step: { flexDirection: "row", gap: 14 },
   dot: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: c.borderStrong,
     alignItems: "center", justifyContent: "center", marginTop: 1, zIndex: 1, backgroundColor: c.surface },

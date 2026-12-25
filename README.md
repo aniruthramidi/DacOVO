@@ -12,8 +12,10 @@
 ## Features
 
 - 📦 **Live tracking** — Delhivery, Blue Dart, DTDC, Ekart, India Post, Amazon,
-  Flipkart, Xpressbees, Shadowfax and more, with status timeline and route
-  (origin → current city → destination).
+  Flipkart, Xpressbees, Shadowfax and more, with a clear status headline,
+  progress bar, scan timeline, and a movement map on the parcel page
+  (origin → each scan city → current city → destination, city-level,
+  OpenStreetMap — no API key). The map moves as new courier scans arrive.
 - 📧 **Gmail auto-import** — finds shipping emails and asks before adding
   anything. No random orders, no flooding.
 - 🔔 **Hourly updates** — checks couriers every hour and notifies you only

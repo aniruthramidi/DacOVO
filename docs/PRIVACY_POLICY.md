@@ -15,7 +15,7 @@ Data we process
 • Xkargo AI delivery estimates are computed on your device from courier, route, scan timing, and aggregates learned locally from your own delivered parcels (counts and average transit days only). No AI data is sent to us or any AI provider, and estimates are not guarantees. Hourly courier checks (optional, Settings) send only the tracking ID and courier name to fetch status; change notifications are generated locally on your device — no push token or notification content leaves the phone, and lock-screen text hides tracking IDs by default. No advertising, no tracking SDKs, no sale of data. No location tracking — route cities come from courier scan events, not your device GPS.
 
 Third parties
-Courier status may be fetched via courier/aggregator services using only the tracking ID and courier name. Email access is via Google APIs; use of Google user data follows the Google API Services User Data Policy, including Limited Use requirements. Data is not used for advertising or shared with data brokers.
+Courier status may be fetched via courier/aggregator services using only the tracking ID and courier name. Email access is via Google APIs; use of Google user data follows the Google API Services User Data Policy, including Limited Use requirements. Data is not used for advertising or shared with data brokers. The parcel-page map uses OpenStreetMap tiles (© OpenStreetMap contributors); tile requests reveal only the city-level area being viewed, never your tracking ID, address, or device location.
 
 Retention
 • On-device parcels stay until you delete them or uninstall.

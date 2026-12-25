@@ -13,6 +13,7 @@ import { predictDelivery, type AiAggregates } from "@/lib/tracklyAi";
 import { learnAndLoadAggregates } from "@/lib/tracklyAiStore";
 import { ThemeColors, useTheme } from "@/lib/theme";
 import ParcelMap from "@/components/ParcelMap";
+import { BACK_RED } from "@/components/BackButton";
 import { V14ParcelTools } from "@/components/V14ParcelTools";
 
 
@@ -104,7 +105,7 @@ export default function Detail() {
           accessibilityRole="button"
           accessibilityLabel="Back to parcels"
           style={({ pressed }) => [s.backBtn, pressed && { opacity: 0.7 }]}>
-          <Ionicons name="chevron-back" size={24} color={colors.danger} />
+          <Ionicons name="chevron-back" size={24} color={BACK_RED} />
           <Text style={s.backBtnT}>Back to parcels</Text>
         </Pressable>)}
     </View>);

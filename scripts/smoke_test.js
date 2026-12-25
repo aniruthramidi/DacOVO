@@ -382,10 +382,10 @@ check("plain chevron back on all non-home routes", () => {
   const btn = read("src/components/BackButton.tsx");
   const layout = read("src/app/_layout.tsx");
   const parcel = read("src/app/parcel/[id].tsx");
-  assert.ok(btn.includes("colors.danger"), "red accent");
+  assert.ok(btn.includes('BACK_RED = "#FF2E2E"'), "hot red accent");
   assert.ok(btn.includes('name="chevron-back"'), "just a < chevron");
-  assert.ok(!btn.includes("borderWidth") && !btn.includes("borderRadius"),
-    "no circle/ring around back");
+  assert.ok(!btn.includes("borderRadius") && btn.includes("borderWidth: 0"),
+    "no circle/ring/pill around back");
   assert.ok(btn.includes('accessibilityLabel="Back"'));
   assert.ok(btn.includes("router.navigate(\"/\")"), "fallback home");
   assert.ok(layout.includes("headerLeft: () => <BackButton />"),
@@ -501,7 +501,7 @@ check("animated onboarding first launch + replay", () => {
   assert.ok(comp.includes("AutoImportCard"), "Android permission step");
   assert.ok(comp.includes("IPHONE_SHORTCUT_STEPS"), "iPhone guide");
   assert.ok(comp.includes("Skip onboarding"));
-  assert.ok(comp.includes("colors.danger"), "red back accent");
+  assert.ok(comp.includes("BACK_RED"), "hot red back accent");
   assert.ok(comp.includes('name="chevron-back"'), "onboarding plain <");
   assert.ok(comp.includes("step > 0 ? ("), "back top-left slides 2-4");
   assert.ok(!comp.includes('name="arrow-back"'), "no circled back");
@@ -730,6 +730,30 @@ check("safe storage: AsyncStorage failures fall back to memory", () => {
     if (f === "src/lib/storage.ts") continue;
     assert.ok(!read(f).includes("@react-native-async-storage/async-storage"),
       `${f} must use safe storage wrapper, not raw AsyncStorage`);
+  }
+});
+
+check("header: no iOS glass pill, hot-red back chevron", () => {
+  const read = (f) => fs.readFileSync(path.join(root, f), "utf8");
+  const layout = read("src/app/_layout.tsx");
+  // iOS 26 liquid-glass shared background hidden behind both the
+  // back chevron and the hamburger; headerLeft kept for Android/web.
+  assert.strictEqual(
+    (layout.match(/hidesSharedBackground: true/g) || []).length, 2,
+    "back + hamburger hide iOS shared background");
+  assert.ok(layout.includes("unstable_headerLeftItems"), "iOS header items");
+  assert.ok(layout.includes("headerLeft: () => <BackButton />")
+    && layout.includes("headerLeft: () => <HamburgerButton />"),
+    "Android/web headerLeft kept");
+  const back = read("src/components/BackButton.tsx");
+  assert.ok(back.includes('BACK_RED = "#FF2E2E"'), "hot red chevron");
+  assert.ok(back.includes('backgroundColor: "transparent"')
+    && back.includes("borderWidth: 0") && back.includes("shadowOpacity: 0"),
+    "back container invisible");
+  assert.ok(read("src/components/AppDrawer.tsx")
+    .includes('backgroundColor: "transparent"'), "hamburger invisible");
+  for (const f of ["src/app/parcel/[id].tsx", "src/components/Onboarding.tsx"]) {
+    assert.ok(read(f).includes("color={BACK_RED}"), `${f} hot-red back`);
   }
 });
 

@@ -13,6 +13,7 @@ import {
   IPHONE_SHORTCUT_STEPS, ONBOARDING_STEPS, saveOnboardingDone,
 } from "@/lib/onboarding";
 import { Btn, FadeIn } from "@/components/ui";
+import { BACK_RED } from "@/components/BackButton";
 import { DacovoLogo } from "@/components/Logo";
 import { AutoImportCard } from "@/components/AutoImportCard";
 
@@ -148,11 +149,12 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
           <Pressable onPress={() => setStep(step - 1)} hitSlop={10}
             accessibilityRole="button" accessibilityLabel="Back"
             style={({ pressed }) => ({ width: 52, height: 48,
-              paddingLeft: 6,
+              paddingLeft: 6, backgroundColor: "transparent",
+              borderWidth: 0, shadowOpacity: 0, elevation: 0,
               alignItems: "flex-start", justifyContent: "center",
               opacity: pressed ? 0.55 : 1 })}>
             <Ionicons name="chevron-back" size={32}
-              color={colors.danger} />
+              color={BACK_RED} />
           </Pressable>
         ) : <DacovoLogo size={40} accent={colors.accent} />}
         <Pressable onPress={() => finish(true)} hitSlop={10}

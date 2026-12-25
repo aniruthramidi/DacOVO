@@ -31,8 +31,12 @@ export function HamburgerButton() {
     </Pressable>
   );
 }
+// Fully transparent: no pill/circle/border/shadow behind the icon
+// (iOS 26 shared glass background is hidden in _layout).
 const hb = StyleSheet.create({ btn: { width: 52, height: 48, marginLeft: 12,
-  paddingLeft: 8, alignItems: "flex-start", justifyContent: "center" } });
+  paddingLeft: 8, alignItems: "flex-start", justifyContent: "center",
+  backgroundColor: "transparent", borderWidth: 0,
+  shadowOpacity: 0, elevation: 0 } });
 
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
 interface Item { label: string; sub?: string; icon: IconName; href: string }

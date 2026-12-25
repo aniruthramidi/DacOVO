@@ -59,10 +59,21 @@ function ThemedStack() {
         // (Home overrides with the hamburger below).
         headerBackVisible: false,
         headerLeft: () => <BackButton />,
+        // iOS 26 puts a liquid-glass pill behind header bar items;
+        // hide that shared background so only the chevron shows.
+        // iOS-only option; Android/web keep headerLeft above.
+        unstable_headerLeftItems: () => [{
+          type: "custom", element: <BackButton />,
+          hidesSharedBackground: true,
+        }],
       }}>
         <Stack.Screen name="index" options={{
           title: "Dacovo",
           headerLeft: () => <HamburgerButton />,
+          unstable_headerLeftItems: () => [{
+            type: "custom", element: <HamburgerButton />,
+            hidesSharedBackground: true,
+          }],
         }} />
         <Stack.Screen name="add" options={{ title: "Add parcel" }} />
         <Stack.Screen name="scan" options={{ title: "Scan barcode" }} />

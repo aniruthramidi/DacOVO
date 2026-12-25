@@ -687,4 +687,27 @@ check("native safety: web globals guarded by Platform.OS", () => {
   }
 });
 
+check("courier logo: true SVG, icon + favicon wired", () => {
+  const read = (f) => fs.readFileSync(path.join(root, f), "utf8");
+  for (const f of ["assets/dacovo-logo.svg", "assets/dacovo-mark.svg",
+      "assets/icon.svg", "public/favicon.svg"]) {
+    const svg = read(f);
+    assert.ok(svg.includes("<path") || svg.includes("<rect"), `${f} vector shapes`);
+    assert.ok(!/<image|base64/.test(svg), `${f} no embedded raster`);
+  }
+  assert.ok(read("assets/dacovo-logo.svg").includes('fill-rule="evenodd"'),
+    "full logo traced paths with counters");
+  const logo = read("src/components/Logo.tsx");
+  assert.ok(logo.includes("DacovoMark") && !logo.includes("Polygon"),
+    "in-app courier mark, no cyan cube");
+  assert.ok(read("app.json").includes('"favicon": "./assets/icon.png"'),
+    "app.json web favicon (Expo needs raster; svg via html/manifest)");
+  assert.ok(read("public/manifest.json").includes("/favicon.svg"),
+    "manifest svg icon");
+  assert.ok(read("src/app/+html.tsx").includes('rel="icon" type="image/svg+xml"'),
+    "html svg favicon");
+  assert.ok(read("scripts/generate_assets.js").includes("courier"),
+    "asset generator draws courier logo");
+});
+
 console.log(`\n${passed} smoke tests passed`);

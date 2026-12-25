@@ -24,7 +24,7 @@ const THEMES: { value: ThemePreference; label: string;
   { value: "system", label: "System", icon: "phone-portrait-outline" },
 ];
 
-/** Parcel cube gliding along a dashed route (welcome animation). */
+/** Courier logo gliding along a dashed route (welcome animation). */
 function CubeRoute() {
   const { colors } = useTheme();
   const [trackW, setTrackW] = useState(300);
@@ -81,11 +81,7 @@ function CubeRoute() {
       </View>
       <Animated.View style={{ position: "absolute", left: 36, top: 16,
         transform: [{ translateX: x }, { translateY: bob }] }}>
-        <View style={{ width: 52, height: 52, borderRadius: 16,
-          backgroundColor: colors.accent, alignItems: "center",
-          justifyContent: "center" }}>
-          <Ionicons name="cube" size={30} color={colors.onAccent} />
-        </View>
+        <DacovoLogo size={52} />
       </Animated.View>
       <View style={{ position: "absolute", right: 0, top: 30 }}>
         <Ionicons name="home-outline" size={28}
@@ -96,7 +92,7 @@ function CubeRoute() {
 }
 
 /** Animated first-launch onboarding (also replayable from Settings).
- * Steps: welcome cube route → Gmail auto-import → theme/accent live
+ * Steps: welcome courier route → Gmail auto-import → theme/accent live
  * preview → message auto-import (Android permission / iPhone
  * Shortcut guide). Back is a plain red "<" chevron top-left on
  * slides 2-4 (no circle); Skip top-right; Next/Finish full-width at

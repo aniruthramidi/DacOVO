@@ -1,22 +1,56 @@
-import Svg, { Path, Polygon } from "react-native-svg";
+import Svg, { Circle, Path, Rect } from "react-native-svg";
 import { View } from "react-native";
 
-/** Original Dacovo logo, flat SVG (not a 3D model): cyan cube parcel
- * on a black rounded square — same mark as the app icon. */
-export function DacovoLogo({ size = 46, accent = "#00E5FF" }: { size?: number; accent?: string }) {
+/** Dacovo logo: white courier holding a parcel (Aniruth's mark,
+ * vectorised in assets/dacovo-logo.svg / assets/icon.svg).
+ * `DacovoMark` is the icon-only courier; gaps are cut in `gap`
+ * so it adapts: white on dark, black on light. */
+const GAPS: [number, number, number, number][] = [
+  [70, 58, 2.5, 34], [34, 56, 38.5, 2.5], [34, 58, 2.5, 18],
+  [47.5, 58, 2.5, 18], [34, 73.5, 16, 2.5], [72.5, 77, 27.5, 3],
+];
+
+export function DacovoMark({ size = 46, color = "#E8E6E1",
+  gap = "#000000" }: { size?: number; color?: string; gap?: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 120 120"
+      accessibilityLabel="Dacovo logo">
+      {/* torso / shoulder */}
+      <Path d="M42,84 V62 Q42,40 64,40 H78 Q100,40 100,62 V84 Z"
+        fill={color} />
+      {/* parcel */}
+      <Rect x={12} y={58} width={58} height={42} fill={color} />
+      {/* tape flap + parcel/arm separation lines */}
+      {GAPS.map(([x, y, w, h]) => (
+        <Rect key={`${x}-${y}`} x={x} y={y} width={w} height={h}
+          fill={gap} />
+      ))}
+      <Rect x={47} y={87} width={43} height={20} rx={10} fill={gap} />
+      {/* arm + hand under the parcel */}
+      <Path d="M72,80 H100 V98 Q100,110 88,110 H60 Q50,110 50,100
+        Q50,90 60,90 H72 Z" fill={color} />
+      {/* head with cap line */}
+      <Circle cx={66} cy={26} r={17} fill={color} />
+      <Rect x={49} y={21} width={34} height={2.5} fill={gap} />
+    </Svg>
+  );
+}
+
+/** Logo tile: courier mark on a black rounded square (white tile
+ * with a black mark when `tone="light"`). `accent` is accepted for
+ * older call sites and no longer recolours the mark. */
+export function DacovoLogo({ size = 46, tone = "dark" }:
+  { size?: number; accent?: string; tone?: "dark" | "light" }) {
+  const dark = tone === "dark";
   return (
     <View style={{ width: size, height: size, borderRadius: size * 0.3,
-      backgroundColor: "#000000", alignItems: "center", justifyContent: "center",
-      borderWidth: 1, borderColor: "#404040" }} accessibilityLabel="Dacovo logo">
-      <Svg width={size * 0.72} height={size * 0.72} viewBox="0 0 100 100">
-        {/* flat isometric cube: top / left / right faces */}
-        <Polygon points="50,8 88,29 50,50 12,29" fill={accent} />
-        <Polygon points="12,29 50,50 50,92 12,71" fill={accent} opacity={0.82} />
-        <Polygon points="88,29 50,50 50,92 88,71" fill={accent} opacity={0.58} />
-        {/* parcel tape cross */}
-        <Path d="M50 8 L50 50 M12 29 L88 29" stroke="#000000" strokeWidth={6} opacity={0.85} />
-        <Path d="M50 50 L50 92" stroke="#000000" strokeWidth={6} opacity={0.7} />
-      </Svg>
+      backgroundColor: dark ? "#000000" : "#FFFFFF",
+      alignItems: "center", justifyContent: "center",
+      borderWidth: 1, borderColor: dark ? "#404040" : "#DDDDDD" }}
+      accessibilityLabel="Dacovo logo">
+      <DacovoMark size={size * 0.78}
+        color={dark ? "#E8E6E1" : "#111111"}
+        gap={dark ? "#000000" : "#FFFFFF"} />
     </View>
   );
 }

@@ -4,6 +4,15 @@ All notable changes to Dacovo are listed here, newest first.
 
 ## v1.4.0 — Unreleased (PWA testing)
 
+- **New Dacovo logo** — white courier holding a parcel + script
+  wordmark, vectorised to true SVG paths (no embedded raster):
+  `assets/dacovo-logo.svg` (full), `assets/dacovo-mark.svg` /
+  `assets/icon.svg` (icon-only mark), `public/favicon.svg` web
+  favicon. App icon, adaptive icon, splash (full logo), PWA icons
+  and notification icon regenerated from it; drawer, onboarding,
+  share and reset screens use the courier mark (white on dark,
+  black on light) instead of the cyan cube.
+
 - **Expo native crash fixed** — drawer Escape-key listener now
   requires web + `window.addEventListener` (Hermes defines a
   `window` global without DOM methods, so the old typeof check

@@ -23,7 +23,9 @@ def test_security_headers_and_locked_cors():
     assert "frame-ancestors 'none'" in r.headers["content-security-policy"]
     assert r.headers["referrer-policy"] == "no-referrer"
     assert "access-control-allow-origin" not in r.headers
-    assert set(r.json()) == {"ok", "service", "gmailConfigured", "persistent"}
+    assert set(r.json()) == {"ok", "service", "gmailConfigured", "persistent",
+            "shiprocketConfigured", "traceConfigured", "ship24Configured",
+            "lastscannedConfigured"}
 
 
 def test_cors_allows_pwa_gmail_headers():

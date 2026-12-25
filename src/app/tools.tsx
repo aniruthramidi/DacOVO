@@ -15,6 +15,7 @@ import { etaFor, loadParcels, Parcel, saveParcels, STATUS_LABEL } from "@/lib/pa
 import { SPACING, ThemeColors, useTheme } from "@/lib/theme";
 import { Btn, Chip, FadeIn, Field, pageStyle, Row, Section } from "@/components/ui";
 import { Alert } from "@/lib/alert";
+import { shippingEstimate } from "@/lib/backend";
 
 export default function Tools() {
   const { colors } = useTheme();
@@ -33,7 +34,7 @@ export default function Tools() {
   // forms
   const [famName, setFamName] = useState(""); const [famRel, setFamRel] = useState("");
   const [addr, setAddr] = useState({ label: "Home", name: "", phone: "", line: "", city: "", pincode: "" });
-  const [pin, setPin] = useState(""); const [pinResult, setPinResult] = useState<ReturnType<typeof pincodeServiceability>>(null);
+  const [pin, setPin] = useState(""); const [pinFrom, setPinFrom] = useState(""); const [pinLive, setPinLive] = useState<string>(""); const [pinResult, setPinResult] = useState<ReturnType<typeof pincodeServiceability>>(null);
   const [pick, setPick] = useState({ from: "", to: "", weight: "1" });
   const [compare, setCompare] = useState<ReturnType<typeof compareCouriers> | null>(null);
   const [returnId, setReturnId] = useState("");
@@ -75,18 +76,19 @@ export default function Tools() {
     setParcels(next); await saveParcels(next); setReturnId("");
     setMsg(`Return tracking added for ${p.item}.`);
   }
-  function runCompare(bookPickup: boolean) {
+  async function runCompare(bookPickup: boolean) {
     try {
-      const est = compareCouriers({ origin: pick.from, destination: pick.to,
-        weightKg: Number(pick.weight) || 1, parcelType: "standard", cod: false });
+      const input = { origin: pick.from, destination: pick.to,
+        weightKg: Number(pick.weight) || 1, parcelType: "standard" as const, cod: false };
+      const est = (await shippingEstimate(input)) ?? compareCouriers(input);
       setCompare(est); setMsg("");
       if (bookPickup && est.results[0]) {
         const req: PickupRequest = { id: uid(), from: pick.from, to: pick.to,
           weightKg: Number(pick.weight) || 1, courier: est.results[0].courier,
-          estimate: `₹${est.results[0].priceLow}–₹${est.results[0].priceHigh}`,
+          estimate: est.results[0].priceLow === est.results[0].priceHigh ? `₹${est.results[0].priceLow} (${est.source === "live" ? "live rate" : "estimate"})` : `₹${est.results[0].priceLow}–₹${est.results[0].priceHigh}`,
           at: new Date().toISOString(), status: "draft" };
         const next = [req, ...pickups]; setPickups(next); savePickups(next);
-        setMsg("Pickup request saved as draft. Live booking opens when a courier/aggregator account is connected — no fake booking was made.");
+        setMsg("Pickup request saved as draft with " + (est.source === "live" ? "live Shiprocket rate" : "estimate") + ". Booking itself is not placed yet — no fake booking was made.");
       }
     } catch (e) { setMsg(e instanceof Error ? e.message : "Check places."); }
   }
@@ -267,11 +269,25 @@ export default function Tools() {
       </Section>, 8)}
 
       {wrap(<Section title="Pincode serviceability" icon="location-outline">
-        <Field label="Pincode" value={pin} onChangeText={setPin}
+        <Field label="From pincode (for live check)" value={pinFrom} onChangeText={setPinFrom}
           keyboardType="numeric" maxLength={6} placeholder="500001" />
+        <Field label="To pincode" value={pin} onChangeText={setPin}
+          keyboardType="numeric" maxLength={6} placeholder="560001" />
         <Btn label="Check serviceability" icon="search-outline"
           disabled={pin.trim().length !== 6}
-          onPress={() => setPinResult(pincodeServiceability(pin))} />
+          onPress={async () => {
+            setPinResult(pincodeServiceability(pin)); setPinLive("");
+            if (/^[1-9]\d{5}$/.test(pinFrom.trim())) {
+              const live = await shippingEstimate({ origin: pinFrom.trim(),
+                destination: pin.trim(), weightKg: 1,
+                parcelType: "standard", cod: false });
+              if (live?.source === "live") setPinLive(
+                "Live Shiprocket: " + live.results.slice(0, 5).map((r) =>
+                  `${r.courier} ₹${r.priceLow} · ${r.daysLow}–${r.daysHigh}d${r.cod ? " · COD" : ""}`).join("\n"));
+              else setPinLive("Live check unavailable — showing indicative zone serviceability below.");
+            }
+          }} />
+        {!!pinLive && <Text style={pg.body}>{pinLive}</Text>}
         {!!pinResult && (<>
           <Text style={pg.body}><Text style={pg.strong}>{pinResult.pincode}</Text> · {pinResult.region}{pinResult.remote ? " · remote zone" : ""}</Text>
           {pinResult.couriers.map((c) => (
@@ -282,7 +298,7 @@ export default function Tools() {
       </Section>, 9)}
 
       {wrap(<Section title="Compare couriers + book pickup" icon="git-compare-outline"
-        sub="Estimate-based comparison. Pickup saves a draft until live booking is connected.">
+        sub="Live Shiprocket rates for pincode → pincode, else labelled estimate. Pickup saves a draft; booking is not placed yet.">
         <Field label="From (pincode or city)" value={pick.from}
           onChangeText={(v) => setPick({ ...pick, from: v })} placeholder="Mumbai" />
         <Field label="To (pincode or city)" value={pick.to}
@@ -295,7 +311,7 @@ export default function Tools() {
         </Row>
         {!!compare && compare.results.map((r) => (
           <Text key={r.courier} style={pg.body}>
-            {r.cheapest ? "💰 " : r.fastest ? "⚡ " : ""}{r.courier}: ₹{r.priceLow}–₹{r.priceHigh} · {r.daysLow}–{r.daysHigh} days</Text>))}
+            {r.cheapest ? "💰 " : r.fastest ? "⚡ " : ""}{r.courier}: {r.priceLow === r.priceHigh ? `₹${r.priceLow}` : `₹${r.priceLow}–₹${r.priceHigh}`} · {r.daysLow}–{r.daysHigh} days{r.live ? " · live" : ""}</Text>))}
         {!!compare && <Text style={pg.muted}>{compare.note}</Text>}
         {pickups.map((p) => (
           <Text key={p.id} style={pg.body}>Pickup draft: {p.from} → {p.to} · {p.courier} · {p.estimate}</Text>))}

@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { estimateShipping, Estimate } from "@/lib/shipping";
+import { shippingEstimate } from "@/lib/backend";
 import { ThemeColors, useTheme } from "@/lib/theme";
 
 const TYPES = [
@@ -22,7 +23,8 @@ export default function EstimateScreen() {
   const { colors } = useTheme();
   const s = useMemo(() => makeStyles(colors), [colors]);
 
-  function run() {
+  const [busy, setBusy] = useState(false);
+  async function run() {
     const w = parseFloat(weight);
     if (!origin.trim() || !destination.trim()) { setErr("Enter from and to — pincode or city."); return; }
     if (!Number.isFinite(w) || w <= 0 || w > 100) { setErr("Weight must be 0.1–100 kg."); return; }
@@ -31,18 +33,19 @@ export default function EstimateScreen() {
       setErr("Fill all three dimensions, or leave them empty."); return;
     }
     try {
-      setErr("");
-      setResult(estimateShipping({ origin, destination, weightKg: w,
-        lengthCm: l, widthCm: wd, heightCm: h, parcelType: type, cod }));
+      setErr(""); setBusy(true);
+      const input = { origin, destination, weightKg: w,
+        lengthCm: l, widthCm: wd, heightCm: h, parcelType: type, cod };
+      setResult((await shippingEstimate(input)) ?? estimateShipping(input));
     } catch (e) {
       setResult(null);
       setErr(e instanceof Error ? e.message : "Could not estimate. Check the places.");
-    }
+    } finally { setBusy(false); }
   }
 
   return (
     <ScrollView style={s.wrap} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-      <Text style={s.sub}>Compare estimated courier prices before you send.</Text>
+      <Text style={s.sub}>Live Shiprocket rates for pincode → pincode; city routes show a labelled estimate.</Text>
       <View style={s.row}>
         <View style={{ flex: 1 }}>
           <Text style={s.label}>From</Text>
@@ -89,7 +92,7 @@ export default function EstimateScreen() {
       {!!err && <Text style={s.err} accessibilityLiveRegion="polite">{err}</Text>}
       <Pressable style={s.btn} onPress={run} accessibilityRole="button"
         accessibilityLabel="Estimate shipping cost">
-        <Text style={s.btnT}>Estimate cost</Text>
+        <Text style={s.btnT}>{busy ? "Checking…" : "Check prices"}</Text>
       </Pressable>
 
       {!!result && (
@@ -111,7 +114,7 @@ export default function EstimateScreen() {
                   {r.fastest && <Text style={s.badge}>Fastest</Text>}
                 </View>
               </View>
-              <Text style={s.price}>₹{r.priceLow}–₹{r.priceHigh}</Text>
+              <Text style={s.price}>{r.priceLow === r.priceHigh ? `₹${r.priceLow}` : `₹${r.priceLow}–₹${r.priceHigh}`}</Text>
             </View>
           ))}
           <Text style={s.note}>{result.note}</Text>

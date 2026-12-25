@@ -7,6 +7,14 @@ All notable changes to Dacovo are listed here, newest first.
 All 20 roadmap features are now in the app (estimator + scan landed in
 v1.2.0; the remaining 18 below), plus accounts and a UI pass.
 
+- **Live Shiprocket rates** — estimator, compare, pickup draft and
+  pincode serviceability use Shiprocket serviceability when both
+  pincodes are given and `SHIPROCKET_EMAIL`/`SHIPROCKET_PASSWORD` are
+  in backend env; any failure falls back to the labelled local
+  estimate (never shown as live). Tracking fallback envs verified:
+  `TRACE_API_KEY`, `SHIP24_API_KEY`, `LASTSCANNED_API_KEY`. Health
+  reports configured booleans only.
+
 ### Import (ask before adding, always)
 - **WhatsApp / SMS import** — paste a message; Dacovo extracts tracking
   ID, courier, COD amount and delivery OTP with an animated import

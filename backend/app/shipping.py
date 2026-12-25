@@ -1,5 +1,5 @@
 from __future__ import annotations
-"""Transparent local shipping-cost estimate model (not live courier quotes).
+"""Live Shiprocket rates when configured + transparent local estimate fallback.
 
 Distance-zone pricing: base price for first 500 g + per-500 g slab,
 volumetric weight (LxWxH/5000), parcel-type multiplier and COD fee.
@@ -8,6 +8,7 @@ Ranges are +/-15% to signal this is an estimate, never a booking price.
 import math
 import re
 
+from . import shiprocket
 from .cities import find_cities_in_text
 
 # name, base500, per500, cod_fee, speed_factor (lower = faster)
@@ -64,6 +65,25 @@ def estimate(origin, destination, weight_kg, length_cm=None, width_cm=None,
     a, b = _resolve(origin), _resolve(destination)
     if not a or not b:
         raise ValueError("Enter a valid pincode or city for both places.")
+    volumetric0 = (length_cm * width_cm * height_cm / 5000.0
+                   if length_cm and width_cm and height_cm else 0.0)
+    chargeable0 = max(weight_kg, volumetric0)
+    if a.get("pincode") and b.get("pincode") and shiprocket.configured():
+        try:
+            live = shiprocket.serviceability(
+                a["pincode"], b["pincode"], chargeable0, cod,
+                length_cm, width_cm, height_cm)
+            km0 = _distance_km(a, b)
+            return {"origin": a["label"], "destination": b["label"],
+                    "distanceKm": km0, "zone": _zone(km0)[0],
+                    "chargeableWeightKg": round(chargeable0, 2),
+                    "volumetricWeightKg": round(volumetric0, 2),
+                    "results": live, "source": "live",
+                    "note": "Live Shiprocket rates for these pincodes. "
+                            "Final booking price can change with exact "
+                            "pickup, dimensions and declared value."}
+        except Exception:
+            pass  # honest fallback below, labelled estimate
     volumetric = 0.0
     if length_cm and width_cm and height_cm:
         volumetric = length_cm * width_cm * height_cm / 5000.0
@@ -95,7 +115,7 @@ def estimate(origin, destination, weight_kg, length_cm=None, width_cm=None,
         "distanceKm": km, "zone": zone,
         "chargeableWeightKg": round(slabs * 0.5, 1),
         "volumetricWeightKg": round(volumetric, 2),
-        "results": results,
+        "results": results, "source": "estimate",
         "note": "Estimate only — not a live courier quote. Final price "
                 "depends on exact pincode, pickup and courier slab rules.",
     }

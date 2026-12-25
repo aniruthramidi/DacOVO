@@ -58,4 +58,6 @@ def test_integration_docs_hidden_and_copyright():
     assert root.headers["x-robots-tag"] == "noindex, nofollow"
     assert "Disallow: /" in c.get("/robots.txt").text
     health = c.get("/api/health").json()
-    assert set(health) == {"ok", "service", "gmailConfigured", "persistent"}
+    assert set(health) == {"ok", "service", "gmailConfigured", "persistent",
+            "shiprocketConfigured", "traceConfigured", "ship24Configured",
+            "lastscannedConfigured"}

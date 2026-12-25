@@ -21,7 +21,7 @@
 - 🔔 **Hourly updates** — checks couriers every hour and notifies you only
   when something actually changes.
 - 🧮 **Shipping estimator** — estimated courier prices (Cheapest/Fastest)
-  before you send. Estimate only, not a live quote.
+  before you send. Live Shiprocket rates when pincode→pincode and `SHIPROCKET_EMAIL`/`SHIPROCKET_PASSWORD` are set in backend env; otherwise a clearly labelled estimate.
 - 📷 **Barcode / QR scan** — scan a label to add a parcel; on-device only.
 - 💬 **Import anything** — paste WhatsApp/SMS, screenshot, or voice;
   Dacovo extracts the tracking ID (animated) and asks before adding.

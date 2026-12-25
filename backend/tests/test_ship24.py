@@ -106,4 +106,5 @@ def test_routes_with_mocked_transport(monkeypatch):
     assert r.status_code == 200 and r.json()["status"] == "out_for_delivery"
     assert "provider" not in r.json() and "attempts" not in r.json()
     assert c.get("/api/ship24/couriers").status_code == 404
-    assert "ship24Configured" not in c.get("/api/health").json()
+    h = c.get("/api/health").json(); assert isinstance(h["ship24Configured"], bool)
+    assert "SHIP24_API_KEY" not in str(h)

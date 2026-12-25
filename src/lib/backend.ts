@@ -109,6 +109,31 @@ export type Ship24Outcome = TrackingOutcome;
 export const ship24Track = trackingTrack;
 export const ship24Refresh = trackingRefresh;
 
+/** Live Shiprocket rates via backend when both places are pincodes and
+ * keys are configured; backend itself falls back to a labelled local
+ * estimate. Returns null offline/on error so callers use on-device. */
+export async function shippingEstimate(input: {
+  origin: string; destination: string; weightKg: number;
+  lengthCm?: number; widthCm?: number; heightCm?: number;
+  parcelType: string; cod: boolean;
+}): Promise<import("./shipping").Estimate | null> {
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 30000);
+    const r = await fetch(`${SERVICE_URL}/api/shipping/estimate`, {
+      method: "POST", signal: ctrl.signal, headers: CLIENT_HEADERS,
+      body: JSON.stringify({ origin: input.origin,
+        destination: input.destination, weight_kg: input.weightKg,
+        length_cm: input.lengthCm, width_cm: input.widthCm,
+        height_cm: input.heightCm, parcel_type: input.parcelType,
+        cod: input.cod }) });
+    clearTimeout(timer);
+    if (!r.ok) return null;
+    const data = await r.json();
+    return Array.isArray(data?.results) && data.results.length ? data : null;
+  } catch { return null; }
+}
+
 // --- Gmail order review (read-only) ---
 // The app keeps only a session id and sends it as a header,
 // because native apps don't share the browser's cookie jar.

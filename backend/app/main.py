@@ -22,7 +22,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field, field_validator
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import auth as _auth, db as _db, gmail, security, shipping, tracking
+from . import auth as _auth, db as _db, gmail, security, shipping, shiprocket, tracking
 from .cities import CITIES, search_cities
 from .parser import parse_email
 
@@ -256,7 +256,11 @@ def health():
     # Minimal by design: booleans only, no config/provider/DB detail.
     return {"ok": True, "service": "Dacovo",
             "gmailConfigured": gmail.configured(),
-            "persistent": _db.is_postgres()}
+            "persistent": _db.is_postgres(),
+            "shiprocketConfigured": shiprocket.configured(),
+            "traceConfigured": tracking.configured("trace"),
+            "ship24Configured": tracking.configured("ship24"),
+            "lastscannedConfigured": tracking.configured("lastscanned")}
 
 
 @app.get("/api/cities")
@@ -293,6 +297,24 @@ def shipping_estimate(payload: EstimateIn):
             payload.parcel_type, payload.cod)
     except ValueError as e:
         raise HTTPException(422, str(e))
+
+class ServiceabilityIn(BaseModel):
+    origin: str = Field(min_length=6, max_length=6)
+    destination: str = Field(min_length=6, max_length=6)
+    weight_kg: float = Field(default=1.0, gt=0, le=100)
+    cod: bool = False
+
+
+@app.post("/api/shipping/serviceability")
+def shipping_serviceability(payload: ServiceabilityIn):
+    # Same engine as estimator/compare/pickup: live Shiprocket when
+    # configured and both are pincodes, else labelled local estimate.
+    try:
+        return shipping.estimate(payload.origin, payload.destination,
+                                 payload.weight_kg, cod=payload.cod)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+
 
 # --- session helpers ---------------------------------------------------------
 # --- accounts: signup / signin / guest ------------------------------------

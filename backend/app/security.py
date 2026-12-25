@@ -112,7 +112,7 @@ def route_class(method: str, path: str) -> str:
         return "health"
     if path == "/api/cities":
         return "cities"
-    if path == "/api/shipping/estimate":
+    if path in ("/api/shipping/estimate", "/api/shipping/serviceability"):
         return "shipping_estimate"
     if path.startswith("/api/auth/"):
         return "auth"

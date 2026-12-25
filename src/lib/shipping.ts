@@ -11,11 +11,12 @@ export interface EstimateInput {
 export interface EstimateResult {
   courier: string; priceLow: number; priceHigh: number;
   daysLow: number; daysHigh: number; cheapest: boolean; fastest: boolean;
+  live?: boolean; serviceable?: boolean; cod?: boolean; rating?: number;
 }
 export interface Estimate {
   origin: string; destination: string; distanceKm: number; zone: string;
   chargeableWeightKg: number; volumetricWeightKg: number;
-  results: EstimateResult[]; note: string;
+  results: EstimateResult[]; note: string; source?: "live" | "estimate";
 }
 
 const COURIERS: [string, number, number, number, number][] = [
@@ -69,7 +70,7 @@ export function estimateShipping(input: EstimateInput): Estimate {
   return { origin: a.label, destination: b.label, distanceKm: km, zone,
     chargeableWeightKg: slabs * 0.5,
     volumetricWeightKg: Math.round(volumetric * 100) / 100, results,
-    note: "Estimate only — not a live courier quote. Final price depends on exact pincode, pickup and courier slab rules." };
+    source: "estimate", note: "Estimate only — not a live courier quote. Final price depends on exact pincode, pickup and courier slab rules." };
 }
 
 export const CITY_NAMES = CITIES.map((c) => c.name);

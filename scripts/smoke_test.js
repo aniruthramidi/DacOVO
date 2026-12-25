@@ -508,8 +508,15 @@ check("animated onboarding first launch + replay", () => {
   // Slides fill the full height, distributed — no empty bottom half.
   assert.ok(comp.includes('justifyContent: "space-between"'),
     "slide blocks distributed top-to-bottom");
-  assert.ok(comp.includes("<FadeIn key={step} style={{ flex: 1 }}>"),
-    "slide fills scroll height");
+  assert.ok(comp.includes(
+    "<FadeIn key={step} style={{ flexGrow: 1, flexShrink: 0 }}>"),
+    "slide fills scroll height without shrinking under footer");
+  // Footer dots clear slide content on every slide (step 4 Open
+  // Import): scroll bottom padding + solid padded footer outside it.
+  assert.ok(comp.includes("paddingBottom: 36"),
+    "scroll bottom padding clears footer dots");
+  assert.ok(comp.includes("paddingTop: 16, backgroundColor: colors.bg"),
+    "footer dots on solid padded bar");
   assert.ok(comp.includes('"Finish"') && comp.includes('"Next"'));
   assert.ok(lib.includes("dacovo.onboarding.v1"), "persisted");
   assert.ok(lib.includes("saveOnboardingDone"));
@@ -531,7 +538,7 @@ check("animated onboarding first launch + replay", () => {
   // each step is a gapped column, headings grouped, pickers labelled.
   assert.ok((comp.match(/style=\{s\.slide\}/g) || []).length === 4,
     "all 4 slides use the even-gap column");
-  assert.ok(comp.includes("slide: { flex: 1, gap: 20,"));
+  assert.ok(comp.includes("slide: { flexGrow: 1, flexShrink: 0, gap: 20,"));
   assert.ok(comp.includes('flexBasis: "47%"'),
     "theme picker is an even 2x2 grid");
   assert.ok(comp.includes('width: "18%"') && comp.includes("rowGap: 16"),

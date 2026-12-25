@@ -120,7 +120,11 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
     // Fill the whole height on every slide: blocks distributed
     // top-to-bottom (space-between, min 20 gap) so there is never a
     // huge empty bottom; 8 inside a heading group, 12 in a picker.
-    slide: { flex: 1, gap: 20, justifyContent: "space-between" },
+    // flexGrow (not flex: 1) + flexShrink 0: a tall slide (step 4's
+    // Shortcut guide + Open Import) must grow the scroll content,
+    // never shrink below its content and spill under the footer dots.
+    slide: { flexGrow: 1, flexShrink: 0, gap: 20,
+      justifyContent: "space-between" },
     head: { gap: 8 },
     group: { gap: 12 },
     label: { color: colors.text, fontWeight: "800", fontSize: 14 },
@@ -163,12 +167,13 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         </Pressable>
       </View>
 
-      <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled"
+      <ScrollView style={{ flex: 1, minHeight: 0 }}
+        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ maxWidth: 720, width: "100%",
           alignSelf: "center", flexGrow: 1,
-          paddingTop: 20, paddingBottom: 24 }}>
-        <FadeIn key={step} style={{ flex: 1 }}>
+          paddingTop: 20, paddingBottom: 36 }}>
+        <FadeIn key={step} style={{ flexGrow: 1, flexShrink: 0 }}>
           {step === 0 && (
           <View style={s.slide}>
             <CubeRoute />
@@ -367,8 +372,12 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         </FadeIn>
       </ScrollView>
 
+      {/* Footer sits outside the ScrollView on a solid background
+          with top padding, so the dots/Next can never overlap slide
+          content (e.g. step 4's Open Import button) on any slide. */}
       <View style={{ maxWidth: 720, width: "100%", alignSelf: "center",
-        gap: 14 }}>
+        gap: 14, paddingTop: 16, backgroundColor: colors.bg,
+        zIndex: 2 }}>
         <View style={{ flexDirection: "row", gap: 8,
           justifyContent: "center" }} accessibilityLabel={
             `Step ${step + 1} of ${ONBOARDING_STEPS.length}`}>

@@ -4,6 +4,11 @@ All notable changes to Dacovo are listed here, newest first.
 
 ## v1.4.0 — Unreleased (PWA testing)
 
+- **Onboarding footer clear of content** — step 4 dots no longer
+  overlap the Open Import button; tall slides grow/scroll instead
+  of shrinking under the footer, with scroll bottom padding and a
+  solid padded footer bar on every slide.
+
 - **Dock icons only** — text labels removed from the liquid-glass
   dock (accessibility labels kept); slimmer 60pt bar, clearance
   adjusted. Center "+" is always red with a contrast ring, active

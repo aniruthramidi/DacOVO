@@ -9,6 +9,7 @@ export interface DacovoUser { id: string; email: string; name: string }
 const TOKEN_KEY = "dacovo.authToken.v1";
 const USER_KEY = "dacovo.authUser.v1";
 const GUEST_KEY = "dacovo.guest.v1";
+const GMAIL_SESSION_KEY = "trackly.gmailSession.v1";
 
 async function tokenGet(): Promise<string | null> {
   if (Platform.OS !== "web") {
@@ -40,13 +41,15 @@ export const setGuest = async (v: boolean) =>
 type Outcome = { ok: true; user: DacovoUser; recoveryCodes?: string[] } | { ok: false; message: string };
 async function call(path: string, body?: unknown): Promise<any> {
   const token = await tokenGet();
+  const gmailSid = await AsyncStorage.getItem(GMAIL_SESSION_KEY).catch(() => null);
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 30000);
   try {
     const r = await fetch(`${DEFAULT_BACKEND_URL}${path}`, {
       method: "POST", signal: ctrl.signal,
       headers: { "Content-Type": "application/json", "X-Trackly-Client": "app",
-        ...(token ? { "X-Dacovo-Auth": token } : {}) },
+        ...(token ? { "X-Dacovo-Auth": token } : {}),
+        ...(gmailSid ? { "X-Trackly-Session": gmailSid } : {}) },
       body: body ? JSON.stringify(body) : undefined,
     });
     const data = await r.json().catch(() => ({}));
@@ -93,9 +96,22 @@ export async function signout(): Promise<void> {
   await tokenSet(null);
   await AsyncStorage.removeItem(USER_KEY);
 }
-export async function deleteAccount(): Promise<boolean> {
-  try { await call("/api/auth/delete"); } catch { return false; }
+/** Delete account: server re-hashes the password and constant-time
+ * compares it with the stored one-way PBKDF2 hash; a mismatch is
+ * denied (access is never generated). Requires typing DELETE.
+ * On success: user/sessions/recovery codes + Gmail tokens/server
+ * data deleted server-side; locally signed out into guest mode. */
+export async function deleteAccount(password: string,
+    confirmation: string): Promise<{ ok: true } | { ok: false; message: string }> {
+  try {
+    await call("/api/auth/delete", { password, confirmation });
+  } catch (e) {
+    return { ok: false,
+      message: e instanceof Error ? e.message : "Could not delete account." };
+  }
   await tokenSet(null);
   await AsyncStorage.removeItem(USER_KEY);
-  return true;
+  await AsyncStorage.removeItem(GMAIL_SESSION_KEY);
+  await setGuest(true);
+  return { ok: true };
 }

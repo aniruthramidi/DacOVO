@@ -34,6 +34,16 @@ v1.2.0; the remaining 18 below), plus accounts and a UI pass.
   (Python 3.9-compatible); frontend smoke tests (`npm run test:smoke`:
   import/scam/share/dock/select); contextual accessibility labels;
   README/docs links updated to DacOVO with honest feature limits.
+- **Account deletion + password hashing** — Delete account is now
+  visible in Account and Settings and requires your current password
+  plus typing DELETE. Passwords are stored only as one-way salted
+  PBKDF2-HMAC-SHA256 hashes (600k iterations, per-user salt, never
+  plain text); sign-in re-hashes the entered password and
+  constant-time compares it — a match grants a session, a mismatch
+  is denied generically (access is never generated; recovery codes
+  are the only reset path). Deletion removes the user, all sessions,
+  recovery codes and Gmail tokens/server data, then continues as
+  guest; parcels on the device stay.
 - **City autocomplete** — typing a few letters in any city field
   (estimator From/To, compare couriers + book pickup, pincode
   serviceability, address-book city) suggests matching Indian cities

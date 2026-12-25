@@ -121,3 +121,91 @@ def test_regenerate_recovery_codes_requires_auth():
         "email": email, "recovery_code": old_codes[0],
         "new_password": "newsecret456"})
     assert stale.status_code == 401
+
+
+def test_password_stored_only_as_salted_one_way_hash():
+    from app import db
+    email = _email()
+    plain = "Plaintext9-never-stored"
+    r = client.post("/api/auth/signup", json={
+        "name": "Hash", "email": email, "password": plain})
+    assert r.status_code == 200, r.text
+    assert plain not in r.text
+    with db.connection() as conn:
+        row = conn.fetchone_dict(
+            "SELECT password_hash FROM users WHERE email=?", (email,))
+    stored = row["password_hash"]
+    assert plain not in stored
+    parts = stored.split("$")
+    assert parts[0] == "pbkdf2" and int(parts[1]) == 600000
+    assert len(parts[2]) == 32 and len(parts[3]) == 64  # salt + dk hex
+    # Same password, different user -> different salt/hash.
+    email2 = _email()
+    assert client.post("/api/auth/signup", json={
+        "name": "Hash2", "email": email2,
+        "password": plain}).status_code == 200
+    with db.connection() as conn:
+        row2 = conn.fetchone_dict(
+            "SELECT password_hash FROM users WHERE email=?", (email2,))
+    assert row2["password_hash"] != stored
+    # Login: hash of input compared; wrong password denied generically,
+    # no token/access generated.
+    bad = client.post("/api/auth/signin", json={
+        "email": email, "password": "Wrongpass9"})
+    assert bad.status_code == 401
+    assert "token" not in bad.json()
+    assert bad.json()["detail"] == "Username or password is incorrect"
+    unknown = client.post("/api/auth/signin", json={
+        "email": _email(), "password": plain})
+    assert unknown.status_code == 401
+    assert unknown.json()["detail"] == bad.json()["detail"]
+
+
+def test_delete_account_requires_password_and_delete_and_removes_all():
+    from app import db
+    email = _email()
+    r = client.post("/api/auth/signup", json={
+        "name": "Del", "email": email, "password": "secret123"})
+    assert r.status_code == 200, r.text
+    token, codes = r.json()["token"], r.json()["recoveryCodes"]
+    # Second live session too: deletion must revoke every session.
+    token2 = client.post("/api/auth/signin", json={
+        "email": email, "password": "secret123"}).json()["token"]
+    h = {"X-Dacovo-Auth": token}
+    # No password/confirmation, wrong password, wrong typed word,
+    # and no session: all denied, account untouched.
+    assert client.post("/api/auth/delete", headers=h,
+                       json={}).status_code == 422
+    for payload, headers in (
+            ({"password": "wrong123", "confirmation": "DELETE"}, h),
+            ({"password": "secret123", "confirmation": "delete"}, h),
+            ({"password": "secret123", "confirmation": "DELETE"}, {})):
+        denied = client.post("/api/auth/delete", headers=headers,
+                             json=payload)
+        assert denied.status_code == 401, denied.text
+        assert denied.json()["detail"] == \
+            "Password or confirmation is incorrect."
+    assert client.get("/api/auth/me", headers=h).status_code == 200
+    # Correct password + DELETE removes user, sessions, recovery codes.
+    ok = client.post("/api/auth/delete", headers=h, json={
+        "password": "secret123", "confirmation": "DELETE"})
+    assert ok.status_code == 200, ok.text
+    for t in (token, token2):
+        assert client.get("/api/auth/me", headers={
+            "X-Dacovo-Auth": t}).status_code == 401
+    assert client.post("/api/auth/signin", json={
+        "email": email, "password": "secret123"}).status_code == 401
+    assert client.post("/api/auth/reset-password", json={
+        "email": email, "recovery_code": codes[0],
+        "new_password": "newsecret456"}).status_code == 401
+    with db.connection() as conn:
+        assert conn.fetchone_dict(
+            "SELECT id FROM users WHERE email=?", (email,)) is None
+        assert conn.fetchone_dict(
+            "SELECT COUNT(*) AS n FROM recovery_codes rc"
+            " LEFT JOIN users u ON u.id=rc.user_id"
+            " WHERE u.id IS NULL")["n"] == 0
+    # Email is free to sign up again after deletion.
+    assert client.post("/api/auth/signup", json={
+        "name": "Del", "email": email,
+        "password": "secret123"}).status_code == 200

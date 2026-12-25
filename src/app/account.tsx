@@ -1,12 +1,13 @@
 import { useCallback, useMemo, useState } from "react";
 import { ScrollView, Text } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
-import { DacovoUser, deleteAccount, isGuest, loadUser,
+import { DacovoUser, isGuest, loadUser,
   regenerateRecoveryCodes, resetPassword, setGuest,
   signin, signout, signup } from "@/lib/auth";
 import { useTheme } from "@/lib/theme";
 import { Btn, Chip, FadeIn, Field, Notice, pageStyle, Row, Section } from "@/components/ui";
 import { DacovoLogo } from "@/components/Logo";
+import { DeleteAccountSection } from "@/components/DeleteAccount";
 import { Alert } from "@/lib/alert";
 
 export default function Account() {
@@ -95,15 +96,11 @@ export default function Account() {
             <Btn label="Sign out" ghost icon="log-out-outline" onPress={async () => {
               await signout(); setUser(null);
             }} />
-            <Btn label="Delete account" ghost icon="trash-outline" onPress={() =>
-              Alert.alert("Delete account?", "Your Dacovo account is deleted. Parcels on this device stay.",
-                [{ text: "Cancel", style: "cancel" },
-                 { text: "Delete", style: "destructive", onPress: async () => {
-                    if (await deleteAccount()) setUser(null);
-                    else setErr("Could not delete. Sign in again and retry.");
-                  } }])} />
             <Notice text={err} error />
           </Section>
+          <DeleteAccountSection onDeleted={() => {
+            setUser(null); setGuestState(true); setShownCodes([]);
+          }} />
         </FadeIn>
       ) : (
         <FadeIn delay={60}>

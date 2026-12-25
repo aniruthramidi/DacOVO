@@ -61,8 +61,8 @@ _SAFE_PREFIXES = (
     "Too many requests", "Please wait", "This sign-in link expired",
     "Enter a valid pincode or city", "Enter a valid email",
     "Password must be", "An account with this email",
-    "Email or password is incorrect", "Email or recovery code is incorrect",
-    "Please sign in",
+    "Username or password is incorrect", "Email or recovery code is incorrect",
+    "Please sign in", "Password or confirmation is incorrect",
 )
 
 
@@ -366,6 +366,11 @@ class ResetPasswordIn(BaseModel):
         return v
 
 
+class DeleteAccountIn(BaseModel):
+    password: str = Field(min_length=1, max_length=128)
+    confirmation: str = Field(min_length=1, max_length=16)
+
+
 def _auth_token(request: Request):
     return request.headers.get("x-dacovo-auth") or None
 
@@ -382,7 +387,7 @@ def auth_signup(payload: SignupIn):
 def auth_signin(payload: SigninIn):
     result = _auth.signin(payload.email, payload.password)
     if not result:
-        raise HTTPException(401, "Email or password is incorrect.")
+        raise HTTPException(401, "Username or password is incorrect")
     return result
 
 
@@ -421,10 +426,27 @@ def auth_signout(request: Request):
 
 
 @app.post("/api/auth/delete")
-def auth_delete(request: Request):
-    if not _auth.delete_account(_auth_token(request)):
-        raise HTTPException(401, "Please sign in again.")
-    return {"ok": True}
+def auth_delete(payload: DeleteAccountIn, request: Request):
+    # Password is re-hashed and constant-time compared server-side;
+    # a mismatch never creates access. Only after that succeeds do we
+    # also revoke/delete any Gmail session + server parcels tied to
+    # this device session.
+    if not _auth.delete_account(_auth_token(request), payload.password,
+                                payload.confirmation):
+        raise HTTPException(
+            401, "Password or confirmation is incorrect.")
+    sid = _gmail_sid(request)
+    gmail_deleted = False
+    if sid:
+        try:
+            gmail.delete_my_data(sid)
+            gmail_deleted = True
+        except Exception:
+            gmail_deleted = False
+    response = JSONResponse({"ok": True, "gmailDeleted": gmail_deleted})
+    response.delete_cookie(gmail.COOKIE_NAME, path="/api")
+    response.delete_cookie(gmail.COOKIE_NAME, path="/api/gmail")
+    return response
 
 
 def _gmail_sid(request: Request):

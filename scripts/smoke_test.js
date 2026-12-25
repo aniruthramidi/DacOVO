@@ -162,4 +162,20 @@ check("city autocomplete wired into every city input", () => {
   assert.ok(!field.includes("position: \"absolute\""), "no overlay over dock");
 });
 
+// Account deletion: visible in Account + Settings, password + DELETE.
+check("delete account guarded + in account/settings", () => {
+  const comp = fs.readFileSync(
+    path.join(root, "src/components/DeleteAccount.tsx"), "utf8");
+  const account = fs.readFileSync(path.join(root, "src/app/account.tsx"), "utf8");
+  const settings = fs.readFileSync(path.join(root, "src/app/settings.tsx"), "utf8");
+  const auth = fs.readFileSync(path.join(root, "src/lib/auth.ts"), "utf8");
+  assert.ok(account.includes("<DeleteAccountSection"));
+  assert.ok(settings.includes("<DeleteAccountSection"));
+  assert.ok(comp.includes('confirmation !== "DELETE"'));
+  assert.ok(comp.includes("Current password"));
+  assert.ok(comp.includes("secureTextEntry"));
+  assert.ok(auth.includes('"/api/auth/delete", { password, confirmation }'));
+  assert.ok(auth.includes("setGuest(true)"), "guest after delete");
+});
+
 console.log(`\n${passed} smoke tests passed`);

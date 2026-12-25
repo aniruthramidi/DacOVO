@@ -159,15 +159,30 @@ def signout(token: Optional[str]) -> None:
                      (_db.hash_id(token),))
 
 
-def delete_account(token: Optional[str]) -> bool:
-    user = user_for_token(token)
-    if not user:
+def delete_account(token: Optional[str], password: str,
+                   confirmation: str) -> bool:
+    """Delete only after re-verifying the one-way password hash and
+    the exact typed confirmation. Any mismatch is a generic False;
+    access is never generated from a failed check."""
+    if not token:
+        # Same PBKDF2 work as a real check; no timing oracle.
+        verify_password(password or "", hash_password("dummy", b"\x00" * 16))
         return False
     with _db.connection() as conn:
         _ensure_tables(conn)
-        conn.execute("DELETE FROM auth_sessions WHERE user_id=?", (user["id"],))
-        conn.execute("DELETE FROM recovery_codes WHERE user_id=?", (user["id"],))
-        conn.execute("DELETE FROM users WHERE id=?", (user["id"],))
+        row = conn.fetchone_dict(
+            "SELECT u.id,u.password_hash FROM auth_sessions s"
+            " JOIN users u ON u.id=s.user_id"
+            " WHERE s.token_hash=? AND s.expires_at>?",
+            (_db.hash_id(token), time.time()))
+        stored = row["password_hash"] if row else hash_password(
+            "dummy", b"\x00" * 16)
+        password_ok = verify_password(password or "", stored)
+        if not row or not password_ok or confirmation != "DELETE":
+            return False
+        conn.execute("DELETE FROM auth_sessions WHERE user_id=?", (row["id"],))
+        conn.execute("DELETE FROM recovery_codes WHERE user_id=?", (row["id"],))
+        conn.execute("DELETE FROM users WHERE id=?", (row["id"],))
     return True
 
 

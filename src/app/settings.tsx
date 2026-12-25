@@ -10,6 +10,7 @@ import { buildLocalExport, clearAllLocalData, clearAllParcels, COPYRIGHT,
   loadParcels } from "@/lib/parcels";
 import { hasGmailSession, privacyDelete, privacyExport } from "@/lib/backend";
 import { SUPPORT_EMAIL_PLACEHOLDER } from "@/lib/legal";
+import { DeleteAccountSection } from "@/components/DeleteAccount";
 import { lastCheckedAt, loadRefreshPrefs, RefreshPrefs,
   requestNotificationPermission, runHourlyRefresh,
   saveRefreshPrefs } from "@/lib/refresh";
@@ -370,6 +371,10 @@ export default function Settings() {
       {!!privacyMsg && <Text style={s.clearMsg} accessibilityLiveRegion="polite">{privacyMsg}</Text>}
       <Text style={s.note}>Gmail is read-only, you approve every order
         added, and tokens stay encrypted on the server — never in the app.</Text>
+
+      <Text style={s.section}>Account</Text>
+      <DeleteAccountSection />
+      <View style={{ height: 8 }} />
 
       <Text style={s.section}>Support</Text>
       <View style={s.card}>

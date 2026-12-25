@@ -34,6 +34,17 @@ v1.2.0; the remaining 18 below), plus accounts and a UI pass.
   (Python 3.9-compatible); frontend smoke tests (`npm run test:smoke`:
   import/scam/share/dock/select); contextual accessibility labels;
   README/docs links updated to DacOVO with honest feature limits.
+- **City autocomplete** — typing a few letters in any city field
+  (estimator From/To, compare couriers + book pickup, pincode
+  serviceability, address-book city) suggests matching Indian cities
+  with state + main pincode; tap to fill. Ranked matching: name
+  prefix/contains, old names (bang → Bengaluru, bombay → Mumbai),
+  state, pincode prefix and typo-tolerant fuzzy (hyderbad →
+  Hyderabad). City list expanded 40 → 198 (frontend + backend
+  mirror, so estimator/map recognise them too); pincode fields accept
+  a city name and fill its pincode; address book fills an empty
+  pincode from the picked city. Suggestions are inline (no overlay),
+  so the fixed dock/keyboard stay clear.
 - **Home declutter** — cramped quick-actions row removed (dock covers
   Import/Shipping/Account, Add long-press is Scan, estimator lives in
   Shipping, Delivery/Family in drawer/Account); slimmer filter chips,

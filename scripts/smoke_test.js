@@ -129,4 +129,37 @@ check("otp vault web encryption present", () => {
   assert.ok(src.includes("not saved in plain text"));
 });
 
+// City autocomplete: prefix, alias, contains, fuzzy, pincode, expanded list.
+const cities = load(path.join(root, "src/lib/cities.ts"));
+check("city suggestions rank prefix/alias/fuzzy/pin", () => {
+  const names = (q) => cities.suggestCities(q).map((s) => s.city.name);
+  assert.strictEqual(names("hyd")[0], "Hyderabad");
+  assert.strictEqual(names("bang")[0], "Bengaluru");
+  assert.strictEqual(names("bombay")[0], "Mumbai");
+  assert.ok(names("derab").includes("Hyderabad"), "contains match");
+  assert.strictEqual(names("hyderbad")[0], "Hyderabad", "fuzzy typo");
+  assert.strictEqual(names("banglore")[0], "Bengaluru", "fuzzy alias");
+  assert.strictEqual(names("560")[0], "Bengaluru", "pincode prefix");
+  assert.strictEqual(names("war")[0], "Warangal", "expanded list");
+  assert.strictEqual(names("vizag")[0], "Visakhapatnam");
+  assert.ok(cities.CITIES.length >= 190, "city list expanded");
+  const hyd = cities.suggestCities("hyd")[0].city;
+  assert.strictEqual(hyd.state, "Telangana");
+  assert.strictEqual(hyd.pin, "500001");
+  assert.deepStrictEqual(names("zzzz"), []);
+});
+check("city autocomplete wired into every city input", () => {
+  const est = fs.readFileSync(path.join(root, "src/app/estimate.tsx"), "utf8");
+  const tools = fs.readFileSync(path.join(root, "src/app/tools.tsx"), "utf8");
+  const field = fs.readFileSync(
+    path.join(root, "src/components/CityField.tsx"), "utf8");
+  assert.strictEqual((est.match(/<CityField/g) || []).length, 2, "estimator from/to");
+  assert.ok((tools.match(/<CityField/g) || []).length >= 5,
+    "address city + pincode x2 + compare/pickup from/to");
+  assert.ok(tools.includes('fill="pin"'), "pincode fields fill pincode");
+  assert.ok(field.includes("accessibilityHint"));
+  assert.ok(field.includes("accessibilityRole=\"button\""));
+  assert.ok(!field.includes("position: \"absolute\""), "no overlay over dock");
+});
+
 console.log(`\n${passed} smoke tests passed`);

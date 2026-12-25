@@ -14,6 +14,7 @@ import {
 import { etaFor, loadParcels, Parcel, saveParcels, STATUS_LABEL } from "@/lib/parcels";
 import { SPACING, ThemeColors, useTheme } from "@/lib/theme";
 import { Btn, Chip, EmptyState, FadeIn, Field, Notice, pageStyle, Row, Section } from "@/components/ui";
+import { CityField } from "@/components/CityField";
 import { Alert } from "@/lib/alert";
 import { shippingEstimate } from "@/lib/backend";
 
@@ -271,8 +272,11 @@ export default function Tools({ area = "utilities" }: { area?: FeatureArea }) {
         <Field label="Address" value={addr.line}
           onChangeText={(v) => setAddr({ ...addr, line: v })} placeholder="Flat, street, area" />
         <Row>
-          <View style={{ flex: 1 }}><Field label="City" value={addr.city}
-            onChangeText={(v) => setAddr({ ...addr, city: v })} placeholder="Hyderabad" /></View>
+          <View style={{ flex: 1 }}><CityField label="City" value={addr.city}
+            onChangeText={(v) => setAddr({ ...addr, city: v })}
+            onSelect={(c) => setAddr({ ...addr, city: c.name,
+              pincode: addr.pincode || c.pin || "" })}
+            placeholder="Hyderabad" /></View>
           <View style={{ flex: 1 }}><Field label="Pincode" keyboardType="numeric" maxLength={6}
             value={addr.pincode}
             onChangeText={(v) => setAddr({ ...addr, pincode: v })} placeholder="500001" /></View>
@@ -325,13 +329,19 @@ export default function Tools({ area = "utilities" }: { area?: FeatureArea }) {
       </Section>, 8)}
 
       {wrap(<Section title="Pincode serviceability" icon="location-outline">
-        <Field label="From pincode (for live check)" value={pinFrom} onChangeText={setPinFrom}
-          keyboardType="numeric" maxLength={6} placeholder="500001" />
-        <Field label="To pincode" value={pin} onChangeText={setPin}
-          keyboardType="numeric" maxLength={6} placeholder="560001" />
+        <CityField label="From pincode or city (for live check)" fill="pin"
+          value={pinFrom} onChangeText={setPinFrom}
+          placeholder="500001 or Hyderabad" />
+        <CityField label="To pincode or city" fill="pin"
+          value={pin} onChangeText={setPin}
+          placeholder="560001 or Bengaluru" />
         <Btn label={busy ? "Checking…" : "Check serviceability"} icon="search-outline"
-          busy={busy} disabled={pin.trim().length !== 6}
+          busy={busy} disabled={!pin.trim()}
           onPress={async () => {
+            if (!/^[1-9]\d{5}$/.test(pin.trim())) {
+              setMsg("Enter a 6-digit pincode, or type a city and tap its suggestion.");
+              return;
+            }
             setBusy(true);
             setPinResult(pincodeServiceability(pin)); setPinLive("");
             if (/^[1-9]\d{5}$/.test(pinFrom.trim())) {
@@ -357,9 +367,9 @@ export default function Tools({ area = "utilities" }: { area?: FeatureArea }) {
 
       {wrap(<Section title="Compare couriers + book pickup" icon="git-compare-outline"
         sub="Live Shiprocket rates for pincode → pincode, else labelled estimate. Pickup saves a draft; booking is not placed yet.">
-        <Field label="From (pincode or city)" value={pick.from}
+        <CityField label="From (pincode or city)" value={pick.from}
           onChangeText={(v) => setPick({ ...pick, from: v })} placeholder="Mumbai" />
-        <Field label="To (pincode or city)" value={pick.to}
+        <CityField label="To (pincode or city)" value={pick.to}
           onChangeText={(v) => setPick({ ...pick, to: v })} placeholder="560001" />
         <Field label="Weight (kg)" value={pick.weight} keyboardType="numeric"
           onChangeText={(v) => setPick({ ...pick, weight: v })} placeholder="1" />

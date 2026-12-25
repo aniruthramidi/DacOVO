@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from
 import { Ionicons } from "@expo/vector-icons";
 import { estimateShipping, Estimate } from "@/lib/shipping";
 import { shippingEstimate } from "@/lib/backend";
+import { CityField } from "@/components/CityField";
 import { ThemeColors, useTheme } from "@/lib/theme";
 
 const TYPES = [
@@ -48,22 +49,18 @@ export default function EstimateScreen() {
       <Text style={s.sub}>Live Shiprocket rates for pincode → pincode; city routes show a labelled estimate.</Text>
       <View style={s.row}>
         <View style={{ flex: 1 }}>
-          <Text style={s.label}>From</Text>
-          <TextInput style={s.input} value={origin} onChangeText={setOrigin}
-            placeholder="Pincode or city" placeholderTextColor={colors.placeholder}
-            autoCorrect={false} accessibilityLabel="From pincode or city" />
+          <CityField label="From" value={origin} onChangeText={setOrigin}
+            placeholder="Pincode or city" />
         </View>
         <Pressable onPress={() => { setOrigin(destination); setDestination(origin); }}
           accessibilityRole="button" accessibilityLabel="Swap from and to"
-          hitSlop={6} style={{ marginTop: 44, width: 44, height: 44,
+          hitSlop={6} style={{ marginTop: 32, width: 44, height: 44,
             alignItems: "center", justifyContent: "center" }}>
           <Ionicons name="swap-horizontal" size={20} color={colors.accentIcon} />
         </Pressable>
         <View style={{ flex: 1 }}>
-          <Text style={s.label}>To</Text>
-          <TextInput style={s.input} value={destination} onChangeText={setDestination}
-            placeholder="Pincode or city" placeholderTextColor={colors.placeholder}
-            autoCorrect={false} accessibilityLabel="To pincode or city" />
+          <CityField label="To" value={destination} onChangeText={setDestination}
+            placeholder="Pincode or city" />
         </View>
       </View>
       <Text style={s.label}>Weight (kg)</Text>

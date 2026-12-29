@@ -57,6 +57,8 @@ Please reply to review comments instead of opening a new PR.
 ## Checks before you push
 
 ```bash
+npm test
+npm run test:smoke
 npx tsc --noEmit
 npx expo lint
 npm run check:secrets

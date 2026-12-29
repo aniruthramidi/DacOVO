@@ -123,6 +123,15 @@ npm install --legacy-peer-deps
 npx expo start -c        # scan the QR code with Expo Go
 ```
 
+Checks before opening a PR:
+
+```bash
+npm test                 # unit tests for the pure src/lib helpers
+npm run test:smoke       # broader frontend smoke suite
+npm run typecheck        # tsc --noEmit
+npm run lint
+```
+
 Ask before building a big feature. Keep changes small, no clutter.
 
 ## Licence

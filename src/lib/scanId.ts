@@ -6,7 +6,9 @@ export function extractTrackingId(raw: string): string {
   if (!text) return "";
   const labelled = text.match(
     /(?:tracking|awb|waybill|consignment|shipment)[^A-Za-z0-9]{0,12}([A-Za-z0-9][A-Za-z0-9-]{4,49})/i);
-  if (labelled) return labelled[1].toUpperCase();
+  // Every supported courier's ID contains a digit; without one the
+  // "labelled" match is just the next English word ("tracking: delivery").
+  if (labelled && /\d/.test(labelled[1])) return labelled[1].toUpperCase();
   try {
     const url = new URL(text);
     for (const key of ["trackingId", "tracking_id", "awb", "id", "q"]) {
@@ -17,10 +19,11 @@ export function extractTrackingId(raw: string): string {
     if (/^[A-Za-z0-9][A-Za-z0-9-]{4,49}$/.test(seg) && /\d/.test(seg)) {
       return seg.toUpperCase();
     }
+    // A URL with no ID in it (e.g. a plain website QR) has no tracking
+    // ID — don't fall through and return the domain as one.
+    return "";
   } catch { /* not a URL */ }
   const tokens = text.toUpperCase().match(/[A-Z0-9][A-Z0-9-]{4,49}/g) ?? [];
   const withDigit = tokens.filter((t) => /\d/.test(t));
-  const best = (withDigit.length ? withDigit : tokens)
-    .sort((a, b) => b.length - a.length)[0];
-  return best ?? "";
+  return withDigit.sort((a, b) => b.length - a.length)[0] ?? "";
 }

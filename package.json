@@ -54,7 +54,8 @@
     "web": "expo start --web",
     "export:web": "node scripts/generate_assets.js && expo export --platform web && node scripts/inject_pwa.js",
     "build:apk": "eas build --platform android --profile preview",
-    "test:smoke": "node scripts/smoke_test.js"
+    "test:smoke": "node scripts/smoke_test.js",
+    "test": "node --test tests/*.test.js"
   },
   "version": "1.4.0"
 }

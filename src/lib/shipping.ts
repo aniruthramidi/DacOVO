@@ -45,6 +45,16 @@ function resolve(place: string) {
 export function estimateShipping(input: EstimateInput): Estimate {
   const a = resolve(input.origin), b = resolve(input.destination);
   if (!a || !b) throw new Error("Enter a valid pincode or city for both places.");
+  // Guard the maths below: a NaN/negative weight used to flow through
+  // into NaN prices instead of an error the UI can show.
+  if (!Number.isFinite(input.weightKg) || input.weightKg <= 0) {
+    throw new Error("Enter a valid weight in kg.");
+  }
+  const dims = [input.lengthCm, input.widthCm, input.heightCm];
+  if (dims.some((d) => d !== undefined)
+      && dims.some((d) => d === undefined || !Number.isFinite(d) || d <= 0)) {
+    throw new Error("Enter all three dimensions in cm, or leave them empty.");
+  }
   const volumetric = input.lengthCm && input.widthCm && input.heightCm
     ? (input.lengthCm * input.widthCm * input.heightCm) / 5000 : 0;
   const slabs = Math.max(1, Math.ceil(Math.max(input.weightKg, volumetric) / 0.5));

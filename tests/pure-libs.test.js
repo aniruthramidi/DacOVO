@@ -1,0 +1,150 @@
+/* Unit tests for the pure src/lib helpers (no jest): transpile the
+ * TypeScript with the project's own typescript devDependency and run
+ * under Node's built-in test runner. Run: npm test */
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const test = require("node:test");
+const ts = require("typescript");
+
+const root = path.join(__dirname, "..");
+const cache = new Map();
+
+function load(file) {
+  const abs = path.resolve(file);
+  if (cache.has(abs)) return cache.get(abs).exports;
+  const js = ts.transpileModule(fs.readFileSync(abs, "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2020, esModuleInterop: true },
+  }).outputText;
+  const mod = { exports: {} };
+  cache.set(abs, mod);
+  const localRequire = (id) => {
+    if (id.startsWith(".")) {
+      const base = path.join(path.dirname(abs), id);
+      for (const cand of [base + ".ts", base + ".tsx", base]) {
+        if (fs.existsSync(cand)) return load(cand);
+      }
+    }
+    return require(id);
+  };
+  new Function("require", "module", "exports", js)(
+    localRequire, mod, mod.exports);
+  return mod.exports;
+}
+
+const { extractTrackingId } = load(path.join(root, "src/lib/scanId.ts"));
+const { suggestCouriers, confidenceLabel } =
+  load(path.join(root, "src/lib/courierSuggest.ts"));
+const { parcelFingerprint, isQuietHours, notificationText } =
+  load(path.join(root, "src/lib/changeDetect.ts"));
+const { estimateShipping } = load(path.join(root, "src/lib/shipping.ts"));
+
+test("scan: labelled and bare IDs are extracted, upper-cased", () => {
+  assert.equal(extractTrackingId("AWB: 1234567890"), "1234567890");
+  assert.equal(extractTrackingId("tracking id is abc-123456"), "ABC-123456");
+  assert.equal(extractTrackingId("FMPC12345678"), "FMPC12345678");
+});
+
+test("scan: tracking URL query and path IDs are extracted", () => {
+  assert.equal(
+    extractTrackingId("https://x.in/t?awb=abc123456&src=qr"), "ABC123456");
+  assert.equal(
+    extractTrackingId(
+      "https://www.delhivery.com/track-v2/package/1234567890123"),
+    "1234567890123");
+});
+
+test("scan: plain words and ID-less URLs yield no tracking ID", () => {
+  // A website QR or a sentence must not invent an ID ("EXAMPLE",
+  // "DELIVERY") that then gets added as a parcel.
+  assert.equal(extractTrackingId("out for delivery today"), "");
+  assert.equal(extractTrackingId("https://example.com/track"), "");
+  assert.equal(extractTrackingId("https://example.com/"), "");
+  assert.equal(extractTrackingId("tracking: delivery"), "");
+  assert.equal(extractTrackingId(""), "");
+  assert.equal(extractTrackingId("1234"), "");
+});
+
+test("courier suggestion: known formats rank strongest first", () => {
+  assert.equal(suggestCouriers("TBA1234567890")[0].courier, "Amazon");
+  assert.equal(suggestCouriers("EE123456789IN")[0].courier, "India Post");
+  assert.equal(suggestCouriers("FMPC12345678")[0].courier, "Ekart");
+  const numeric = suggestCouriers("1234567890123");
+  assert.deepEqual(numeric.map((s) => s.courier),
+    ["Delhivery", "Xpressbees"]);
+  assert.ok(numeric[0].confidence > numeric[1].confidence);
+});
+
+test("courier suggestion: input is normalised, junk yields nothing", () => {
+  assert.equal(suggestCouriers("  sf-12345678 ")[0].courier, "Shadowfax");
+  assert.deepEqual(suggestCouriers("XYZ"), []);
+  assert.deepEqual(suggestCouriers(""), []);
+  assert.equal(confidenceLabel(98), "Strong match");
+  assert.equal(confidenceLabel(70), "Likely");
+  assert.equal(confidenceLabel(55), "Possible");
+});
+
+test("fingerprint: stable for same scan, changes with status/city", () => {
+  const base = { status: "shipped", currentCity: "Pune",
+    liveEvents: [{ status: "In transit", detail: "Hub scan" }] };
+  assert.equal(parcelFingerprint(base, "Tomorrow"),
+    parcelFingerprint({ ...base, currentCity: " pune " }, "tomorrow"));
+  assert.notEqual(parcelFingerprint(base, "Tomorrow"),
+    parcelFingerprint({ ...base, status: "delivered" }, "Tomorrow"));
+  assert.notEqual(parcelFingerprint(base, "Tomorrow"),
+    parcelFingerprint({ ...base, currentCity: "Mumbai" }, "Tomorrow"));
+});
+
+test("quiet hours: 22:00-06:59", () => {
+  const at = (h) => isQuietHours(new Date(2026, 0, 1, h));
+  assert.deepEqual([6, 7, 21, 22].map(at), [true, false, false, true]);
+});
+
+test("notification text never leaks tracking ID in either mode", () => {
+  const p = { item: "Shoes", courier: "DTDC", status: "shipped",
+    currentCity: "Pune", trackingId: "SECRET123456",
+    liveEvents: [{ status: "In transit", detail: "Hub" }] };
+  for (const hide of [true, false]) {
+    const { title, body } = notificationText(p, hide, "Tomorrow", "Shipped");
+    assert.ok(!`${title} ${body}`.includes("SECRET123456"));
+    assert.ok(body.includes("Pune"));
+  }
+});
+
+const route = { origin: "Hyderabad", destination: "Chennai",
+  weightKg: 1, parcelType: "standard", cod: false };
+
+test("shipping estimate: sorted, one cheapest, prices are ranges", () => {
+  const est = estimateShipping(route);
+  assert.equal(est.source, "estimate");
+  assert.equal(est.chargeableWeightKg, 1);
+  assert.equal(est.results.filter((r) => r.cheapest).length, 1);
+  assert.equal(est.results.filter((r) => r.fastest).length, 1);
+  const lows = est.results.map((r) => r.priceLow);
+  assert.deepEqual(lows, [...lows].sort((a, b) => a - b));
+  for (const r of est.results) assert.ok(r.priceHigh > r.priceLow);
+});
+
+test("shipping estimate: volumetric weight and COD raise the price", () => {
+  const bulky = estimateShipping({ ...route,
+    lengthCm: 50, widthCm: 40, heightCm: 30 });
+  assert.equal(bulky.volumetricWeightKg, 12);
+  assert.equal(bulky.chargeableWeightKg, 12);
+  const cod = estimateShipping({ ...route, cod: true });
+  assert.ok(cod.results[0].priceLow >=
+    estimateShipping(route).results[0].priceLow);
+});
+
+test("shipping estimate: invalid weight/dimensions throw, no NaN prices", () => {
+  for (const weightKg of [NaN, 0, -5, Infinity]) {
+    assert.throws(() => estimateShipping({ ...route, weightKg }),
+      /weight/i);
+  }
+  assert.throws(() => estimateShipping({ ...route, lengthCm: 10 }),
+    /dimension/i);
+  assert.throws(() => estimateShipping({ ...route,
+    lengthCm: 10, widthCm: -1, heightCm: 5 }), /dimension/i);
+  assert.throws(() => estimateShipping({ ...route, origin: "Nowhereville" }),
+    /valid pincode or city/i);
+});

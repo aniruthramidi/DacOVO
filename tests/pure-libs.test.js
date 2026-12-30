@@ -66,6 +66,35 @@ test("scan: plain words and ID-less URLs yield no tracking ID", () => {
   assert.equal(extractTrackingId("1234"), "");
 });
 
+test("scan: URL query words without a digit are not tracking IDs", () => {
+  // The digit rule applied to labelled/path IDs but not query values,
+  // so ?awb=DELIVERY and ?q=hello were invented into parcels.
+  assert.equal(extractTrackingId("https://x.in/t?awb=DELIVERY"), "");
+  assert.equal(extractTrackingId("https://x.in/t?q=hello"), "");
+  assert.equal(extractTrackingId("https://x.in/t?id=abcdef"), "");
+});
+
+test("scan: trailing hyphens and sentence punctuation are stripped", () => {
+  assert.equal(extractTrackingId("AWB: ABC123456-"), "ABC123456");
+  assert.equal(extractTrackingId("ABC123456-"), "ABC123456");
+  assert.equal(
+    extractTrackingId("https://x.in/t?awb=ABC123456-"), "ABC123456");
+  assert.equal(
+    extractTrackingId("https://x.in/track/1234567890."), "1234567890");
+  assert.equal(
+    extractTrackingId("Track at https://x.in/track/ABC123456."),
+    "ABC123456");
+});
+
+test("scan: a colon prefix or over-long token does not invent an ID", () => {
+  // "Note: ..." used to parse as a URL with scheme "note:" and the
+  // real ID was lost; a >50-char token was truncated into a wrong ID.
+  assert.equal(extractTrackingId("Note: ABC123456"), "ABC123456");
+  const overLong = "A".repeat(10) + "1234567890".repeat(6);
+  assert.equal(extractTrackingId(overLong), "");
+  assert.equal(extractTrackingId(`AWB: ${overLong}`), "");
+});
+
 test("courier suggestion: known formats rank strongest first", () => {
   assert.equal(suggestCouriers("TBA1234567890")[0].courier, "Amazon");
   assert.equal(suggestCouriers("EE123456789IN")[0].courier, "India Post");

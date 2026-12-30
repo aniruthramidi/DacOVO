@@ -39,6 +39,8 @@ const { suggestCouriers, confidenceLabel } =
 const { parcelFingerprint, isQuietHours, notificationText } =
   load(path.join(root, "src/lib/changeDetect.ts"));
 const { estimateShipping } = load(path.join(root, "src/lib/shipping.ts"));
+const { CITIES, findCity, suggestCities, searchCities, distanceKm,
+  etaDaysEstimate } = load(path.join(root, "src/lib/cities.ts"));
 
 test("scan: labelled and bare IDs are extracted, upper-cased", () => {
   assert.equal(extractTrackingId("AWB: 1234567890"), "1234567890");
@@ -176,4 +178,63 @@ test("shipping estimate: invalid weight/dimensions throw, no NaN prices", () => 
     lengthCm: 10, widthCm: -1, heightCm: 5 }), /dimension/i);
   assert.throws(() => estimateShipping({ ...route, origin: "Nowhereville" }),
     /valid pincode or city/i);
+});
+
+test("cities: findCity resolves aliases and facility strings", () => {
+  assert.equal(findCity("Vizag").name, "Visakhapatnam");
+  assert.equal(findCity("New Delhi").name, "Delhi");
+  assert.equal(findCity("Mumbai_Nerul_C (Maharashtra)").name, "Mumbai");
+  assert.equal(findCity("Out for delivery in Pune").name, "Pune");
+  assert.equal(findCity("Nowhereville"), undefined);
+  assert.equal(findCity(""), undefined);
+  assert.equal(findCity(null), undefined);
+});
+
+test("cities: suggestions rank alias, pincode prefix and typos", () => {
+  const bang = suggestCities("bang")[0];
+  assert.equal(bang.city.name, "Bengaluru");
+  assert.equal(bang.alias, "bangalore");
+  assert.equal(suggestCities("560")[0].city.name, "Bengaluru");
+  assert.equal(suggestCities("hyderbad")[0].city.name, "Hyderabad");
+  assert.equal(suggestCities("pune")[0].city.name, "Pune");
+  assert.deepEqual(suggestCities(""), []);
+  assert.deepEqual(searchCities("").map((c) => c.name),
+    ["Delhi", "Mumbai", "Bengaluru", "Chennai", "Hyderabad",
+      "Kolkata", "Pune", "Ahmedabad"]);
+});
+
+test("cities: a negative or NaN limit never returns the whole table", () => {
+  // slice(0, -1) returned 196 of 198 cities.
+  assert.deepEqual(suggestCities("a", -1), []);
+  assert.deepEqual(suggestCities("pune", 0), []);
+  assert.equal(suggestCities("a", 2).length, 2);
+  assert.deepEqual(searchCities("", -1), []);
+  assert.equal(searchCities("", NaN).length, 8);
+});
+
+test("cities: distance and ETA estimates are sane", () => {
+  const hyd = findCity("Hyderabad"), chennai = findCity("Chennai");
+  assert.equal(distanceKm(hyd, hyd), 0);
+  assert.equal(distanceKm(hyd, chennai), 515);
+  assert.equal(distanceKm(chennai, hyd), 515);
+  assert.equal(etaDaysEstimate(hyd, chennai), 2);
+  assert.equal(etaDaysEstimate(hyd, hyd), 1);
+  assert.equal(etaDaysEstimate(undefined, chennai), null);
+  const antipodal = distanceKm(
+    { name: "a", state: "", lat: 0, lng: 0 },
+    { name: "b", state: "", lat: 0, lng: 180 });
+  assert.ok(Number.isFinite(antipodal) && antipodal > 19000);
+});
+
+test("cities: table has unique names/pincodes and India coordinates", () => {
+  // Guards the hand-maintained 198-city table against duplicate or
+  // mistyped rows silently breaking lookup and distance maths.
+  assert.equal(new Set(CITIES.map((c) => c.name)).size, CITIES.length);
+  assert.equal(new Set(CITIES.map((c) => c.pin)).size, CITIES.length);
+  for (const c of CITIES) {
+    assert.match(c.pin, /^[1-9]\d{5}$/, c.name);
+    assert.ok(c.lat >= 6 && c.lat <= 38, `${c.name} lat`);
+    assert.ok(c.lng >= 68 && c.lng <= 98, `${c.name} lng`);
+    assert.ok(c.state.trim(), `${c.name} state`);
+  }
 });

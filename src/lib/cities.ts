@@ -276,6 +276,11 @@ const isSubsequence = (q: string, t: string) => {
  * pincode prefix > fuzzy (typos like "hyderbad") > subsequence.
  * Major cities keep their list order within a rank.
  */
+/** A limit is a count: negative/NaN used to slice from the end and
+ * return nearly the whole city table instead of nothing/default. */
+const clampLimit = (limit: number, fallback: number) =>
+  Number.isFinite(limit) ? Math.max(0, Math.floor(limit)) : fallback;
+
 export function suggestCities(q: string, limit = 6): CitySuggestion[] {
   const query = norm(q);
   if (!query) return [];
@@ -313,11 +318,11 @@ export function suggestCities(q: string, limit = 6): CitySuggestion[] {
     if (score < Infinity) scored.push({ score, order, s: { city, alias } });
   });
   return scored.sort((a, b) => a.score - b.score || a.order - b.order)
-    .slice(0, limit).map((x) => x.s);
+    .slice(0, clampLimit(limit, 6)).map((x) => x.s);
 }
 
 export function searchCities(q: string, limit = 8): City[] {
-  if (!q.trim()) return CITIES.slice(0, limit);
+  if (!q.trim()) return CITIES.slice(0, clampLimit(limit, 8));
   return suggestCities(q, limit).map((s) => s.city);
 }
 
@@ -327,7 +332,9 @@ export function distanceKm(a: City, b: City): number {
   const dLat = rad(b.lat - a.lat), dLng = rad(b.lng - a.lng);
   const h = Math.sin(dLat / 2) ** 2
     + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
-  return Math.round(2 * R * Math.asin(Math.sqrt(h)));
+  // Clamp: floating point can push h a hair past 1 for near-antipodal
+  // points, and asin(>1) is NaN.
+  return Math.round(2 * R * Math.asin(Math.sqrt(Math.min(1, Math.max(0, h)))));
 }
 
 /** Rough road ETA in days: ~450 km/day for surface courier. */

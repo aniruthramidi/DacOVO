@@ -33,7 +33,7 @@ const PIN_ZONE: Record<string, [number, number]> = {
 };
 
 function resolve(place: string) {
-  const text = place.trim();
+  const text = typeof place === "string" ? place.trim() : "";
   if (/^[1-9]\d{5}$/.test(text)) {
     const [lat, lng] = PIN_ZONE[text[0]];
     return { label: text, name: text, state: "", lat, lng };
@@ -46,14 +46,27 @@ export function estimateShipping(input: EstimateInput): Estimate {
   const a = resolve(input.origin), b = resolve(input.destination);
   if (!a || !b) throw new Error("Enter a valid pincode or city for both places.");
   // Guard the maths below: a NaN/negative weight used to flow through
-  // into NaN prices instead of an error the UI can show.
-  if (!Number.isFinite(input.weightKg) || input.weightKg <= 0) {
-    throw new Error("Enter a valid weight in kg.");
+  // into NaN prices instead of an error the UI can show. The caps
+  // mirror the backend estimator (weight <= 100 kg, each dimension
+  // <= 300 cm, known parcel type) so the on-device fallback accepts
+  // exactly what the API accepts — an unknown type or a huge
+  // weight/dimension otherwise produced NaN/Infinity prices here
+  // while the backend rejected the same input.
+  if (!Number.isFinite(input.weightKg) || input.weightKg <= 0
+      || input.weightKg > 100) {
+    throw new Error("Enter a valid weight in kg (up to 100 kg).");
   }
   const dims = [input.lengthCm, input.widthCm, input.heightCm];
   if (dims.some((d) => d !== undefined)
       && dims.some((d) => d === undefined || !Number.isFinite(d) || d <= 0)) {
     throw new Error("Enter all three dimensions in cm, or leave them empty.");
+  }
+  if (dims.some((d) => d !== undefined && d > 300)) {
+    throw new Error("Dimensions must be up to 300 cm each.");
+  }
+  const typeMult = TYPE_MULT[input.parcelType] as number | undefined;
+  if (typeMult === undefined) {
+    throw new Error("Choose a parcel type: document, standard or fragile.");
   }
   const volumetric = input.lengthCm && input.widthCm && input.heightCm
     ? (input.lengthCm * input.widthCm * input.heightCm) / 5000 : 0;
@@ -64,7 +77,7 @@ export function estimateShipping(input: EstimateInput): Estimate {
     : km < 1200 ? ["National", 1.35, 3] as const
     : ["Long distance", 1.7, 4] as const;
   const results: EstimateResult[] = COURIERS.map(([courier, base, per, codFee, speed]) => {
-    let price = (base + per * (slabs - 1)) * zoneMult * TYPE_MULT[input.parcelType];
+    let price = (base + per * (slabs - 1)) * zoneMult * typeMult;
     if (input.cod) price += codFee;
     const priceLow = Math.max(20, Math.round((price * 0.85) / 5) * 5);
     const daysLow = Math.max(1, Math.round(baseDays * speed));

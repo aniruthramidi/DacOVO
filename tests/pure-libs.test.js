@@ -291,3 +291,26 @@ test("display item: placeholders fall back, 'Other' is not a courier", () => {
   assert.equal(displayItem(null, null, "other"), "Parcel");
   assert.equal(displayItem(null, null, null), "Parcel");
 });
+
+test("shipping estimate: backend limits are mirrored on-device", () => {
+  // The API caps weight at 100 kg and dimensions at 300 cm and
+  // rejects unknown parcel types; the local fallback used to accept
+  // all three and emit NaN/Infinity prices for the last two.
+  assert.throws(() => estimateShipping({ ...route, weightKg: 101 }),
+    /weight/i);
+  assert.throws(() => estimateShipping({ ...route, weightKg: 1e308 }),
+    /weight/i);
+  assert.throws(() => estimateShipping({ ...route,
+    lengthCm: 301, widthCm: 10, heightCm: 10 }), /dimension/i);
+  assert.throws(() => estimateShipping({ ...route, parcelType: "heavy" }),
+    /parcel type/i);
+  assert.throws(() => estimateShipping({ ...route, origin: null }),
+    /valid pincode or city/i);
+  // Boundary values still estimate, with finite prices throughout.
+  for (const input of [{ ...route, weightKg: 100 },
+      { ...route, lengthCm: 300, widthCm: 300, heightCm: 300 }]) {
+    const est = estimateShipping(input);
+    assert.ok(est.results.every((r) =>
+      Number.isFinite(r.priceLow) && Number.isFinite(r.priceHigh)));
+  }
+});

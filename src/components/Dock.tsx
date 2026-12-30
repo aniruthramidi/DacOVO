@@ -4,15 +4,23 @@ import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "@/lib/theme";
 import { GlassBackdrop } from "@/components/Glass";
+import { Aricon, AriconName } from "@/components/Aricon";
 
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
+/** Dock glyphs are Aricons where the free set has a match (home,
+ * download, plus, cube); Account keeps Ionicons — the free set has
+ * no person icon. `activeIcon` is the Ionicons filled variant used
+ * for Account; Aricon items signal active via thicker stroke. */
 const ITEMS: { label: string; icon: IconName; activeIcon: IconName;
-  href: string; match: string[] }[] = [
-  { label: "Home", icon: "home-outline", activeIcon: "home", href: "/", match: ["/"] },
+  aricon?: AriconName; href: string; match: string[] }[] = [
+  { label: "Home", icon: "home-outline", activeIcon: "home",
+    aricon: "home", href: "/", match: ["/"] },
   { label: "Import", icon: "download-outline", activeIcon: "download",
-    href: "/import", match: ["/import", "/gmail"] },
-  { label: "Add", icon: "add", activeIcon: "add", href: "/add", match: ["/add", "/scan"] },
-  { label: "Shipping", icon: "cube-outline", activeIcon: "cube", href: "/shipping",
+    aricon: "download", href: "/import", match: ["/import", "/gmail"] },
+  { label: "Add", icon: "add", activeIcon: "add", aricon: "plus",
+    href: "/add", match: ["/add", "/scan"] },
+  { label: "Shipping", icon: "cube-outline", activeIcon: "cube",
+    aricon: "cube", href: "/shipping",
     match: ["/shipping", "/estimate", "/delivery"] },
   { label: "Account", icon: "person-outline", activeIcon: "person", href: "/account",
     match: ["/account", "/family", "/tools", "/settings"] },
@@ -78,10 +86,17 @@ export function Dock() {
                 borderColor: scheme === "dark" ? "#FFFFFF" : "#111111" },
               !center && active && { backgroundColor: scheme === "dark"
                 ? "rgba(255,255,255,0.14)" : "rgba(0,0,0,0.07)" }]}>
-              <Ionicons name={active && !center ? item.activeIcon : item.icon}
-                size={center ? 28 : 25}
-                color={center ? "#FFFFFF"
-                  : active ? colors.accentIcon : colors.textSecondary} />
+              {item.aricon
+                ? <Aricon name={item.aricon} size={center ? 28 : 25}
+                    active={active && !center}
+                    strokeWidth={center ? 2.4 : 1.9}
+                    color={center ? "#FFFFFF"
+                      : active ? colors.accentIcon
+                      : colors.textSecondary} />
+                : <Ionicons name={active ? item.activeIcon : item.icon}
+                    size={25}
+                    color={active ? colors.accentIcon
+                      : colors.textSecondary} />}
             </View>
           </Pressable>
         );

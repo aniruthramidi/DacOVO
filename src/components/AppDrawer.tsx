@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ThemeColors, useTheme } from "@/lib/theme";
 import { GlassBackdrop } from "@/components/Glass";
 import { DacovoLogo } from "@/components/Logo";
+import { Aricon, AriconName } from "@/components/Aricon";
 
 import { DISCORD_URL, SUPPORT_EMAIL, TELEGRAM_URL } from "@/lib/legal";
 import { APP_VERSION } from "@/lib/appVersion";
@@ -27,7 +28,7 @@ export function HamburgerButton() {
   return (
     <Pressable onPress={openDrawer} hitSlop={12} accessibilityLabel="Open menu"
       style={({ pressed }) => [hb.btn, pressed && { opacity: 0.6 }]}>
-      <Ionicons name="menu" size={26} color={colors.text} />
+      <Aricon name="menu" size={26} color={colors.text} />
     </Pressable>
   );
 }
@@ -39,25 +40,26 @@ const hb = StyleSheet.create({ btn: { width: 52, height: 48, marginLeft: 12,
   shadowOpacity: 0, elevation: 0 } });
 
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
-interface Item { label: string; sub?: string; icon: IconName; href: string }
+interface Item { label: string; sub?: string; icon: IconName;
+  aricon?: AriconName; href: string }
 
 const GROUPS: { title: string; items: Item[] }[] = [
   { title: "Home — daily", items: [
-    { label: "Home", sub: "Tracking", icon: "home-outline", href: "/" },
-    { label: "Add parcel", icon: "add-circle-outline", href: "/add" },
+    { label: "Home", sub: "Tracking", icon: "home-outline", aricon: "home", href: "/" },
+    { label: "Add parcel", icon: "add-circle-outline", aricon: "plus", href: "/add" },
     { label: "Scan barcode", sub: "Barcode / QR tracking ID", icon: "barcode-outline", href: "/scan" },
-    { label: "Import", sub: "WhatsApp / SMS / screenshot / voice / scam check", icon: "download-outline", href: "/import" },
+    { label: "Import", sub: "WhatsApp / SMS / screenshot / voice / scam check", icon: "download-outline", aricon: "download", href: "/import" },
     { label: "Connect Gmail", sub: "Review orders from email", icon: "mail-outline", href: "/gmail" },
-    { label: "Shipping", sub: "Compare · pickup · pincode", icon: "cube-outline", href: "/shipping" },
+    { label: "Shipping", sub: "Compare · pickup · pincode", icon: "cube-outline", aricon: "cube", href: "/shipping" },
     { label: "Shipping estimator", sub: "Live rates pincode → pincode", icon: "calculator-outline", href: "/estimate" },
     { label: "Delivery", sub: "COD · calendar · returns · ratings", icon: "bicycle-outline", href: "/delivery" },
   ]},
   { title: "Account", items: [
     { label: "Account", sub: "Profile · sign in / guest", icon: "person-circle-outline", href: "/account" },
-    { label: "More tools", sub: "Search cloud · refunds · seller · teams · watch", icon: "grid-outline", href: "/more" },
+    { label: "More tools", sub: "Search cloud · refunds · seller · teams · watch", icon: "grid-outline", aricon: "grid", href: "/more" },
     { label: "Family & sharing", sub: "Members · share links · addresses", icon: "people-outline", href: "/family" },
     { label: "Utilities", sub: "OTP vault · language · widget · Premium", icon: "construct-outline", href: "/tools" },
-    { label: "Settings", sub: "Appearance & parcels", icon: "settings-outline", href: "/settings" },
+    { label: "Settings", sub: "Appearance & parcels", icon: "settings-outline", aricon: "settings", href: "/settings" },
     { label: "About", sub: `Version ${APP_VERSION} · copyright · support`, icon: "information-circle-outline", href: "/account" },
   ]},
 ];
@@ -126,7 +128,7 @@ export function DrawerProvider({ children }: { children: ReactNode }) {
                   <Text style={s.appSub}>Every parcel, tracked.</Text>
                 </View>
                 <Pressable onPress={closeDrawer} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close menu" style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
-                  <Ionicons name="close" size={26} color={colors.text} />
+                  <Aricon name="close" size={26} color={colors.text} />
                 </Pressable>
               </View>
 
@@ -141,14 +143,19 @@ export function DrawerProvider({ children }: { children: ReactNode }) {
                       accessibilityRole="button" accessibilityLabel={item.label}
                       accessibilityState={{ selected: active }}
                       style={({ pressed }) => [s.item, active && s.itemActive, pressed && s.itemPressed]}>
-                      <View style={s.iconSlot}><Ionicons name={item.icon} size={21}
-                        color={active ? colors.accentIcon : colors.textSecondary} /></View>
+                      <View style={s.iconSlot}>{item.aricon
+                        ? <Aricon name={item.aricon} size={21} active={active}
+                            color={active ? colors.accentIcon
+                              : colors.textSecondary} />
+                        : <Ionicons name={item.icon} size={21}
+                            color={active ? colors.accentIcon
+                              : colors.textSecondary} />}</View>
                       <View style={{ flex: 1 }}>
                         <Text style={[s.itemLabel, active && s.itemLabelActive]}>{item.label}</Text>
                         {!!item.sub && <Text style={s.itemSub}>{item.sub}</Text>}
                       </View>
                       {item.href === "/settings" && <Text style={s.itemSub}>{themeLabel}</Text>}
-                      <View style={s.chevSlot}><Ionicons name="chevron-forward" size={17} color={colors.textSecondary} /></View>
+                      <View style={s.chevSlot}><Aricon name="chevronRight" size={17} color={colors.textSecondary} /></View>
                     </Pressable>
                   );
                 })}
@@ -178,8 +185,8 @@ export function DrawerProvider({ children }: { children: ReactNode }) {
                     <Text style={s.itemLabel}>{row.label}</Text>
                     <Text style={s.itemSub}>{row.sub}</Text>
                   </View>
-                  <View style={s.chevSlot}><Ionicons name="open-outline" size={17}
-                    color={colors.textSecondary} /></View>
+                  <View style={s.chevSlot}><Aricon name="externalLink"
+                    size={17} color={colors.textSecondary} /></View>
                 </Pressable>
                 ))}
               </View>

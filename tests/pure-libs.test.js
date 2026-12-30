@@ -314,3 +314,31 @@ test("shipping estimate: backend limits are mirrored on-device", () => {
       Number.isFinite(r.priceLow) && Number.isFinite(r.priceHigh)));
   }
 });
+
+test("courier suggestion: nullish input and copied separators", () => {
+  assert.deepEqual(suggestCouriers(null), []);
+  assert.deepEqual(suggestCouriers(undefined), []);
+  assert.equal(suggestCouriers("SF.12345678")[0].courier, "Shadowfax");
+  assert.equal(suggestCouriers("sf_12345678")[0].courier, "Shadowfax");
+  // FMP/FMPC/FMPP are one Ekart rule: exactly one suggestion each.
+  for (const id of ["FMP12345678", "FMPC12345678", "FMPP12345678"]) {
+    const sug = suggestCouriers(id);
+    assert.equal(sug.filter((x) => x.courier === "Ekart").length, 1, id);
+    assert.equal(sug[0].confidence, 95, id);
+  }
+});
+
+test("fingerprint and notification text tolerate blank fields", () => {
+  const base = { status: "shipped", currentCity: "Pune" };
+  assert.equal(parcelFingerprint(base, null),
+    parcelFingerprint(base, ""));
+  const blank = { item: "Shoes", courier: "  ", status: "shipped",
+    currentCity: "   ", liveEvents: [{ status: "  ", detail: "" }] };
+  assert.deepEqual(notificationText(blank, true, "", "Shipped"),
+    { title: "Dacovo update", body: "Shoes — Shipped" });
+  assert.deepEqual(notificationText(blank, false, "  ", "Shipped"),
+    { title: "Shoes — Shipped", body: "" });
+  const padded = { ...blank, courier: " DTDC ", currentCity: " Pune " };
+  assert.equal(notificationText(padded, false, " Tomorrow ", "Shipped").body,
+    "DTDC · Pune · Tomorrow");
+});

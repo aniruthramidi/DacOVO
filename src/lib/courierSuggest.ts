@@ -15,10 +15,10 @@ const RULES: { courier: string; pattern: RegExp; confidence: number; reason: str
     reason: "Amazon IDs start with TBA" },
   { courier: "India Post", pattern: /^[A-Z]{2}\d{9}IN$/, confidence: 98,
     reason: "India Post format, ends with IN" },
-  { courier: "Ekart", pattern: /^FMPP?\d{8,}$/, confidence: 95,
+  // One rule for FMP/FMPC/FMPP (previously two overlapping rules,
+  // the first with a reason that did not match its own pattern).
+  { courier: "Ekart", pattern: /^FMP[CP]?\d{8,}$/, confidence: 95,
     reason: "Ekart IDs start with FMPC/FMPP" },
-  { courier: "Ekart", pattern: /^FMPC\d{8,}$/, confidence: 95,
-    reason: "Ekart IDs start with FMPC" },
   { courier: "Ekart", pattern: /^WSR\d{8,}$/, confidence: 90,
     reason: "Ekart IDs can start with WSR" },
   { courier: "Shadowfax", pattern: /^SF\d{8,}$/, confidence: 90,
@@ -38,7 +38,11 @@ const RULES: { courier: string; pattern: RegExp; confidence: number; reason: str
 ];
 
 export function suggestCouriers(trackingId: string): CourierSuggestion[] {
-  const id = trackingId.trim().toUpperCase().replace(/[\s-]/g, "");
+  // IDs arrive from paste/import parsing: tolerate nullish input and
+  // the separators people copy along with the ID (spaces, hyphens,
+  // dots, underscores) instead of crashing or missing the match.
+  const raw = typeof trackingId === "string" ? trackingId : "";
+  const id = raw.trim().toUpperCase().replace(/[\s\-._]/g, "");
   if (id.length < 6) return [];
   const best = new Map<string, CourierSuggestion>();
   for (const rule of RULES) {

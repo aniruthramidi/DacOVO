@@ -23,7 +23,7 @@ export function parcelFingerprint(p: FingerprintParcel,
     latest?.status ?? "", latest?.detail ?? "",
     routeLast?.city ?? "", routeLast?.datetime ?? "",
     routeLast?.status ?? "",
-  ].map((x) => x.trim().toLowerCase().replace(/\s+/g, " "));
+  ].map((x) => (x ?? "").trim().toLowerCase().replace(/\s+/g, " "));
   let hash = 5381;
   const text = parts.join("\x1f");
   for (let i = 0; i < text.length; i++) {
@@ -48,15 +48,21 @@ export interface NotificationParcel extends FingerprintParcel {
 export function notificationText(p: NotificationParcel,
     hideDetails: boolean, etaText: string, statusLabel: string):
     { title: string; body: string } {
-  const city = p.currentCity ? ` · ${p.currentCity}` : "";
+  // Trim every field first: whitespace-only values from courier
+  // payloads used to leave dangling " · " separators on the lock
+  // screen ("Shoes — Shipped ·    ").
+  const clean = (v?: string | null) => (v ?? "").trim();
+  const item = clean(p.item), label = clean(statusLabel);
+  const city = clean(p.currentCity);
   if (hideDetails) {
     return { title: "Dacovo update",
-      body: `${p.item} — ${statusLabel}${city}` };
+      body: [item, label].filter(Boolean).join(" — ")
+        + (city ? ` · ${city}` : "") };
   }
-  const scan = p.liveEvents?.[0]?.status;
+  const scan = clean(p.liveEvents?.[0]?.status);
   return {
-    title: `${p.item} — ${statusLabel}`,
-    body: [p.courier, p.currentCity, etaText, scan]
+    title: [item, label].filter(Boolean).join(" — "),
+    body: [clean(p.courier), city, clean(etaText), scan]
       .filter(Boolean).join(" · "),
   };
 }

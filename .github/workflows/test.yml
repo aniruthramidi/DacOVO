@@ -1,0 +1,36 @@
+name: Tests
+
+# Unit + smoke suites for the pure src/lib helpers. Both run in plain
+# Node (transpiling TypeScript with the project's own devDependency),
+# so CI needs no native/Expo build steps: npm ci with scripts ignored
+# is enough.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies (no native scripts)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Unit tests (pure libs)
+        run: npm test
+      - name: Smoke tests
+        run: npm run test:smoke
+      - name: Secret scan
+        run: npm run check:secrets

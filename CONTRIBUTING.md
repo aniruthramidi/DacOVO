@@ -65,7 +65,10 @@ npm run check:secrets
 cd backend && python -m pytest    # if you touched backend/
 ```
 
-All must pass. If you changed UI, attach a screenshot or short recording
+All must pass. GitHub Actions (`.github/workflows/test.yml`) runs
+`npm test`, `npm run test:smoke` and `npm run check:secrets` on every
+push to `main` and every pull request; typecheck and lint are still
+local checks. If you changed UI, attach a screenshot or short recording
 (light and dark if relevant) to the PR.
 
 ## Code style

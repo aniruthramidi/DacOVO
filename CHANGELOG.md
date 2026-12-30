@@ -4,6 +4,19 @@ All notable changes to Dacovo are listed here, newest first.
 
 ## v1.4.0 — Unreleased (PWA testing)
 
+- **Pure-library hardening + CI** — scan extraction no longer invents
+  tracking IDs from URL query words (`?awb=DELIVERY`), keeps IDs after
+  a colon prefix or inside a sentence, and rejects over-long tokens
+  instead of truncating them; impossible ETA dates ("31 Feb") are
+  rejected instead of rolling into a different day; the on-device
+  shipping estimator mirrors the backend limits (100 kg / 300 cm /
+  known parcel type) instead of emitting NaN prices; city suggestion
+  limits, courier suggestion and notification text tolerate blank or
+  nullish fields. Unit tests grew 11 → 25 (`npm test`, plus the
+  25-check smoke suite), and GitHub Actions now runs both suites and
+  the secret scan on every push to `main` and pull request
+  (`.github/workflows/test.yml`).
+
 - **New Dacovo logo** — white courier holding a parcel + script
   wordmark, vectorised to true SVG paths (no embedded raster):
   `assets/dacovo-logo.svg` (full), `assets/dacovo-mark.svg` /

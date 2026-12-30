@@ -54,7 +54,8 @@ export function displayItem(item: string | undefined | null,
     return item.trim();
   }
   if (store?.trim()) return `${store.trim()} order`;
-  return courier?.trim() && courier !== "Other" ? `${courier.trim()} parcel` : "Parcel";
+  const name = courier?.trim();
+  return name && name.toLowerCase() !== "other" ? `${name} parcel` : "Parcel";
 }
 
 /** Stored product images that are clearly not products (signature,
@@ -206,37 +207,47 @@ export function parseEtaDate(value: string | undefined | null,
     .replace(/(\d)(st|nd|rd|th)\b/g, "$1")
     .replace(/\s+(by|before)\s+\d{1,2}(:\d{2})?\s*(am|pm)?$/, "");
   const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  // Reject impossible calendar dates instead of letting Date roll
+  // them into a different day ("31 Feb" -> 3 Mar, "99/99/2026" ->
+  // Jun 2034), which then shows a confidently wrong ETA.
+  const makeDate = (year: number, month: number, day: number) => {
+    if (month < 0 || month > 11 || day < 1 || day > 31) return null;
+    const d = new Date(year, month, day);
+    return d.getFullYear() === year && d.getMonth() === month
+      && d.getDate() === day ? d : null;
+  };
+  // No explicit year: this year, else next (e.g. "29 Feb" sent in a
+  // non-leap year for the coming leap year); long-past means next year.
+  const withInferredYear = (month: number, day: number) => {
+    const year = now.getFullYear();
+    const date = makeDate(year, month, day) ?? makeDate(year + 1, month, day);
+    if (date && startOfDay(now).getTime() - date.getTime() > 30 * 86400000) {
+      return makeDate(date.getFullYear() + 1, month, day) ?? date;
+    }
+    return date;
+  };
   if (text === "today") return startOfDay(now);
   if (text === "tomorrow") {
     const d = startOfDay(now); d.setDate(d.getDate() + 1); return d;
   }
   const iso = text.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-  if (iso) return new Date(+iso[1], +iso[2] - 1, +iso[3]);
+  if (iso) return makeDate(+iso[1], +iso[2] - 1, +iso[3]);
   const named = text.match(/^(\d{1,2})\s+([a-z]{3})[a-z]*(?:\s+(\d{4}))?$/)
     ?? text.match(/^([a-z]{3})[a-z]*\s+(\d{1,2})(?:,?\s+(\d{4}))?$/);
   if (named) {
     const dayFirst = /^\d/.test(text);
     const day = +(dayFirst ? named[1] : named[2]);
     const month = MONTHS[dayFirst ? named[2] : named[1]];
-    if (month === undefined || day < 1 || day > 31) return null;
-    const year = named[3] ? +named[3] : now.getFullYear();
-    const date = new Date(year, month, day);
-    // No year given and long past: it means next year's date.
-    if (!named[3] && startOfDay(now).getTime() - date.getTime() > 30 * 86400000) {
-      date.setFullYear(year + 1);
-    }
-    return date;
+    if (month === undefined) return null;
+    return named[3] ? makeDate(+named[3], month, day)
+      : withInferredYear(month, day);
   }
   const numeric = text.match(/^(\d{1,2})[-\/](\d{1,2})(?:[-\/](\d{2,4}))?$/);
   if (numeric) {
-    const year = numeric[3]
-      ? (numeric[3].length === 2 ? 2000 + +numeric[3] : +numeric[3])
-      : now.getFullYear();
-    const date = new Date(year, +numeric[2] - 1, +numeric[1]); // day-first
-    if (!numeric[3] && startOfDay(now).getTime() - date.getTime() > 30 * 86400000) {
-      date.setFullYear(year + 1);
-    }
-    return date;
+    const day = +numeric[1], month = +numeric[2] - 1; // day-first
+    if (!numeric[3]) return withInferredYear(month, day);
+    const year = numeric[3].length === 2 ? 2000 + +numeric[3] : +numeric[3];
+    return makeDate(year, month, day);
   }
   return null;
 }

@@ -9,6 +9,16 @@ const ts = require("typescript");
 
 const root = path.join(__dirname, "..");
 const cache = new Map();
+// parcels.ts imports AsyncStorage (via storage.ts) at module level;
+// its pure helpers under test never touch it.
+const stubs = {
+  "@react-native-async-storage/async-storage": {
+    __esModule: true,
+    default: { getItem: async () => null, setItem: async () => {},
+      removeItem: async () => {}, multiRemove: async () => {},
+      getAllKeys: async () => [] },
+  },
+};
 
 function load(file) {
   const abs = path.resolve(file);
@@ -20,6 +30,7 @@ function load(file) {
   const mod = { exports: {} };
   cache.set(abs, mod);
   const localRequire = (id) => {
+    if (stubs[id]) return stubs[id];
     if (id.startsWith(".")) {
       const base = path.join(path.dirname(abs), id);
       for (const cand of [base + ".ts", base + ".tsx", base]) {
@@ -41,6 +52,8 @@ const { parcelFingerprint, isQuietHours, notificationText } =
 const { estimateShipping } = load(path.join(root, "src/lib/shipping.ts"));
 const { CITIES, findCity, suggestCities, searchCities, distanceKm,
   etaDaysEstimate } = load(path.join(root, "src/lib/cities.ts"));
+const { parseEtaDate, etaFor, displayItem } =
+  load(path.join(root, "src/lib/parcels.ts"));
 
 test("scan: labelled and bare IDs are extracted, upper-cased", () => {
   assert.equal(extractTrackingId("AWB: 1234567890"), "1234567890");
@@ -237,4 +250,44 @@ test("cities: table has unique names/pincodes and India coordinates", () => {
     assert.ok(c.lng >= 68 && c.lng <= 98, `${c.name} lng`);
     assert.ok(c.state.trim(), `${c.name} state`);
   }
+});
+
+test("eta: valid dates parse in every supported format", () => {
+  const now = new Date(2026, 11, 30); // 30 Dec 2026
+  const ymd = (d) => [d.getFullYear(), d.getMonth(), d.getDate()];
+  assert.deepEqual(ymd(parseEtaDate("2 Jan 2027", now)), [2027, 0, 2]);
+  assert.deepEqual(ymd(parseEtaDate("Jan 2, 2027", now)), [2027, 0, 2]);
+  assert.deepEqual(ymd(parseEtaDate("2027-01-02", now)), [2027, 0, 2]);
+  assert.deepEqual(ymd(parseEtaDate("02/01/2027", now)), [2027, 0, 2]);
+  assert.deepEqual(ymd(parseEtaDate("tomorrow", now)), [2026, 11, 31]);
+  // No year: a long-past month means next year.
+  assert.deepEqual(ymd(parseEtaDate("1 Jan", now)), [2027, 0, 1]);
+  assert.deepEqual(ymd(parseEtaDate("29 Feb 2028", now)), [2028, 1, 29]);
+  assert.equal(parseEtaDate("", now), null);
+  assert.equal(parseEtaDate(null, now), null);
+  assert.equal(parseEtaDate("whenever", now), null);
+});
+
+test("eta: impossible calendar dates are rejected, not rolled over", () => {
+  // Date() silently turned these into different days ("31 Feb" ->
+  // 3 Mar, "99/99/2026" -> Jun 2034) and a confidently wrong ETA.
+  const now = new Date(2026, 11, 30);
+  for (const bad of ["31 Feb 2026", "29 Feb 2026", "31 Apr 2026",
+      "2026-02-31", "2026-13-01", "32/01/2026", "99/99/2026",
+      "0 Dec 2026", "31/04"]) {
+    assert.equal(parseEtaDate(bad, now), null, bad);
+  }
+  // etaFor falls back to its status estimate instead of a fake date.
+  const p = { status: "shipped", eta: "31 Feb 2026" };
+  assert.equal(etaFor(p, now), "Arriving in 3-5 days");
+});
+
+test("display item: placeholders fall back, 'Other' is not a courier", () => {
+  assert.equal(displayItem("Shoes", "Amazon", "DTDC"), "Shoes");
+  assert.equal(displayItem("Parcel from email", "Amazon", "DTDC"),
+    "Amazon order");
+  assert.equal(displayItem(null, null, "DTDC"), "DTDC parcel");
+  assert.equal(displayItem(null, null, " Other "), "Parcel");
+  assert.equal(displayItem(null, null, "other"), "Parcel");
+  assert.equal(displayItem(null, null, null), "Parcel");
 });

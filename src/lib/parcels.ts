@@ -120,7 +120,13 @@ const BLOCKED_KEY = "trackly.blockedTrackingIds.v1";
 export const PURGED_TRACKING_IDS = ["27722210630921", "2828388383838"] as const;
 
 export function normalizeTrackingId(trackingId: string): string {
-  return trackingId.trim().toUpperCase();
+  // Comparison key for duplicate/blocked/cloud matching: separators
+  // are formatting, not identity, so a manually added "SF-12345678"
+  // and the Gmail-synced "SF12345678" are the same parcel (and a
+  // deleted ID stays blocked however the courier re-formats it).
+  // Courier suggestion already strips the same separators.
+  return typeof trackingId === "string"
+    ? trackingId.toUpperCase().replace(/[\s\-._]+/g, "") : "";
 }
 
 /**

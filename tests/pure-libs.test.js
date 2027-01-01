@@ -52,7 +52,7 @@ const { parcelFingerprint, isQuietHours, notificationText } =
 const { estimateShipping } = load(path.join(root, "src/lib/shipping.ts"));
 const { CITIES, findCity, suggestCities, searchCities, distanceKm,
   etaDaysEstimate } = load(path.join(root, "src/lib/cities.ts"));
-const { parseEtaDate, etaFor, displayItem } =
+const { parseEtaDate, etaFor, displayItem, normalizeTrackingId } =
   load(path.join(root, "src/lib/parcels.ts"));
 
 test("scan: labelled and bare IDs are extracted, upper-cased", () => {
@@ -371,4 +371,17 @@ test("fingerprint and notification text tolerate blank fields", () => {
   const padded = { ...blank, courier: " DTDC ", currentCity: " Pune " };
   assert.equal(notificationText(padded, false, " Tomorrow ", "Shipped").body,
     "DTDC · Pune · Tomorrow");
+});
+
+test("normalize tracking ID: separators do not split one parcel in two", () => {
+  // Duplicate, blocked-list and cloud matching all key on this: a
+  // manual "SF-12345678" and Gmail's "SF12345678" must collide, or
+  // the parcel duplicates and a deleted ID re-imports re-formatted.
+  const key = normalizeTrackingId("SF12345678");
+  for (const variant of [" sf-12345678 ", "SF.12345678", "sf_1234 5678"]) {
+    assert.equal(normalizeTrackingId(variant), key, variant);
+  }
+  assert.notEqual(normalizeTrackingId("SF12345679"), key);
+  assert.equal(normalizeTrackingId(null), "");
+  assert.equal(normalizeTrackingId(""), "");
 });

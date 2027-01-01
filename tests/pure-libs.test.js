@@ -298,6 +298,20 @@ test("eta: impossible calendar dates are rejected, not rolled over", () => {
   assert.equal(etaFor(p, now), "Arriving in 3-5 days");
 });
 
+test("eta: courier-email phrasings and comma dates parse", () => {
+  const now = new Date(2026, 11, 30);
+  const ymd = (d) => [d.getFullYear(), d.getMonth(), d.getDate()];
+  for (const text of ["Expected delivery: 2 Jan 2027",
+      "Delivery expected by 2 Jan 2027", "ETA: 2 Jan 2027",
+      "Estimated delivery on 2 Jan 2027", "2nd January, 2027",
+      "Jan 2, 2027,", "2027/01/02"]) {
+    assert.deepEqual(ymd(parseEtaDate(text, now)), [2027, 0, 2], text);
+  }
+  // The looser prefixes must not resurrect impossible dates.
+  assert.equal(parseEtaDate("Expected delivery: 31 Feb 2026", now), null);
+  assert.equal(parseEtaDate("2027/02/31", now), null);
+});
+
 test("display item: placeholders fall back, 'Other' is not a courier", () => {
   assert.equal(displayItem("Shoes", "Amazon", "DTDC"), "Shoes");
   assert.equal(displayItem("Parcel from email", "Amazon", "DTDC"),

@@ -202,8 +202,13 @@ export function parseEtaDate(value: string | undefined | null,
     now = new Date()): Date | null {
   if (!value) return null;
   const text = value.trim().toLowerCase()
-    .replace(/^(arriving|expected|eta)\s+(by\s+|on\s+)?/, "")
-    .replace(/^(mon|tue|wed|thu|fri|sat|sun)[a-z]*,?\s+/, "")
+    // Courier emails phrase it "Expected delivery: 2 Jan 2027",
+    // "Delivery expected by ...", "ETA: ..." — strip those prefixes
+    // (and stray commas, "2nd January, 2027") or the date is lost
+    // and etaFor falls back to a vaguer status range.
+    .replace(/^(?:arriving|expected(?: delivery(?: date)?)?|delivery expected|estimated delivery|delivery date|eta)\b\s*(?:by\s+|on\s+|:\s*)?/, "")
+    .replace(/,/g, "")
+    .replace(/^(mon|tue|wed|thu|fri|sat|sun)[a-z]*\s+/, "")
     .replace(/(\d)(st|nd|rd|th)\b/g, "$1")
     .replace(/\s+(by|before)\s+\d{1,2}(:\d{2})?\s*(am|pm)?$/, "");
   const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -230,7 +235,7 @@ export function parseEtaDate(value: string | undefined | null,
   if (text === "tomorrow") {
     const d = startOfDay(now); d.setDate(d.getDate() + 1); return d;
   }
-  const iso = text.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  const iso = text.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
   if (iso) return makeDate(+iso[1], +iso[2] - 1, +iso[3]);
   const named = text.match(/^(\d{1,2})\s+([a-z]{3})[a-z]*(?:\s+(\d{4}))?$/)
     ?? text.match(/^([a-z]{3})[a-z]*\s+(\d{1,2})(?:,?\s+(\d{4}))?$/);

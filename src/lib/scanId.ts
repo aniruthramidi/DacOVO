@@ -6,7 +6,13 @@
 // Without the digit rule a plain word ("tracking: delivery",
 // "?awb=DELIVERY") gets invented into an ID and added as a parcel.
 function asTrackingId(value: string): string {
-  const id = value.replace(/-+$/, "").toUpperCase();
+  // Dots/underscores/spaces inside a copied ID are separators, not
+  // part of it ("SF.12345678", "?awb=ABC%20123456"): joining them
+  // keeps the whole ID instead of truncating to the numeric tail,
+  // which then tracked the wrong parcel. A dotted date is not an ID.
+  const cleaned = value.trim().replace(/[-._]+$/, "");
+  if (/^\d{1,2}[._]\d{1,2}[._]\d{2,4}$/.test(cleaned)) return "";
+  const id = cleaned.replace(/[._\s]+/g, "").toUpperCase();
   return /^[A-Z0-9][A-Z0-9-]{4,49}$/.test(id) && /\d/.test(id) ? id : "";
 }
 
@@ -14,7 +20,7 @@ export function extractTrackingId(raw: string): string {
   const text = (raw ?? "").trim();
   if (!text) return "";
   const labelled = text.match(
-    /(?:tracking|awb|waybill|consignment|shipment)[^A-Za-z0-9]{0,12}([A-Za-z0-9][A-Za-z0-9-]*)/i);
+    /(?:tracking|awb|waybill|consignment|shipment)[^A-Za-z0-9]{0,12}([A-Za-z0-9][A-Za-z0-9._-]*)/i);
   if (labelled) {
     const id = asTrackingId(labelled[1]);
     if (id) return id;
@@ -38,7 +44,8 @@ export function extractTrackingId(raw: string): string {
   }
   // Whole tokens only, so an over-long token is rejected instead of
   // being truncated into a different, invented ID.
-  const tokens = (text.toUpperCase().match(/[A-Z0-9][A-Z0-9-]*/g) ?? [])
+  const tokens = (text.toUpperCase()
+    .match(/[A-Z0-9]+(?:[-._][A-Z0-9]+)*/g) ?? [])
     .map(asTrackingId).filter(Boolean);
   return tokens.sort((a, b) => b.length - a.length)[0] ?? "";
 }

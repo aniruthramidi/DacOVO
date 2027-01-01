@@ -110,6 +110,22 @@ test("scan: a colon prefix or over-long token does not invent an ID", () => {
   assert.equal(extractTrackingId(`AWB: ${overLong}`), "");
 });
 
+test("scan: dotted/underscored IDs are extracted whole, not truncated", () => {
+  // Copied IDs carry separators ("SF.12345678"): extraction used to
+  // return only the numeric tail ("12345678"), a different parcel,
+  // while courier suggestion already treated dots as separators.
+  assert.equal(extractTrackingId("SF.12345678"), "SF12345678");
+  assert.equal(extractTrackingId("sf_12345678"), "SF12345678");
+  assert.equal(extractTrackingId("AWB: ABC.123456"), "ABC123456");
+  assert.equal(extractTrackingId("AWB: ABC_123456"), "ABC123456");
+  assert.equal(
+    extractTrackingId("https://x.in/t?awb=SF.12345678"), "SF12345678");
+  assert.equal(
+    extractTrackingId("https://x.in/t?awb=ABC%20123456"), "ABC123456");
+  // A dotted date in the same message is not an ID.
+  assert.equal(extractTrackingId("Expected on 02.01.2027"), "");
+});
+
 test("courier suggestion: known formats rank strongest first", () => {
   assert.equal(suggestCouriers("TBA1234567890")[0].courier, "Amazon");
   assert.equal(suggestCouriers("EE123456789IN")[0].courier, "India Post");

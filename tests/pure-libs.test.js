@@ -406,3 +406,26 @@ test("import: the word after a label is not invented into a tracking ID", () => 
   assert.deepEqual(ids("Delhivery AWB 1234567890123 shipped"),
     ["1234567890123"]);
 });
+
+test("scan: courier URL key/segment variants and hyphen dates", () => {
+  // ?awbNo= / ?trackingNumber= keys, hash-routed trackers and an ID
+  // that is not the last path segment all returned "" — the QR scan
+  // simply failed to add the parcel.
+  assert.equal(extractTrackingId("https://x.in/track?awbNo=ABC123456"),
+    "ABC123456");
+  assert.equal(
+    extractTrackingId("https://x.in/track?trackingNumber=ABC123456"),
+    "ABC123456");
+  assert.equal(extractTrackingId("https://x.in/#/track/ABC123456"),
+    "ABC123456");
+  assert.equal(extractTrackingId("https://x.in/track/ABC123456/details"),
+    "ABC123456");
+  // Keyword segments are path words, and a date is not an ID in
+  // hyphen/ISO form either (dotted was already rejected).
+  assert.equal(extractTrackingId("https://www.delhivery.com/track-v2"), "");
+  assert.equal(extractTrackingId("Expected on 02-01-2027"), "");
+  assert.equal(extractTrackingId("2027-01-02"), "");
+  assert.equal(
+    extractTrackingId("https://www.delhivery.com/track-v2/package/1234567890123"),
+    "1234567890123");
+});

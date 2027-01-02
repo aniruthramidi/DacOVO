@@ -57,7 +57,8 @@ const { CITIES, findCity, suggestCities, searchCities, distanceKm,
   etaDaysEstimate } = load(path.join(root, "src/lib/cities.ts"));
 const { parseEtaDate, etaFor, displayItem, normalizeTrackingId } =
   load(path.join(root, "src/lib/parcels.ts"));
-const { parseImportText } = load(path.join(root, "src/lib/features.ts"));
+const { parseImportText, sharePayload, parseSharePayload } =
+  load(path.join(root, "src/lib/features.ts"));
 
 test("scan: labelled and bare IDs are extracted, upper-cased", () => {
   assert.equal(extractTrackingId("AWB: 1234567890"), "1234567890");
@@ -428,4 +429,24 @@ test("scan: courier URL key/segment variants and hyphen dates", () => {
   assert.equal(
     extractTrackingId("https://www.delhivery.com/track-v2/package/1234567890123"),
     "1234567890123");
+});
+
+test("share: payload round-trips and parses across web/native formats", () => {
+  // Native links are URI-encoded JSON, web links base64url; the
+  // parser keyed off this device's platform and rewrote -/_ first,
+  // so "ABC-123456" arrived as "ABC+123456" and a web-created link
+  // did not open in the app at all.
+  const p = { trackingId: "ABC-123456", courier: "DTDC",
+    item: "T-shirt_blue", status: "shipped", eta: "", timeline: [],
+    originCity: "Pune", destinationCity: "Mumbai", currentCity: "Pune" };
+  const round = parseSharePayload(sharePayload(p));
+  assert.equal(round.t, "ABC-123456");
+  assert.equal(round.i, "T-shirt_blue");
+  assert.equal(round.c, "DTDC");
+  const webPayload = Buffer.from(JSON.stringify(
+    { t: "ABC-123456", c: "DTDC", i: "T-shirt", s: "shipped",
+      e: "Arriving tomorrow" }), "utf8").toString("base64url");
+  assert.equal(parseSharePayload(webPayload).t, "ABC-123456");
+  assert.equal(parseSharePayload("not-a-payload!!"), null);
+  assert.equal(parseSharePayload(""), null);
 });

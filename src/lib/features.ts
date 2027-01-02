@@ -126,9 +126,18 @@ export const SHARE_LINK_WARNING =
 export interface SharedParcel { t: string; c: string; i: string; s: string; e: string; from?: string; to?: string; now?: string }
 const b64 = (s: string) => Platform.OS === "web" && typeof btoa !== "undefined"
   ? btoa(unescape(encodeURIComponent(s))) : encodeURIComponent(s);
+// Decode by payload shape, not by this device's platform: a link
+// created on native is URI-encoded JSON, one created on web is
+// base64url, and either must open on the other. The old parser
+// rewrote -/_ to +// before decoding, corrupting native payloads
+// (tracking ID "ABC-123456" arrived as "ABC+123456", item
+// "T-shirt_blue" as "T+shirt/blue"), and web payloads did not
+// parse on native at all.
 const unb64 = (s: string) => { try {
-  return Platform.OS === "web" && typeof atob !== "undefined"
-    ? decodeURIComponent(escape(atob(s))) : decodeURIComponent(s);
+  if (s.includes("%")) return decodeURIComponent(s);
+  const std = s.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = std + "=".repeat((4 - std.length % 4) % 4);
+  return decodeURIComponent(escape(atob(padded)));
 } catch { return ""; } };
 export function sharePayload(p: Parcel): string {
   const data: SharedParcel = { t: p.trackingId, c: p.courier, i: p.item,
@@ -137,8 +146,7 @@ export function sharePayload(p: Parcel): string {
 }
 export function parseSharePayload(raw: string): SharedParcel | null {
   try {
-    const s = raw.replace(/-/g, "+").replace(/_/g, "/");
-    const obj = JSON.parse(unb64(s));
+    const obj = JSON.parse(unb64((raw ?? "").trim()));
     return obj && typeof obj.t === "string" ? obj as SharedParcel : null;
   } catch { return null; }
 }

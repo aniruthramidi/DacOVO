@@ -12,6 +12,9 @@ const cache = new Map();
 // parcels.ts imports AsyncStorage (via storage.ts) at module level;
 // its pure helpers under test never touch it.
 const stubs = {
+  // features.ts reads Platform.OS for share links / OTP warning;
+  // "ios" exercises the native (non-web) encoding path.
+  "react-native": { Platform: { OS: "ios" } },
   "@react-native-async-storage/async-storage": {
     __esModule: true,
     default: { getItem: async () => null, setItem: async () => {},
@@ -54,6 +57,7 @@ const { CITIES, findCity, suggestCities, searchCities, distanceKm,
   etaDaysEstimate } = load(path.join(root, "src/lib/cities.ts"));
 const { parseEtaDate, etaFor, displayItem, normalizeTrackingId } =
   load(path.join(root, "src/lib/parcels.ts"));
+const { parseImportText } = load(path.join(root, "src/lib/features.ts"));
 
 test("scan: labelled and bare IDs are extracted, upper-cased", () => {
   assert.equal(extractTrackingId("AWB: 1234567890"), "1234567890");
@@ -384,4 +388,21 @@ test("normalize tracking ID: separators do not split one parcel in two", () => {
   assert.notEqual(normalizeTrackingId("SF12345679"), key);
   assert.equal(normalizeTrackingId(null), "");
   assert.equal(normalizeTrackingId(""), "");
+});
+
+test("import: the word after a label is not invented into a tracking ID", () => {
+  // No digit rule here (scanId had one): "shipment delivered" queued
+  // a DELIVERED parcel, "tracking update" an UPDATE one, and the
+  // same for digit-less URL query values.
+  const ids = (t) => parseImportText(t).map((c) => c.trackingId);
+  assert.deepEqual(ids("Your shipment delivered successfully. Thank you!"), []);
+  assert.deepEqual(ids("Tracking update: your parcel is on the way"), []);
+  assert.deepEqual(ids("Track here https://x.in/t?awb=DELIVERY"), []);
+  assert.deepEqual(ids("Track here https://x.in/t?q=hello"), []);
+  // Real labelled/numeric IDs in the same shapes still import.
+  assert.deepEqual(ids("AWB: SF12345678 out for delivery"), ["SF12345678"]);
+  assert.equal(parseImportText("AWB: SF12345678 out for delivery")[0].courier,
+    "Shadowfax");
+  assert.deepEqual(ids("Delhivery AWB 1234567890123 shipped"),
+    ["1234567890123"]);
 });

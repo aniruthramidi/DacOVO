@@ -68,13 +68,21 @@ export function parseImportText(raw: string): ImportCandidate[] {
   const store = storeRaw ? storeRaw[0].toUpperCase() + storeRaw.slice(1).toLowerCase() : undefined;
   const ids = new Set<string>();
   const labelled = text.matchAll(/(?:tracking(?:\s*(?:id|no\.?|number))?|awb|waybill|consignment|shipment(?:\s*id)?|lr\s*no\.?)\W{0,12}([A-Za-z0-9][A-Za-z0-9-]{4,49})/gi);
-  for (const m of labelled) ids.add(normalizeTrackingId(m[1]));
+  // Every supported courier's ID contains a digit (same rule as
+  // scanId): without it the word after the label is invented into a
+  // parcel — "shipment delivered" imported DELIVERED, "tracking
+  // update" imported UPDATE, "?awb=DELIVERY" / "?q=hello" likewise.
+  for (const m of labelled) {
+    if (/\d/.test(m[1])) ids.add(normalizeTrackingId(m[1]));
+  }
   for (const m of text.matchAll(/https?:\/\/[^\s]+/gi)) {
     try {
       const u = new URL(m[0]);
       for (const k of ["trackingId", "tracking_id", "awb", "id", "q"]) {
         const v = u.searchParams.get(k);
-        if (v && /^[A-Za-z0-9][A-Za-z0-9-]{4,49}$/.test(v)) ids.add(normalizeTrackingId(v));
+        if (v && /^[A-Za-z0-9][A-Za-z0-9-]{4,49}$/.test(v) && /\d/.test(v)) {
+          ids.add(normalizeTrackingId(v));
+        }
       }
       const seg = u.pathname.split("/").filter(Boolean).pop() ?? "";
       if (/^[A-Za-z0-9][A-Za-z0-9-]{4,49}$/.test(seg) && /\d/.test(seg)) ids.add(normalizeTrackingId(seg));
